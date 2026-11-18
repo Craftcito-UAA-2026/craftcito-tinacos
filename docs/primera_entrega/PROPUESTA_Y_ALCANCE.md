@@ -112,12 +112,12 @@ Los controles aún deben implementarse y verificarse.
 
 | Persona | Componente principal propuesto |
 | --- | --- |
-| Luis Noé Carreto Gómez | Python/FastAPI, transacciones y MongoDB |
-| Salvador Amézquita Aguiñaga | PostgreSQL, fragmentación, replicación |
+| Luis Noé Carreto Gómez | Python/FastAPI, transacciones y MongoDB; responsable principal de seguridad de API y co-supervisor general |
+| Salvador Amézquita Aguiñaga | PostgreSQL, fragmentación y replicación; responsable principal de seguridad de nodos y co-supervisor general |
 | Omar Ali Hernández Montes | Flutter multiplataforma y seguimiento simulado |
-| Uriel Octavio Rodea Esquivel | Seguridad de servicios/nodos y riesgos |
+| Uriel Octavio Rodea Esquivel | Pruebas e integración técnica fuera de Ciberseguridad (componente por confirmar con el equipo) |
 
-El reparto de trabajo necesita aprobación de los integrantes y evidencias en GitHub. Se estimó un techo de referencia de **$2,500 MXN** para pruebas e imprevistos, no un gasto confirmado.
+Luis Noé y Salvador supervisarán todos los puntos técnicos y sus evidencias en las cuatro materias. El componente de Seguridad corresponde a ambos; Uriel no tiene responsabilidades asignadas en Ciberseguridad. El reparto de trabajo necesita aprobación de los integrantes y evidencias en GitHub. Se estimó un techo de referencia de **$2,500 MXN** para pruebas e imprevistos, no un gasto confirmado.
 
 **Fechas del proyecto:** 11 nov (primera: propuesta y alcance); 18 nov (segunda: estructura); 27 nov (tercera: integración); 4 dic (final).
 
