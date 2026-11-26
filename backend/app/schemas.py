@@ -22,6 +22,23 @@ class OrderInput(BaseModel):
     sucursal_id: int = Field(gt=0)
     items: list[CartLine] = Field(min_length=1, max_length=30)
 
+class DriverCreateInput(BaseModel):
+    nombre: str = Field(min_length=2, max_length=100)
+    email: EmailStr
+    password: str = Field(min_length=10, max_length=128)
+
+
+class AssignDeliveryInput(BaseModel):
+    repartidor_usuario_id: int = Field(gt=0)
+
+
+DeliveryStage = Literal["aceptado", "recogido", "en_ruta", "entregado"]
+
+
+class DeliveryProgressInput(BaseModel):
+    estado: DeliveryStage
+
+
 class StockAdjustment(BaseModel):
     zona: Zone
     sucursal_id: int = Field(gt=0)
