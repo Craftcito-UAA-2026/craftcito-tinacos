@@ -57,6 +57,60 @@ class _RolePanelState extends State<RolePanel> {
       SnackBar(content: Text(text)));
   }
 
+  Future<void> createDriver() async {
+    final name = TextEditingController();
+    final email = TextEditingController();
+    final password = TextEditingController();
+    final key = GlobalKey<FormState>();
+    final data = await showDialog<Map<String, String>>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: const Text('Crear cuenta de repartidor'),
+        content: SizedBox(width: 350, child: Form(
+          key: key, child: Column(mainAxisSize: MainAxisSize.min, children: [
+            TextFormField(controller: name,
+              decoration: const InputDecoration(labelText: 'Nombre'),
+              validator: (v) => (v?.trim().length ?? 0) < 2
+                ? 'Escribe el nombre' : null),
+            TextFormField(controller: email,
+              decoration: const InputDecoration(labelText: 'Correo'),
+              validator: (v) => v?.contains('@') != true
+                ? 'Correo inválido' : null),
+            TextFormField(controller: password, obscureText: true,
+              decoration: const InputDecoration(labelText: 'Contraseña'),
+              validator: (v) => (v?.length ?? 0) < 10
+                ? 'Mínimo 10 caracteres' : null),
+          ]),
+        )),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialog),
+            child: const Text('Cancelar')),
+          FilledButton(onPressed: () {
+            if (key.currentState?.validate() != true) return;
+            Navigator.pop(dialog, {
+              'nombre': name.text.trim(),
+              'email': email.text.trim(),
+              'password': password.text,
+            });
+          }, child: const Text('Guardar')),
+        ],
+      ),
+    );
+    name.dispose();
+    email.dispose();
+    password.dispose();
+    if (data == null || !mounted) return;
+    try {
+      final app = context.read<AppState>();
+      await app.api.request('/v1/admin/drivers',
+        method: 'POST', token: app.token, body: data);
+      await refresh();
+      message('Cuenta repartidor creada.');
+    } catch (e) {
+      message(e.toString());
+    }
+  }
+
   Future<void> assign(Map<String, dynamic> order) async {
     if (drivers.isEmpty) {
       message('Crea una cuenta repartidor desde el panel de API.');
@@ -117,6 +171,10 @@ class _RolePanelState extends State<RolePanel> {
             onPressed: loading ? null : refresh,
             icon: const Icon(Icons.refresh),
             label: const Text('Actualizar')),
+          if (widget.admin) FilledButton.icon(
+            onPressed: loading ? null : createDriver,
+            icon: const Icon(Icons.person_add_alt_1),
+            label: const Text('Crear repartidor')),
         ]),
       if (loading) const LinearProgressIndicator(),
       if (error != null) Text(error!,
