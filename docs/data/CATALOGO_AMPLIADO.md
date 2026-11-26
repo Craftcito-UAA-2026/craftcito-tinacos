@@ -64,6 +64,12 @@ docker compose exec -T api python -m scripts.ampliar_catalogo --csv > catalogo_h
 ## Evolución posterior del modelo de datos
 El modelo actual tiene categorías, productos, inventario por sucursal, pedidos y detalles. Para un catálogo comercial real se recomienda **migrar** gradualmente agregando: marcas, proveedores, unidades de medida, especificaciones/variantes técnicas (diámetro, material, presión nominal, capacidad), imágenes, ubicaciones de almacén, precios vigentes e historial de costos. No crear una nueva base por cada categoría.
 
-La API actual devuelve el catálogo completo de la zona. Con cientos de SKU habrá que incorporar **búsqueda, filtros por categoría y paginación** para Flutter. Las pantallas aún requieren pruebas de rendimiento.
+La API cuenta con **búsqueda, filtro por categoría y paginación opcional**:
+- `GET /v1/categories?zona=centro`: categorías y cantidades activas disponibles en Centro.
+- `GET /v1/products?zona=centro&q=tubo&page=1&page_size=24`: productos cuyo nombre o SKU contiene "tubo" (sin importar mayúsculas).
+- `GET /v1/products?zona=centro&categoria=V%C3%A1lvulas&page=1&page_size=24`: filtra por categoría exacta.
+- `GET /v1/products?zona=centro&page=2&page_size=24`: segunda página.
+
+La respuesta paginada añade `pagination: {page, page_size, total, total_pages, has_next}` y respeta el límite de **1 a 100** por página. Sin búsqueda, filtros ni `page`, el endpoint antiguo devuelve el catálogo completo, para **no romper la versión Flutter actual**. La integración visual de filtros, paginación y búsqueda en Flutter continúa pendiente: hasta que la actualicemos, su pantalla seguirá solicitando todo el catálogo. Las pruebas de rendimiento también están pendientes.
 
 **Estado:** scripts y tests integrados en la rama de desarrollo; la carga a la BD del usuario aún no está ejecutada ni verificada.
