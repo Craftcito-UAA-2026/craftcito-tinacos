@@ -2,7 +2,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import '../state/app_state.dart';
 
@@ -41,33 +40,6 @@ class _TrackingScreenState extends State<TrackingScreen> {
     }
   }
 
-  Future<void> takeEvidence() async {
-    final state = context.read<AppState>();
-    try {
-      XFile? photo;
-      try {
-        photo = await ImagePicker().pickImage(source: ImageSource.camera,
-          imageQuality: 45, maxWidth: 900);
-      } catch (_) {
-        // Web/desktop sin cámara: ofrecer selección de archivo de galería.
-        photo = await ImagePicker().pickImage(source: ImageSource.gallery,
-          imageQuality: 45, maxWidth: 900);
-      }
-      photo ??= await ImagePicker().pickImage(source: ImageSource.gallery,
-        imageQuality: 45, maxWidth: 900);
-      if (photo == null) return; // usuario canceló o denegó permiso
-      final bytes = await photo.readAsBytes();
-      if (bytes.length > 2000000) throw Exception('Imagen mayor a 2 MB');
-      await state.api.uploadEvidence(zone: state.lastOrderZone!,
-        orderId: state.lastOrderId!, token: state.token!, bytes: bytes,
-        filename: photo.name.toLowerCase().endsWith('.png') ? 'evidencia.png' : 'evidencia.jpg');
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        content: Text('Evidencia de entrega simulada guardada')));
-    } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:
-        Text('Cámara/archivo no disponible: $e')));
-    }
-  }
 
   @override
   void dispose() {
@@ -120,9 +92,9 @@ class _TrackingScreenState extends State<TrackingScreen> {
       Padding(padding: const EdgeInsets.all(10), child: Column(children: [
         const Text('SIMULACIÓN: no hay conductor real ni GPS en vivo.'),
         Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-          TextButton.icon(onPressed: fetch, icon: const Icon(Icons.refresh),label: const Text('Actualizar')),
-          FilledButton.icon(onPressed: takeEvidence,icon: const Icon(Icons.camera_alt_outlined),
-            label: const Text('Evidencia (cámara)')),
+          TextButton.icon(onPressed: fetch, icon: const Icon(Icons.refresh),
+            label: const Text('Actualizar')),
+          const Text('Evidencia: la adjunta el repartidor asignado.'),
         ]),
       ])),
     ]);
