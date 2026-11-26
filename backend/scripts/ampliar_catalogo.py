@@ -88,7 +88,7 @@ def catalogo_hidraulico() -> list[Articulo]:
                                       "PN16, rollo 100 m"], 370, 10)
     familia("Tubería de cobre", "COB", ["Tubo de cobre"],
             pulgadas[:5], ["tipo M, 3 m", "tipo L, 3 m"], 490, 10)
-    familia("Conexiones PVC", "CPV",
+    familia("Conexiones PVC", "CVP",
             ["Codo 90° PVC", "Codo 45° PVC", "Tee PVC", "Cople PVC",
              "Reducción PVC", "Tapón PVC", "Unión americana PVC",
              "Adaptador roscado PVC", "Niple PVC"],
