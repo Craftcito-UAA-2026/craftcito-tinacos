@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:image_picker/image_picker.dart';
 import '../state/app_state.dart';
 
 class RolePanel extends StatefulWidget {
@@ -142,6 +143,31 @@ class _RolePanelState extends State<RolePanel> {
     }
   }
 
+  Future<void> attachEvidence(Map<String, dynamic> order) async {
+    try {
+      final photo = await ImagePicker().pickImage(
+        source: ImageSource.gallery, imageQuality: 40, maxWidth: 850);
+      if (photo == null || !mounted) return;
+      final bytes = await photo.readAsBytes();
+      if (bytes.length > 2000000) {
+        message('La imagen no puede superar 2 MB.');
+        return;
+      }
+      final app = context.read<AppState>();
+      await app.api.uploadEvidence(
+        zone: order['zona'].toString(),
+        orderId: (order['id'] as num).toInt(),
+        token: app.token!,
+        bytes: bytes,
+        filename: photo.name.toLowerCase().endsWith('.png')
+            ? 'entrega.png' : 'entrega.jpg',
+      );
+      message('Evidencia de entrega guardada.');
+    } catch (e) {
+      message(e.toString());
+    }
+  }
+
   Future<void> advance(Map<String, dynamic> order) async {
     const steps = ['asignado', 'aceptado', 'recogido', 'en_ruta', 'entregado'];
     final current = steps.indexOf(order['estado_entrega'].toString());
@@ -221,6 +247,11 @@ class _RolePanelState extends State<RolePanel> {
                 FilledButton(
                   onPressed: () => advance(order),
                   child: const Text('Avanzar entrega')),
+              if (!widget.admin && order['estado_entrega'] != 'asignado')
+                OutlinedButton.icon(
+                  onPressed: () => attachEvidence(order),
+                  icon: const Icon(Icons.photo_camera_outlined),
+                  label: const Text('Adjuntar evidencia')),
             ]),
         )),
     ]);
