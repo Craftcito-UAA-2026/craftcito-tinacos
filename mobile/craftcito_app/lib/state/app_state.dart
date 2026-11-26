@@ -18,11 +18,22 @@ class AppState extends ChangeNotifier {
   String? error;
   bool offlineCache = false;
   List<Product> products = [];
+  List<String> categories = [];
+  String searchQuery = '';
+  String? selectedCategory;
+  int currentPage = 1;
+  final int pageSize = 24;
+  int totalProducts = 0;
+  int totalPages = 1;
+  int _catalogRequestId = 0;
+
   final Map<int, int> cart = {};
+  final Map<int, Product> _cartProducts = {};
 
   int get cartCount => cart.values.fold(0, (a, b) => a + b);
-  double get cartTotal => products.where((p) => cart.containsKey(p.id))
-    .fold(0, (sum, p) => sum + p.price * (cart[p.id] ?? 0));
+  double get cartTotal => cart.entries.fold<double>(
+    0, (sum, item) => sum + (_cartProducts[item.key]?.price ?? 0) * item.value,
+  );
 
   Future<void> initialize() async {
     final prefs = await SharedPreferences.getInstance();
@@ -32,6 +43,7 @@ class AppState extends ChangeNotifier {
     lastOrderId = prefs.getInt('lastOrderId');
     lastOrderZone = prefs.getString('lastOrderZone');
     notifyListeners();
+    await loadCategories();
     await loadCatalog();
   }
 
@@ -39,36 +51,116 @@ class AppState extends ChangeNotifier {
     if (!['norte','centro','sur'].contains(selected)) return;
     zone = selected;
     cart.clear();
+    _cartProducts.clear();
+    searchQuery = '';
+    selectedCategory = null;
+    currentPage = 1;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('zone', zone);
     notifyListeners();
+    await loadCategories();
+    await loadCatalog();
+  }
+
+  Future<void> loadCategories() async {
+    try {
+      final response = await api.request('/v1/categories?zona=$zone')
+          as Map<String, dynamic>;
+      categories = (response['categories'] as List)
+          .map((entry) => (entry as Map)['nombre'].toString()).toList();
+      notifyListeners();
+    } catch (_) {
+      // El catálogo sigue disponible aunque falle la consulta de categorías.
+      categories = [];
+      notifyListeners();
+    }
+  }
+
+  Future<void> searchProducts(String term) async {
+    searchQuery = term.trim();
+    currentPage = 1;
+    await loadCatalog();
+  }
+
+  Future<void> selectCategory(String? category) async {
+    selectedCategory = category;
+    currentPage = 1;
+    await loadCatalog();
+  }
+
+  Future<void> goToPage(int page) async {
+    if (page < 1 || page > totalPages || page == currentPage) return;
+    currentPage = page;
     await loadCatalog();
   }
 
   Future<void> loadCatalog() async {
+    final requestId = ++_catalogRequestId;
+    final requestedZone = zone;
+    final requestedSearch = searchQuery;
+    final requestedCategory = selectedCategory;
+    final requestedPage = currentPage;
     loading = true;
     error = null;
     notifyListeners();
+    final parameters = <String, String>{
+      'zona': requestedZone,
+      'page': requestedPage.toString(),
+      'page_size': pageSize.toString(),
+      if (requestedSearch.isNotEmpty) 'q': requestedSearch,
+      if (requestedCategory != null) 'categoria': requestedCategory,
+    };
+    final query = Uri(queryParameters: parameters).query;
     try {
-      final response = await api.request('/v1/products?zona=$zone') as Map<String, dynamic>;
+      final response = await api.request('/v1/products?$query')
+          as Map<String, dynamic>;
+      if (requestId != _catalogRequestId) return;
       products = (response['products'] as List)
-        .map((e) => Product.fromJson(Map<String, dynamic>.from(e as Map))).toList();
-      await cache.saveProductCache(zone, jsonEncode(response['products']));
+          .map((entry) =>
+              Product.fromJson(Map<String, dynamic>.from(entry as Map)))
+          .toList();
+      final pagination = response['pagination'] as Map;
+      totalProducts = (pagination['total'] as num).toInt();
+      totalPages = (pagination['total_pages'] as num).toInt();
+      for (final product in products) {
+        if (cart.containsKey(product.id)) _cartProducts[product.id] = product;
+      }
+      // Solo la primera página, sin filtros, se conserva para uso sin red.
+      if (requestedPage == 1 &&
+          requestedSearch.isEmpty &&
+          requestedCategory == null) {
+        await cache.saveProductCache(
+            requestedZone, jsonEncode(response['products']));
+      }
       offlineCache = false;
     } catch (e) {
-      final saved = await cache.readProductCache(zone);
+      if (requestId != _catalogRequestId) return;
+      final saved = await cache.readProductCache(requestedZone);
+      if (requestId != _catalogRequestId) return;
       if (saved != null) {
         products = (jsonDecode(saved) as List)
-          .map((e) => Product.fromJson(Map<String, dynamic>.from(e as Map))).toList();
+            .map((entry) =>
+                Product.fromJson(Map<String, dynamic>.from(entry as Map)))
+            .toList();
+        searchQuery = '';
+        selectedCategory = null;
+        currentPage = 1;
+        totalProducts = products.length;
+        totalPages = 1;
         offlineCache = true;
-        error = 'Sin conexión: mostrando catálogo guardado, no se pueden confirmar pedidos.';
+        error = 'Sin conexión: catálogo guardado. Compras deshabilitadas.';
       } else {
-        error = e.toString();
         products = [];
+        totalProducts = 0;
+        totalPages = 1;
+        offlineCache = true;
+        error = e.toString();
       }
     } finally {
-      loading = false;
-      notifyListeners();
+      if (requestId == _catalogRequestId) {
+        loading = false;
+        notifyListeners();
+      }
     }
   }
 
@@ -78,6 +170,7 @@ class AppState extends ChangeNotifier {
       error = 'No hay más unidades disponibles en el catálogo.';
     } else {
       cart[p.id] = current + 1;
+      _cartProducts[p.id] = p;
       error = null;
     }
     notifyListeners();
@@ -85,7 +178,12 @@ class AppState extends ChangeNotifier {
 
   void removeFromCart(int productId) {
     final qty = cart[productId] ?? 0;
-    if (qty <= 1) { cart.remove(productId); } else { cart[productId] = qty - 1; }
+    if (qty <= 1) {
+      cart.remove(productId);
+      _cartProducts.remove(productId);
+    } else {
+      cart[productId] = qty - 1;
+    }
     notifyListeners();
   }
 
@@ -115,6 +213,7 @@ class AppState extends ChangeNotifier {
     token = null;
     role = null;
     cart.clear();
+    _cartProducts.clear();
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove('token');
     await prefs.remove('role');
@@ -139,6 +238,7 @@ class AppState extends ChangeNotifier {
       await prefs.setInt('lastOrderId', lastOrderId!);
       await prefs.setString('lastOrderZone', zone);
       cart.clear();
+      _cartProducts.clear();
       await loadCatalog();
       return lastOrderId!;
     } catch (e) {
