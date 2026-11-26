@@ -210,9 +210,17 @@ class _RolePanelState extends State<RolePanel> {
         Wrap(spacing: 10, children: [
           _metric('Clientes', ((stats['usuarios_por_rol'] as Map?)?['cliente'] ?? 0).toString()),
           _metric('Repartidores', ((stats['usuarios_por_rol'] as Map?)?['repartidor'] ?? 0).toString()),
-          for (final zone in zones.entries)
+          for (final zone in zones.entries) ...[
             _metric('Pedidos ' + zone.key.toString(),
               (zone.value as Map)['pedidos'].toString()),
+            _metric('Ventas MXN ' + zone.key.toString(),
+              ((zone.value as Map)['ventas_simuladas'] as num)
+                  .toStringAsFixed(2)),
+            _metric('Pendientes ' + zone.key.toString(),
+              (zone.value as Map)['entregas_pendientes'].toString()),
+            _metric('Productos ' + zone.key.toString(),
+              (zone.value as Map)['productos'].toString()),
+          ],
         ]),
         const Text('Últimos 50 pedidos por zona; solo administración puede verlos.'),
       ] else
@@ -229,8 +237,11 @@ class _RolePanelState extends State<RolePanel> {
                 Text('Pedido #' + order['id'].toString() + ' · ' +
                   order['zona'].toString(),
                   style: const TextStyle(fontWeight: FontWeight.bold)),
-                if (widget.admin)
+                if (widget.admin) ...[
                   Text(order['cliente_nombre']?.toString() ?? ''),
+                  Text(order['cliente_email']?.toString() ?? '',
+                    style: Theme.of(context).textTheme.bodySmall),
+                ],
                 Text('Estado: ' + order['estado_entrega'].toString()),
               ]),
               Text((order['total'] as num).toStringAsFixed(2) + ' MXN'),
