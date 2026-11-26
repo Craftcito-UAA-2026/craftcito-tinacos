@@ -1,0 +1,13 @@
+erDiagram
+    CATEGORIAS ||--o{ PRODUCTOS : clasifica
+    PRODUCTOS ||--o{ INVENTARIO_SUCURSAL : almacenado
+    SUCURSALES ||--o{ INVENTARIO_SUCURSAL : contiene
+    SUCURSALES ||--o{ PEDIDOS : surte
+    PEDIDOS ||--|{ DETALLE_PEDIDO : contiene
+    PRODUCTOS ||--o{ DETALLE_PEDIDO : vende
+    PEDIDOS ||--o| ENTREGAS : asignada
+    REPARTIDORES ||--o{ ENTREGAS : simula
+    PEDIDOS ||--|| PAGOS_SIMULADOS : reporta
+    PEDIDOS ||--o{ MOVIMIENTOS_INVENTARIO : ocasiona
+    PEDIDOS ||--o{ EVENTOS_OUTBOX : publica
+    USUARIOS ||--o{ PEDIDOS : referencia_logica_centro

@@ -1,0 +1,196 @@
+"""Craftcito API MVP: una API, tres fragmentos físicos, eventos para analítica."""
+import os
+import uuid
+from decimal import Decimal
+from pathlib import Path
+
+import psycopg
+from fastapi import Depends, FastAPI, File, HTTPException, UploadFile
+from fastapi.middleware.cors import CORSMiddleware
+from psycopg.types.json import Jsonb
+
+from app.auth import (
+    current_user, hash_password, issue_token, require_staff, verify_password,
+)
+from app.config import ZONES
+from app.db import connect
+from app.domain import PedidoInvalidoError, calcular_total
+from app.schemas import LoginInput, OrderInput, RegisterInput, StockAdjustment, Zone
+from app.tracking import tracking_since
+
+app = FastAPI(
+    title="Craftcito — API de tinacos",
+    description="MVP académico con inventario transaccional y entregas SIMULADAS.",
+    version="0.1.0",
+)
+origins = [x.strip() for x in os.environ.get("CORS_ORIGINS", "http://localhost:8085").split(",") if x.strip()]
+app.add_middleware(CORSMiddleware, allow_origins=origins, allow_credentials=False,
+                   allow_methods=["GET", "POST"], allow_headers=["Authorization", "Content-Type"])
+
+@app.get("/health")
+def health():
+    result = {}
+    for zone in ZONES:
+        try:
+            with connect(zone) as conn, conn.cursor() as cur:
+                cur.execute("SELECT 1 AS ok")
+                result[zone] = cur.fetchone()["ok"] == 1
+        except psycopg.Error:
+            result[zone] = False
+    return {"service": "craftcito-api", "postgres": result, "ready": all(result.values())}
+
+@app.post("/v1/auth/register", status_code=201)
+def register(body: RegisterInput):
+    try:
+        with connect("centro") as conn, conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO usuarios(nombre,email,password_hash,rol) VALUES (%s,%s,%s,'cliente') RETURNING id,rol",
+                (body.nombre.strip(), str(body.email).lower(), hash_password(body.password)),
+            )
+            user = cur.fetchone()
+    except psycopg.errors.UniqueViolation:
+        raise HTTPException(409, "El correo ya está registrado") from None
+    return {"token": issue_token(user["id"], user["rol"]), "role": "cliente"}
+
+@app.post("/v1/auth/login")
+def login(body: LoginInput):
+    with connect("centro") as conn, conn.cursor() as cur:
+        cur.execute("SELECT id,password_hash,rol FROM usuarios WHERE email=%s", (str(body.email).lower(),))
+        user = cur.fetchone()
+    if not user or not verify_password(body.password, user["password_hash"]):
+        raise HTTPException(401, "Credenciales inválidas")
+    return {"token": issue_token(user["id"], user["rol"]), "role": user["rol"]}
+
+@app.get("/v1/products")
+def products(zona: Zone = "centro"):
+    with connect(zona) as conn, conn.cursor() as cur:
+        cur.execute("""SELECT p.id,p.sku,p.nombre,p.precio, i.existencias,
+                      s.id AS sucursal_id, c.nombre AS categoria
+                      FROM productos p JOIN categorias c ON c.id=p.categoria_id
+                      JOIN inventario_sucursal i ON p.id=i.producto_id
+                      JOIN sucursales s ON s.id=i.sucursal_id
+                      WHERE p.activo AND s.zona=%s ORDER BY p.id""", (zona,))
+        data = cur.fetchall()
+    return {"zona": zona, "products": [dict(x, precio=float(x["precio"])) for x in data]}
+
+@app.post("/v1/orders", status_code=201)
+def create_order(body: OrderInput, user: dict = Depends(current_user)):
+    # Zona y sucursal se validan en la BD: los datos enviados por el cliente no son autoridad.
+    unique_ids = [x.producto_id for x in body.items]
+    if len(unique_ids) != len(set(unique_ids)):
+        raise HTTPException(422, "No repitas productos; agrupa cantidades")
+    try:
+        with connect(body.zona) as conn, conn.cursor() as cur:
+            cur.execute("SELECT id FROM sucursales WHERE id=%s AND zona=%s", (body.sucursal_id, body.zona))
+            if not cur.fetchone():
+                raise HTTPException(404, "Sucursal inexistente para la zona")
+            lineas = []
+            for item in body.items:
+                cur.execute("SELECT precio FROM productos WHERE id=%s AND activo=TRUE", (item.producto_id,))
+                p = cur.fetchone()
+                if not p:
+                    raise HTTPException(404, f"Producto {item.producto_id} inexistente")
+                lineas.append((Decimal(p["precio"]), item.cantidad))
+            total = calcular_total(lineas)
+            cur.execute("""INSERT INTO pedidos(cliente_usuario_id,sucursal_id,zona,total)
+                           VALUES (%s,%s,%s,%s) RETURNING id,creado_en""",
+                        (user["id"], body.sucursal_id, body.zona, total))
+            pedido = cur.fetchone()
+            for item, (precio, _) in zip(body.items, lineas, strict=True):
+                # TRIGGER controla concurrencia y descuento. Si falla, se revierte TODO.
+                cur.execute("""INSERT INTO detalle_pedido(pedido_id,producto_id,cantidad,precio_unitario)
+                               VALUES (%s,%s,%s,%s)""",
+                            (pedido["id"], item.producto_id, item.cantidad, precio))
+            cur.execute("INSERT INTO entregas(pedido_id) VALUES (%s)", (pedido["id"],))
+            cur.execute("INSERT INTO pagos_simulados(pedido_id) VALUES (%s)", (pedido["id"],))
+            event = {"event_id": str(uuid.uuid4()), "order_id": pedido["id"],
+                     "zone": body.zona, "total": float(total), "simulated": True,
+                     "created_at": pedido["creado_en"].isoformat()}
+            cur.execute("INSERT INTO eventos_outbox(tipo,payload) VALUES (%s,%s)",
+                        ("pedido_confirmado", Jsonb(event)))
+    except psycopg.Error as exc:
+        if exc.sqlstate in ("P0001", "23514"):
+            raise HTTPException(409, "Stock insuficiente; no se registró ningún pedido") from None
+        raise
+    except PedidoInvalidoError as exc:
+        raise HTTPException(422, str(exc)) from None
+    return {"id": pedido["id"], "zona": body.zona, "total": float(total),
+            "estado": "confirmado", "pagado": "simulado", "simulation": True}
+
+@app.get("/v1/orders/me")
+def my_orders(user: dict = Depends(current_user)):
+    result = []
+    for zone in ZONES:
+        with connect(zone) as conn, conn.cursor() as cur:
+            cur.execute("""SELECT id,zona,estado,total,creado_en FROM pedidos
+                           WHERE cliente_usuario_id=%s ORDER BY creado_en DESC LIMIT 50""", (user["id"],))
+            result.extend({**row,"total":float(row["total"])} for row in cur.fetchall())
+    return sorted(result, key=lambda r: r["creado_en"], reverse=True)
+
+def owned_order(zone: str, order_id: int, user: dict) -> dict:
+    with connect(zone) as conn, conn.cursor() as cur:
+        cur.execute("SELECT id,cliente_usuario_id,total,creado_en,estado FROM pedidos WHERE id=%s", (order_id,))
+        order = cur.fetchone()
+    if order is None or (order["cliente_usuario_id"] != user["id"] and user["rol"] not in ("admin", "operador")):
+        raise HTTPException(404, "Pedido no encontrado")
+    return order
+
+@app.get("/v1/orders/{zona}/{order_id}/tracking")
+def tracking(zona: Zone, order_id: int, user: dict = Depends(current_user)):
+    order = owned_order(zona, order_id, user)
+    state = tracking_since(order["creado_en"])
+    return {"order_id": order_id, "zona": zona, **state}
+
+@app.post("/v1/orders/{zona}/{order_id}/evidence")
+async def evidence(zona: Zone, order_id: int, file: UploadFile = File(...),
+                   user: dict = Depends(current_user)):
+    # Cámara / galería: muestra de integración; sin exposición pública del archivo.
+    owned_order(zona, order_id, user)
+    if file.content_type not in ("image/jpeg", "image/png"):
+        raise HTTPException(415, "Solo JPEG y PNG")
+    data = await file.read(2_000_001)
+    if len(data) > 2_000_000:
+        raise HTTPException(413, "Máximo 2 MB")
+    valid = (data.startswith(b"\xff\xd8\xff") or data.startswith(b"\x89PNG\r\n\x1a\n"))
+    if not valid:
+        raise HTTPException(415, "El contenido no es una imagen válida")
+    suffix = ".png" if data.startswith(b"\x89PNG") else ".jpg"
+    storage = Path("runtime/evidence")
+    storage.mkdir(parents=True, exist_ok=True)
+    filename = f"{uuid.uuid4().hex}{suffix}"
+    (storage / filename).write_bytes(data)
+    with connect(zona) as conn, conn.cursor() as cur:
+        cur.execute("UPDATE entregas SET evidencia_archivo=%s,actualizado_en=now() WHERE pedido_id=%s",
+                    (filename,order_id))
+    return {"saved": True, "file_id": filename, "public": False}
+
+@app.post("/v1/inventory/adjust")
+def adjust_stock(body: StockAdjustment, user: dict = Depends(require_staff)):
+    try:
+        with connect(body.zona) as conn, conn.cursor() as cur:
+            cur.execute("CALL sp_ajustar_inventario(%s,%s,%s)",
+                        (body.sucursal_id, body.producto_id, body.delta))
+            cur.execute("SELECT fn_stock_disponible(%s,%s) AS stock",
+                        (body.sucursal_id,body.producto_id))
+            count = cur.fetchone()["stock"]
+    except psycopg.Error as exc:
+        if exc.sqlstate in ("P0001", "23514"):
+            raise HTTPException(409, "Ajuste no autorizado por stock") from None
+        raise
+    return {"zona": body.zona, "existencias": count}
+
+@app.get("/v1/admin/metrics")
+def metrics(user: dict = Depends(require_staff)):
+    result = {}
+    for zone in ZONES:
+        with connect(zone) as conn, conn.cursor() as cur:
+            cur.execute("""SELECT COUNT(*) AS pedidos,
+                           COALESCE(SUM(total),0) AS ventas FROM pedidos""")
+            row = cur.fetchone()
+            cur.execute("SELECT COUNT(*) AS conexiones FROM pg_stat_activity WHERE datname=current_database()")
+            row2 = cur.fetchone()
+            cur.execute("SELECT pg_database_size(current_database()) AS bytes")
+            row3 = cur.fetchone()
+            result[zone] = {"pedidos": row["pedidos"],"ventas_simuladas":float(row["ventas"]),
+                            "conexiones":row2["conexiones"],"almacenamiento_bytes":row3["bytes"]}
+    return result

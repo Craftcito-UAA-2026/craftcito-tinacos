@@ -1,0 +1,22 @@
+CRAFTCITO · BASE INICIAL PARA CUATRO MATERIAS · 25-11-2026
+
+VERIFICACIONES EJECUTADAS EN ESTE ENTORNO:
+- Python: compilación sintáctica de app/, scripts/ y tests/ correcta.
+- pytest: 12 pruebas unitarias aprobadas; 1 prueba de concurrencia PostgreSQL omitida intencionalmente hasta tener Docker.
+- cobertura pytest-cov de app: 27 % (aún NO cumple el mínimo de 60 % de los servicios).
+- compose.yaml: YAML analizado y servicios presentes: pg_norte, pg_centro, pg_sur, mongo, mongo_worker y api.
+- scripts/backup.sh: validación sintáctica Bash correcta.
+- Generador de 100 000 filas sintéticas ejecutado; se produjo CSV.
+- pandas y Matplotlib: limpieza y tres gráficos sintéticos generados.
+- Limpieza del catálogo CSV con pandas: 3 productos válidos tras filtrar duplicados e inválidos.
+
+NO SE PUDO VERIFICAR AQUÍ:
+- docker compose up y salud real de los contenedores (Docker no disponible).
+- Transacciones reales PostgreSQL ni prueba del último tinaco con clientes simultáneos.
+- MongoDB ejecutando o su replicación/sharding.
+- Flutter pub get, flutter analyze, flutter test, compilación Android, web o escritorio (Flutter SDK no disponible).
+- TLS, VPN, firewall de hosts remotos, hardening, IDS, cifrado en reposo y prueba de seguridad.
+- Acceso remoto a nodos ni failover primario/secundario: NO implementado.
+- 60% de cobertura de los servicios: NO cumplido actualmente.
+
+La entrega es un ESQUELETO FUNCIONAL PROPUESTO CON CÓDIGO, NO UN SISTEMA FINAL CERTIFICADO.

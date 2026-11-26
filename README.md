@@ -1,2 +1,215 @@
-# craftcito-tinacos
-Sistema de venta y distribución de tinacos y productos hidráulicos — Equipo 05, UAA
+# Craftcito — Base inicial del proyecto integrador (4 materias)
+
+**Equipo 05 · UAA · Noviembre 2026**
+
+**Integrantes:** Luis Noé Carreto Gómez, Salvador Amézquita Aguiñaga, Omar Ali Hernández Montes y Uriel Octavio Rodea Esquivel. **Luis y Salvador supervisan todas las áreas y son los responsables de Seguridad**. Las contribuciones técnicas individuales se documentan con commits y Pull Requests; no asumir que los demás integrantes ya aceptaron tareas.
+
+> **ESTADO: CÓDIGO BASE NO DESPLEGADO NI VALIDADO EN DOCKER/FLUTTER.** El código fuente, las pruebas puras y el generador de datos se han preparado; falta ejecutar y probar los contenedores y Flutter en una computadora con Docker Desktop y Flutter SDK. Los servidores Norte/Centro/Sur aún **no se replican**.
+
+## 1. Qué contiene
+
+```text
+CRAFTCITO_tinacos/
+├── compose.yaml                   # 3 PostgreSQL + Mongo + API + worker de eventos
+├── .env.example                   # secretos: copiar a .env, nunca subir .env
+├── database/001_schema.sql        # 12 tablas, FK, CHECK, índices, función, procedimiento, trigger
+├── backend/
+│   ├── app/{main,auth,config,db,domain,schemas,seed,tracking}.py
+│   ├── scripts/{synthetic_csv,analyze_csv,dispatch_outbox}.py
+│   ├── tests/                      # pruebas iniciales de dominio y simulador
+│   ├── Dockerfile
+│   └── requirements*.txt
+├── mobile/craftcito_app/
+│   ├── lib/{models,services,state,screens}/ # cliente Flutter con Provider
+│   ├── test/product_test.dart
+│   └── pubspec.yaml                # carpetas nativas por generar con Flutter SDK
+├── docs/                         # matriz de cumplimiento, decisiones, seguridad y móvil
+├── scripts/backup.sh             # respaldos por nodo
+└── .github/workflows/             # checks de Python y Flutter
+```
+
+### Arquitectura implementada como código de partida
+
+```text
+                   Flutter (Android / web / escritorio)
+                                     |
+                    HTTP local, HTTPS requerido en remoto
+                                     |
+                             FastAPI :8000
+                         /         |          \
+                PostgreSQL N  PostgreSQL C  PostgreSQL S
+                 (fragmento)  (usuarios)   (fragmento)
+                         \         |          /
+                           Outbox SQL por zona
+                                     |
+                           mongo_worker (reintenta)
+                                     |
+                             MongoDB analítico
+```
+
+La API valida la identidad del usuario en el nodo central y dirige el pedido a la zona. El trigger SQL de **cada nodo** hace el descuento de inventario dentro de la transacción. MongoDB recibe eventos de forma eventual desde una outbox idempotente. **No hay replicación física, sharding ni conmutación por error automática todavía.**
+
+## 2. Requisitos
+
+- Docker Desktop + Docker Compose V2 para backend, tres bases y MongoDB.
+- Flutter SDK y Dart, además de dependencias para Android, Windows/Linux y web (para clientes).
+- Git/GitHub. Recomendado Windows 11 con WSL2 si se usará Docker Desktop.
+
+## 3. Preparar y levantar el backend (PowerShell)
+
+En la carpeta donde se encuentre `compose.yaml`:
+
+```powershell
+Copy-Item .env.example .env
+notepad .env
+```
+
+**Antes de continuar**, en `.env` reemplaza `DB_PASSWORD`, `MONGO_PASSWORD` y `JWT_SECRET` por secretos propios. Para JWT utiliza al menos 32 caracteres aleatorios. No compartas estos valores ni los subas a GitHub.
+
+```powershell
+docker compose up --build -d
+docker compose ps
+docker compose logs --tail=70 api
+```
+
+Abre **http://localhost:8000/docs** (OpenAPI) y **http://localhost:8000/health**.
+
+Resultado esperado: 3 contenedores PostgreSQL `healthy`, y API + Mongo + worker en ejecución. El backend crea cuatro productos demo y un almacén en cada zona la primera vez. Si cambias SQL tras inicializar volúmenes, **no** se vuelve a ejecutar automáticamente; necesitas migraciones, no borrar los datos indiscriminadamente.
+
+### Probar desde la documentación interactiva
+
+1. `GET /v1/products?zona=centro` → catálogo y existencias.
+2. `POST /v1/auth/register`: `{"nombre":"Cliente Demo","email":"cliente@example.test","password":"CAMBIA_ESTA_PASSWORD_2026"}`.
+3. En el botón **Authorize** introduce el valor de `token` como Bearer.
+4. `POST /v1/orders` con `{"zona":"centro","sucursal_id":1,"items":[{"producto_id":1,"cantidad":1}]}`.
+5. `GET /v1/orders/centro/1/tracking` para ver la posición ficticia.
+6. Repetir órdenes hasta agotar existencias y comprobar respuesta HTTP **409**. La prueba de concurrencia genuina con clientes simultáneos todavía requiere ejecutarse.
+7. `GET /v1/orders/me` para consultar historial personal.
+8. `POST /v1/orders/centro/1/evidence` para adjuntar una foto simulada autenticada (máx. 2 MB). Esta es una demostración, no un comprobante real.
+
+**Nota de Swagger:** en HTTP Bearer pega solo el token, sin `Bearer` cuando el formulario ya muestra el esquema Bearer.
+
+### Limpiar catálogo de prueba
+
+```bash
+cd backend
+python -m scripts.clean_catalog --input samples/catalogo_demo.csv --output outputs/catalogo_limpio
+```
+
+Genera CSV y JSON de un catálogo sintético con precios y existencias depurados mediante pandas.
+
+### Revisar MongoDB
+
+```powershell
+docker compose logs --tail=50 mongo_worker
+```
+
+Cuando hay un pedido confirmado, `eventos_outbox` almacena el evento en la misma transacción y el worker lo copia a MongoDB. Si Mongo está caído, el registro permanece pendiente en PostgreSQL para reintento. Aún no existe sharding MongoDB.
+
+### Respaldo
+
+Desde un shell Bash con Docker activo:
+
+```bash
+bash scripts/backup.sh
+```
+
+Genera tres volcados `pg_dump` en `backups/` (ignorado por Git). Restaurar después de validar un procedimiento y en un entorno de prueba. Faltan respaldos automatizados y cifrado en reposo.
+
+## 4. Iniciar Flutter en una computadora con Flutter SDK
+
+El ZIP contiene el **código Dart y pubspec**, pero las carpetas `android/`, `web/`, `windows/` o `linux/` deben generarse con el propio Flutter SDK, no son archivos compilados.
+
+```powershell
+cd mobile/craftcito_app
+flutter doctor
+flutter create --platforms=android,web,windows .
+flutter pub get
+flutter run -d chrome --web-port=8085 --dart-define=API_BASE_URL=http://localhost:8000
+```
+
+**Android emulador:**
+
+```powershell
+flutter run -d <ID_DEL_EMULADOR> --dart-define=API_BASE_URL=http://10.0.2.2:8000
+```
+
+El backend está ligado a loopback por seguridad; un teléfono Android físico no puede entrar a `localhost` de la PC. Requiere un origen HTTPS o una red local controlada y configuración adicional del puerto. Sin un dispositivo/emulador Android **no podrás demostrar APK funcionando en Android**, aunque puedas generar un APK con el SDK.
+
+**Windows:** `flutter run -d windows`; **Linux:** `flutter create --platforms=linux .` y `flutter run -d linux`.
+
+**Pruebas Flutter y builds:**
+
+```powershell
+flutter analyze
+flutter test
+flutter build apk --dart-define=API_BASE_URL=https://TU_SERVIDOR_SEGURO
+flutter build windows --dart-define=API_BASE_URL=https://TU_SERVIDOR_SEGURO
+flutter build web --dart-define=API_BASE_URL=https://TU_SERVIDOR_SEGURO
+```
+
+Los builds no pueden validarse en este entorno (no hay Flutter SDK). Cuando se habilite HTTPS/servicio remoto, revisar CORS, permisos y adaptaciones.
+
+La app demuestra como base: catálogo, login/registro, carrito, POST real, historial, posiciones simuladas y cámara/galería con evidencia. El catálogo guardado usa **SQLite en Android/Windows/Linux**, y preferencias compatibles en web. Las órdenes siempre requieren conexión real: no se crean offline para evitar duplicados.
+
+## 5. Datos y tres gráficas sintéticas
+
+Con Python de escritorio dentro de `backend/` y las dependencias instaladas:
+
+```bash
+python -m scripts.synthetic_csv --count 100000 --output outputs/pedidos_sinteticos.csv
+python -m scripts.analyze_csv --input outputs/pedidos_sinteticos.csv --output outputs/reporte
+```
+
+Produce 3 PNG y un CSV depurado. **Son datos sintéticos de demostración**, no resultados reales del sistema de ventas.
+
+Para generar otras **tres gráficas con ventas e inventario de los nodos PostgreSQL reales**, cuando Docker ya esté operativo:
+
+```powershell
+docker compose exec api python -m scripts.analyze_system --output outputs/reporte_sistema
+```
+
+Este reporte dependerá de haber creado pedidos reales en el sistema. Puede quedar sin datos de ventas al arrancar de cero.
+
+## 6. Pruebas de Python y seguridad
+
+```bash
+cd backend
+python -m venv .venv
+# Activar entorno según SO
+python -m pip install -r requirements-dev.txt
+pytest --cov=app --cov-report=term-missing
+ruff check app tests scripts
+bandit -r app
+pip-audit -r requirements.txt
+```
+
+Cobertura objetivo oficial de servicios: **>=60 %**. Los tests iniciales son principalmente unitarios; aún faltan pruebas HTTP, integraciones con PostgreSQL, seguridad y concurrencia. No afirmar cumplimiento de 60% hasta medirlo.
+
+## 7. Materias, evidencias y pendientes
+
+- [Ingeniería de Datos](docs/data/DECISIONES.md) — esquema, trigger, fragmentación, outbox, pendientes de réplicas, fallos y cifrado.
+- [Python](backend/README.md) — FastAPI, POO, JSON/CSV, pytest, pandas, Matplotlib.
+- [Móviles](docs/mobile/RUBRICA_Y_AVANCE.md) — 11 criterios/100 puntos, Flutter, API, SQLite y cámara.
+- [Seguridad](docs/security/PLAN.md) — CIA, activos, riesgos, controles y fases no implementadas.
+- [Plan de entregas](docs/ENTREGAS.md) — 27 de noviembre y 4 de diciembre.
+
+**Supervisión:** Luis Noé y Salvador en todos los puntos, responsables principales de Seguridad. Omar y Uriel deben conservar aportaciones técnicas verificables y poder defender al menos un componente, según lineamientos universitarios.
+
+**Repositorio objetivo:** https://github.com/Craftcito-UAA-2026/craftcito-tinacos
+
+## 8. Subir el proyecto a GitHub sin sobrescribir documentación
+
+Se aconseja crear una rama nueva sobre `main` y copiar estas carpetas al clon limpio. Ejemplo:
+
+```powershell
+git clone https://github.com/Craftcito-UAA-2026/craftcito-tinacos.git
+cd craftcito-tinacos
+git checkout -b feature/base-inicial-4-materias
+# Copiar aquí el contenido del ZIP DESCOMPRIMIDO sin borrar archivos previos.
+git add .
+git commit -m "feat: base FastAPI Flutter PostgreSQL Mongo (IA: asistido)"
+git push -u origin feature/base-inicial-4-materias
+```
+
+Crear un Pull Request hacia `main` y solicitar revisión de **otro integrante**. Antes de subir, validar que `.env` no esté rastreado y que las pruebas se ejecuten en equipos con Docker/Flutter. Registrar este uso de ChatGPT en la bitácora de IA.

@@ -1,0 +1,29 @@
+"""Validaciones de entrada y contrato OpenAPI."""
+from typing import Literal
+from pydantic import BaseModel, EmailStr, Field
+
+Zone = Literal["norte", "centro", "sur"]
+
+class RegisterInput(BaseModel):
+    nombre: str = Field(min_length=2, max_length=100)
+    email: EmailStr
+    password: str = Field(min_length=10, max_length=128)
+
+class LoginInput(BaseModel):
+    email: EmailStr
+    password: str
+
+class CartLine(BaseModel):
+    producto_id: int = Field(gt=0)
+    cantidad: int = Field(gt=0, le=20)
+
+class OrderInput(BaseModel):
+    zona: Zone
+    sucursal_id: int = Field(gt=0)
+    items: list[CartLine] = Field(min_length=1, max_length=30)
+
+class StockAdjustment(BaseModel):
+    zona: Zone
+    sucursal_id: int = Field(gt=0)
+    producto_id: int = Field(gt=0)
+    delta: int = Field(ge=-10000, le=10000)

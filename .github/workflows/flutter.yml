@@ -1,0 +1,29 @@
+name: Flutter CI - Craftcito
+on:
+  push:
+    branches: [main, 'feature/**', 'fix/**', 'docs/**', 'test/**']
+  pull_request:
+    branches: [main]
+jobs:
+  analyze-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: {channel: stable}
+      - name: Generar carpetas de plataforma cuando falten
+        working-directory: mobile/craftcito_app
+        run: flutter create --platforms=android,web,linux .
+      - name: Dependencias
+        working-directory: mobile/craftcito_app
+        run: flutter pub get
+      - name: Análisis estático
+        working-directory: mobile/craftcito_app
+        run: flutter analyze
+      - name: Tests
+        working-directory: mobile/craftcito_app
+        run: flutter test
+      - name: Build web
+        working-directory: mobile/craftcito_app
+        run: flutter build web --dart-define=API_BASE_URL=https://api.example.invalid
+# Windows nativo y APK requieren jobs/dependencias adicionales.
