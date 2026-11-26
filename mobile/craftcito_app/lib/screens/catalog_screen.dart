@@ -76,32 +76,109 @@ class _ProductCard extends StatelessWidget {
   const _ProductCard({required this.product});
   final Product product;
 
+  IconData get pictogram {
+    final name = product.category.toLowerCase();
+    if (name.contains('tinaco') || name.contains('cisterna')) {
+      return Icons.water_drop_outlined;
+    }
+    if (name.contains('tuber') || name.contains('conex')) return Icons.plumbing;
+    if (name.contains('bomba')) return Icons.settings_suggest_outlined;
+    if (name.contains('riego')) return Icons.grass;
+    if (name.contains('herramient')) return Icons.handyman_outlined;
+    if (name.contains('filtro')) return Icons.filter_alt_outlined;
+    return Icons.opacity;
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
     final qty = state.cart[product.id] ?? 0;
-    return Card(child: Padding(padding: const EdgeInsets.all(14), child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(product.category.toUpperCase(), style: Theme.of(context).textTheme.labelSmall),
-        const SizedBox(height: 6),
-        Text(product.name, style: Theme.of(context).textTheme.titleMedium),
-        Text(product.sku, style: Theme.of(context).textTheme.bodySmall),
-        const Spacer(),
-        Row(children: [
-          Expanded(child: Text('\$${product.price.toStringAsFixed(2)} MXN',
-            style: Theme.of(context).textTheme.titleSmall)),
-          Text('Stock: ${product.stock}'),
-        ]),
-        Row(children: [
-          IconButton(onPressed: qty == 0 ? null : () => state.removeFromCart(product.id),
-            icon: const Icon(Icons.remove_circle_outline)),
-          Text('$qty'),
-          IconButton(onPressed: (product.stock <= qty || state.offlineCache)
-            ? null : () => state.addToCart(product), icon: const Icon(Icons.add_circle_outline)),
-          const Spacer(),
-          Text(state.offlineCache ? 'Sin conexión' : 'Disponible'),
-        ]),
-      ],
-    )));
+    const navy = Color(0xFF12314A);
+    const teal = Color(0xFF007E89);
+
+    return Card(
+      elevation: 0,
+      color: Colors.white,
+      margin: EdgeInsets.zero,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: const BorderSide(color: Color(0xFFE0E7EC)),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Container(
+          height: 70,
+          width: double.infinity,
+          color: const Color(0xFFE6F5F5),
+          child: Row(children: [
+            const SizedBox(width: 16),
+            Icon(pictogram, color: teal, size: 35),
+            const Spacer(),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+              decoration: BoxDecoration(
+                color: product.stock > 0
+                    ? Colors.white : const Color(0xFFFFE8E8),
+                borderRadius: BorderRadius.circular(15),
+              ),
+              child: Text(product.stock > 0 ? 'Disponible' : 'Agotado',
+                style: TextStyle(
+                  fontSize: 10, fontWeight: FontWeight.bold,
+                  color: product.stock > 0 ? teal : Colors.red)),
+            ),
+            const SizedBox(width: 13),
+          ]),
+        ),
+        Expanded(child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(product.category.toUpperCase(),
+                maxLines: 1, overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: teal,
+                  fontSize: 10, letterSpacing: 0.5,
+                  fontWeight: FontWeight.w700)),
+              const SizedBox(height: 4),
+              Text(product.name, maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: navy,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 14)),
+              Text(product.sku, maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: Color(0xFF6B8794), fontSize: 11)),
+              const Spacer(),
+              Row(children: [
+                Expanded(child: Text('\$${product.price.toStringAsFixed(2)}',
+                  style: const TextStyle(color: navy, fontSize: 17,
+                    fontWeight: FontWeight.w800))),
+                Text('${product.stock} uds.',
+                  style: const TextStyle(
+                    color: Color(0xFF6B8794), fontSize: 11)),
+              ]),
+              Row(children: [
+                IconButton(
+                  tooltip: 'Quitar unidad',
+                  onPressed: qty == 0 ? null
+                    : () => state.removeFromCart(product.id),
+                  icon: const Icon(Icons.remove_circle_outline)),
+                Text('$qty',
+                  style: const TextStyle(fontWeight: FontWeight.bold)),
+                IconButton(
+                  tooltip: 'Agregar unidad',
+                  onPressed: product.stock <= qty || state.offlineCache
+                    ? null : () => state.addToCart(product),
+                  icon: const Icon(Icons.add_circle_outline, color: teal)),
+                const Spacer(),
+                if (qty > 0)
+                  const Icon(Icons.shopping_cart_outlined, color: teal),
+              ]),
+            ],
+          ),
+        )),
+      ]),
+    );
   }
 }
