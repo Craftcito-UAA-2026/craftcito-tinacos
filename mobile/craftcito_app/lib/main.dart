@@ -5,6 +5,7 @@ import 'screens/catalog_screen.dart';
 import 'screens/login_dialog.dart';
 import 'screens/orders_screen.dart';
 import 'screens/tracking_screen.dart';
+import 'screens/role_panel.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -65,8 +66,13 @@ class _CraftcitoHomeState extends State<CraftcitoHome> {
           TextButton.icon(onPressed: state.signOut,
             icon: const Icon(Icons.logout),label: const Text('Salir')),
       ]),
-      body: SafeArea(child: IndexedStack(index: index, children: pages)),
-      bottomNavigationBar: NavigationBar(selectedIndex: index,
+      body: SafeArea(child: state.role == 'admin'
+        ? const RolePanel(admin: true)
+        : state.role == 'repartidor'
+          ? const RolePanel(admin: false)
+          : IndexedStack(index: index, children: pages)),
+      bottomNavigationBar: (state.role == 'admin' ||
+          state.role == 'repartidor') ? null : NavigationBar(selectedIndex: index,
         onDestinationSelected: (next) => setState(() => index=next),
         destinations: const [
           NavigationDestination(icon: Icon(Icons.storefront_outlined), label: 'Catálogo'),
