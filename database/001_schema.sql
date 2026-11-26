@@ -30,7 +30,7 @@ CREATE TABLE IF NOT EXISTS usuarios (
  nombre TEXT NOT NULL,
  email TEXT NOT NULL UNIQUE,
  password_hash TEXT NOT NULL,
- rol TEXT NOT NULL DEFAULT 'cliente' CHECK (rol IN ('cliente','operador','admin')),
+ rol TEXT NOT NULL DEFAULT 'cliente' CHECK (rol IN ('cliente','repartidor','operador','admin')),
  creado_en TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE TABLE IF NOT EXISTS pedidos (
@@ -65,6 +65,7 @@ CREATE TABLE IF NOT EXISTS repartidores (
 CREATE TABLE IF NOT EXISTS entregas (
  pedido_id BIGINT PRIMARY KEY REFERENCES pedidos(id) ON DELETE CASCADE,
  repartidor_id INTEGER REFERENCES repartidores(id),
+ repartidor_usuario_id BIGINT, -- FK lógica hacia usuario de Centro
  estado TEXT NOT NULL DEFAULT 'sin_asignar',
  evidencia_archivo TEXT,
  actualizado_en TIMESTAMPTZ NOT NULL DEFAULT now()
@@ -83,6 +84,7 @@ CREATE TABLE IF NOT EXISTS eventos_outbox (
 CREATE INDEX IF NOT EXISTS idx_pedidos_cliente_fecha ON pedidos(cliente_usuario_id, creado_en DESC);
 CREATE INDEX IF NOT EXISTS idx_pedidos_zona_estado ON pedidos(zona, estado);
 CREATE INDEX IF NOT EXISTS idx_outbox_pendiente ON eventos_outbox(enviado_en) WHERE enviado_en IS NULL;
+CREATE INDEX IF NOT EXISTS idx_entregas_repartidor_usuario ON entregas(repartidor_usuario_id) WHERE repartidor_usuario_id IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_inventario_stock ON inventario_sucursal(producto_id, existencias);
 
 -- Única autoridad de descuento al insertar líneas de pedido.
