@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../models/product.dart';
 import '../state/app_state.dart';
 import 'login_dialog.dart';
+import 'catalog_filters.dart';
 
 class CatalogScreen extends StatelessWidget {
   const CatalogScreen({super.key, required this.onOrdered});
@@ -12,30 +13,39 @@ class CatalogScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
     return Column(children: [
-      Padding(padding: const EdgeInsets.all(12), child: Wrap(
-        alignment: WrapAlignment.center, crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: 10, runSpacing: 10, children: [
-          const Text('Sucursal:'),
-          DropdownButton<String>(value: state.zone, items: ['norte','centro','sur']
-            .map((z) => DropdownMenuItem(value: z, child: Text(z.toUpperCase()))).toList(),
-            onChanged: (z) { if (z != null) state.setZone(z); }),
-          OutlinedButton.icon(onPressed: state.loading ? null : state.loadCatalog,
-            icon: const Icon(Icons.refresh),label: const Text('Actualizar')),
-        ],
-      )),
+      const CatalogFilters(),
       if (state.error != null) Padding(padding: const EdgeInsets.all(8),
         child: Text(state.error!, style: TextStyle(color: Theme.of(context).colorScheme.error))),
       if (state.loading) const LinearProgressIndicator(),
       Expanded(child: state.products.isEmpty
         ? const Center(child: Text('Sin productos disponibles por ahora'))
         : LayoutBuilder(builder: (context, constraints) {
-          final columns = constraints.maxWidth > 850 ? 3 : constraints.maxWidth > 530 ? 2 : 1;
+          final columns = constraints.maxWidth > 1300 ? 4 : constraints.maxWidth > 850 ? 3 : constraints.maxWidth > 530 ? 2 : 1;
           return GridView.builder(padding: const EdgeInsets.all(12),
             gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: columns, crossAxisSpacing: 12, mainAxisSpacing: 12,
-              mainAxisExtent: 178), itemCount: state.products.length,
+              mainAxisExtent: 255), itemCount: state.products.length,
             itemBuilder: (context, index) => _ProductCard(product: state.products[index]));
         })),
+
+      if (state.totalPages > 1) Padding(
+        padding: const EdgeInsets.symmetric(vertical: 5),
+        child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+          IconButton.filledTonal(
+            tooltip: 'Anterior',
+            onPressed: state.loading || state.currentPage <= 1
+              ? null : () => state.goToPage(state.currentPage - 1),
+            icon: const Icon(Icons.chevron_left)),
+          Padding(padding: const EdgeInsets.symmetric(horizontal: 14),
+            child: Text('Página ${state.currentPage} de ${state.totalPages}',
+              style: const TextStyle(fontWeight: FontWeight.w600))),
+          IconButton.filledTonal(
+            tooltip: 'Siguiente',
+            onPressed: state.loading || state.currentPage >= state.totalPages
+              ? null : () => state.goToPage(state.currentPage + 1),
+            icon: const Icon(Icons.chevron_right)),
+        ]),
+      ),
       if (state.cart.isNotEmpty) SafeArea(top: false, child: Card(
         margin: const EdgeInsets.all(8), child: Padding(padding: const EdgeInsets.all(12),
           child: Row(children: [
