@@ -46,7 +46,8 @@ class CatalogScreen extends StatelessWidget {
             icon: const Icon(Icons.chevron_right)),
         ]),
       ),
-      if (state.cart.isNotEmpty) SafeArea(top: false, child: Card(
+      if (state.cart.isNotEmpty && state.role != 'admin' &&
+          state.role != 'repartidor') SafeArea(top: false, child: Card(
         margin: const EdgeInsets.all(8), child: Padding(padding: const EdgeInsets.all(12),
           child: Row(children: [
             Expanded(child: Text('${state.cartCount} artículos · \$${state.cartTotal.toStringAsFixed(2)} MXN')),
@@ -161,14 +162,15 @@ class _ProductCard extends StatelessWidget {
               Row(children: [
                 IconButton(
                   tooltip: 'Quitar unidad',
-                  onPressed: qty == 0 ? null
-                    : () => state.removeFromCart(product.id),
+                  onPressed: state.role == 'admin' || state.role == 'repartidor' || qty == 0
+                    ? null : () => state.removeFromCart(product.id),
                   icon: const Icon(Icons.remove_circle_outline)),
                 Text('$qty',
                   style: const TextStyle(fontWeight: FontWeight.bold)),
                 IconButton(
                   tooltip: 'Agregar unidad',
-                  onPressed: product.stock <= qty || state.offlineCache
+                  onPressed: state.role == 'admin' || state.role == 'repartidor' ||
+                      product.stock <= qty || state.offlineCache
                     ? null : () => state.addToCart(product),
                   icon: const Icon(Icons.add_circle_outline, color: teal)),
                 const Spacer(),
