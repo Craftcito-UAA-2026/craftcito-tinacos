@@ -17,6 +17,7 @@ from app.db import connect
 from app.domain import PedidoInvalidoError, calcular_total
 from app.schemas import LoginInput, OrderInput, RegisterInput, StockAdjustment, Zone
 from app.tracking import tracking_since
+from app.roles import router as roles_router
 
 app = FastAPI(
     title="Craftcito — tienda de materiales hidráulicos",
@@ -26,6 +27,7 @@ app = FastAPI(
 origins = [x.strip() for x in os.environ.get("CORS_ORIGINS", "http://localhost:8085").split(",") if x.strip()]
 app.add_middleware(CORSMiddleware, allow_origins=origins, allow_credentials=False,
                    allow_methods=["GET", "POST"], allow_headers=["Authorization", "Content-Type"])
+app.include_router(roles_router)
 
 @app.get("/health")
 def health():
@@ -132,6 +134,8 @@ def categories(zona: Zone = "centro"):
 
 @app.post("/v1/orders", status_code=201)
 def create_order(body: OrderInput, user: dict = Depends(current_user)):
+    if user["rol"] != "cliente":
+        raise HTTPException(403, "Solo las cuentas cliente pueden comprar")
     # Zona y sucursal se validan en la BD: los datos enviados por el cliente no son autoridad.
     unique_ids = [x.producto_id for x in body.items]
     if len(unique_ids) != len(set(unique_ids)):
@@ -188,7 +192,20 @@ def owned_order(zone: str, order_id: int, user: dict) -> dict:
     with connect(zone) as conn, conn.cursor() as cur:
         cur.execute("SELECT id,cliente_usuario_id,total,creado_en,estado FROM pedidos WHERE id=%s", (order_id,))
         order = cur.fetchone()
-    if order is None or (order["cliente_usuario_id"] != user["id"] and user["rol"] not in ("admin", "operador")):
+    if order is None:
+        raise HTTPException(404, "Pedido no encontrado")
+    is_owner = order["cliente_usuario_id"] == user["id"]
+    is_staff = user["rol"] in ("admin", "operador")
+    is_assigned_driver = False
+    if user["rol"] == "repartidor":
+        with connect(zone) as conn, conn.cursor() as cur:
+            cur.execute(
+                """SELECT 1 FROM entregas WHERE pedido_id=%s
+                   AND repartidor_usuario_id=%s""",
+                (order_id, user["id"]),
+            )
+            is_assigned_driver = cur.fetchone() is not None
+    if not (is_owner or is_staff or is_assigned_driver):
         raise HTTPException(404, "Pedido no encontrado")
     return order
 
@@ -196,6 +213,28 @@ def owned_order(zone: str, order_id: int, user: dict) -> dict:
 def tracking(zona: Zone, order_id: int, user: dict = Depends(current_user)):
     order = owned_order(zona, order_id, user)
     state = tracking_since(order["creado_en"])
+    with connect(zona) as conn, conn.cursor() as cur:
+        cur.execute(
+            """SELECT estado,repartidor_usuario_id FROM entregas
+               WHERE pedido_id=%s""", (order_id,),
+        )
+        delivery = cur.fetchone()
+    if delivery and delivery["repartidor_usuario_id"] is not None:
+        stages = {
+            "asignado": ("Repartidor asignado; esperando aceptación", 0.08),
+            "aceptado": ("El repartidor aceptó el pedido", 0.20),
+            "recogido": ("Material recogido en sucursal", 0.45),
+            "en_ruta": ("Pedido en ruta (posición simulada)", 0.70),
+            "entregado": ("Entrega registrada por el repartidor", 1.0),
+        }
+        message, progress = stages.get(
+            delivery["estado"], ("Estado pendiente", 0.0)
+        )
+        state.update(stage=delivery["estado"], message=message,
+                     progress=progress, driver_assigned=True,
+                     real_gps=False, simulation=True)
+    else:
+        state["driver_assigned"] = False
     return {"order_id": order_id, "zona": zona, **state}
 
 @app.post("/v1/orders/{zona}/{order_id}/evidence")
@@ -203,6 +242,8 @@ async def evidence(zona: Zone, order_id: int, file: UploadFile = File(...),
                    user: dict = Depends(current_user)):
     # Cámara / galería: muestra de integración; sin exposición pública del archivo.
     owned_order(zona, order_id, user)
+    if user["rol"] not in ("repartidor", "admin"):
+        raise HTTPException(403, "Solo repartidor asignado o admin puede adjuntar evidencia")
     if file.content_type not in ("image/jpeg", "image/png"):
         raise HTTPException(415, "Solo JPEG y PNG")
     data = await file.read(2_000_001)
