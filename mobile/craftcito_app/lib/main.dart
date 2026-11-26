@@ -48,8 +48,14 @@ class _CraftcitoHomeState extends State<CraftcitoHome> {
   @override
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
-    final pages = [CatalogScreen(onOrdered: () => setState(() => index=2)),
-      const OrdersScreen(),const TrackingScreen()];
+    final admin = state.role == 'admin';
+    final driver = state.role == 'repartidor';
+    final pages = admin
+      ? [const RolePanel(admin: true),
+         CatalogScreen(onOrdered: () => setState(() => index = 0))]
+      : [CatalogScreen(onOrdered: () => setState(() => index = 2)),
+         const OrdersScreen(), const TrackingScreen()];
+    final selected = index >= pages.length ? 0 : index;
     return Scaffold(
       appBar: AppBar(
         title: const Row(mainAxisSize: MainAxisSize.min, children: [
@@ -63,18 +69,21 @@ class _CraftcitoHomeState extends State<CraftcitoHome> {
           TextButton.icon(onPressed: () => showLoginDialog(context),
             icon: const Icon(Icons.login), label: const Text('Entrar'))
         else
-          TextButton.icon(onPressed: state.signOut,
-            icon: const Icon(Icons.logout),label: const Text('Salir')),
+          TextButton.icon(onPressed: () async {
+            await state.signOut();
+            if (mounted) setState(() => index = 0);
+          }, icon: const Icon(Icons.logout), label: const Text('Salir')),
       ]),
-      body: SafeArea(child: state.role == 'admin'
-        ? const RolePanel(admin: true)
-        : state.role == 'repartidor'
-          ? const RolePanel(admin: false)
-          : IndexedStack(index: index, children: pages)),
-      bottomNavigationBar: (state.role == 'admin' ||
-          state.role == 'repartidor') ? null : NavigationBar(selectedIndex: index,
-        onDestinationSelected: (next) => setState(() => index=next),
-        destinations: const [
+      body: SafeArea(child: driver
+        ? const RolePanel(admin: false)
+        : IndexedStack(index: selected, children: pages)),
+      bottomNavigationBar: driver ? null : NavigationBar(
+        selectedIndex: selected,
+        onDestinationSelected: (next) => setState(() => index = next),
+        destinations: admin ? const [
+          NavigationDestination(icon: Icon(Icons.dashboard_outlined), label: 'Administración'),
+          NavigationDestination(icon: Icon(Icons.storefront_outlined), label: 'Catálogo'),
+        ] : const [
           NavigationDestination(icon: Icon(Icons.storefront_outlined), label: 'Catálogo'),
           NavigationDestination(icon: Icon(Icons.receipt_long_outlined), label: 'Pedidos'),
           NavigationDestination(icon: Icon(Icons.map_outlined), label: 'Seguimiento'),
