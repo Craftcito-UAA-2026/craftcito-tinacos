@@ -37,6 +37,18 @@ def current_user(credentials: HTTPAuthorizationCredentials | None = Depends(bear
         raise HTTPException(401, "Usuario inexistente")
     return user
 
+def require_admin(user: dict = Depends(current_user)) -> dict:
+    if user["rol"] != "admin":
+        raise HTTPException(403, "Solo administración")
+    return user
+
+
+def require_driver(user: dict = Depends(current_user)) -> dict:
+    if user["rol"] != "repartidor":
+        raise HTTPException(403, "Solo repartidores")
+    return user
+
+
 def require_staff(user: dict = Depends(current_user)) -> dict:
     if user["rol"] not in ("admin", "operador"):
         raise HTTPException(403, "Permisos insuficientes")
