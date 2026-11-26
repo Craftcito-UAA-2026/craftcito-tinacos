@@ -16,7 +16,7 @@ from app.config import ZONES
 from app.db import connect
 from app.domain import PedidoInvalidoError, calcular_total
 from app.schemas import LoginInput, OrderInput, RegisterInput, StockAdjustment, Zone
-from app.tracking import tracking_since
+from app.tracking import PATH, tracking_since
 from app.roles import router as roles_router
 
 app = FastAPI(
@@ -230,8 +230,16 @@ def tracking(zona: Zone, order_id: int, user: dict = Depends(current_user)):
         message, progress = stages.get(
             delivery["estado"], ("Estado pendiente", 0.0)
         )
+        # El icono del mapa usa puntos ficticios asociados a cada etapa.
+        # Nunca representa la posición GPS real del repartidor.
+        position = {
+            "asignado": PATH[0], "aceptado": PATH[0],
+            "recogido": PATH[3], "en_ruta": PATH[5],
+            "entregado": PATH[-1],
+        }.get(delivery["estado"], PATH[0])
         state.update(stage=delivery["estado"], message=message,
                      progress=progress, driver_assigned=True,
+                     latitude=position[0], longitude=position[1],
                      real_gps=False, simulation=True)
     else:
         state["driver_assigned"] = False
