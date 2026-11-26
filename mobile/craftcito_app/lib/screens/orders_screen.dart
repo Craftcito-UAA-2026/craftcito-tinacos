@@ -35,7 +35,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
   Widget build(BuildContext context) => Column(children: [
     Padding(padding: const EdgeInsets.all(12), child: Row(children: [
       const Expanded(child: Text('Historial de pedidos simulados')),
-      FilledButton.icon(onPressed: refresh,icon: const Icon(Icons.refresh),child: const Text('Consultar')),
+      FilledButton.icon(onPressed: refresh,icon: const Icon(Icons.refresh),label: const Text('Consultar')),
     ])),
     if (loading) const LinearProgressIndicator(),
     if (failure != null) Text(failure!),
