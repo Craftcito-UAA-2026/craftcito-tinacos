@@ -5,7 +5,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import psycopg
-from fastapi import Depends, FastAPI, File, HTTPException, UploadFile
+from fastapi import Depends, FastAPI, File, HTTPException, Query, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from psycopg.types.json import Jsonb
 
@@ -19,7 +19,7 @@ from app.schemas import LoginInput, OrderInput, RegisterInput, StockAdjustment, 
 from app.tracking import tracking_since
 
 app = FastAPI(
-    title="Craftcito — API de tinacos",
+    title="Craftcito — tienda de materiales hidráulicos",
     description="MVP académico con inventario transaccional y entregas SIMULADAS.",
     version="0.1.0",
 )
@@ -62,16 +62,73 @@ def login(body: LoginInput):
     return {"token": issue_token(user["id"], user["rol"]), "role": user["rol"]}
 
 @app.get("/v1/products")
-def products(zona: Zone = "centro"):
+def products(
+    zona: Zone = "centro",
+    q: str | None = Query(default=None, max_length=100),
+    categoria: str | None = Query(default=None, max_length=100),
+    page: int | None = Query(default=None, ge=1),
+    page_size: int = Query(default=24, ge=1, le=100),
+):
+    """Busca y pagina productos. Sin parámetros nuevos conserva el contrato anterior."""
+    termino = q.strip() if q else ""
+    categoria = categoria.strip() if categoria else ""
+    filtrado = bool(termino or categoria)
+    paginar = page is not None or filtrado
+    pagina = page or 1
+
+    condiciones = ["p.activo", "s.zona=%s"]
+    parametros: list[str] = [zona]
+    if termino:
+        condiciones.append("(p.nombre ILIKE %s OR p.sku ILIKE %s)")
+        parametros.extend([f"%{termino}%", f"%{termino}%"])
+    if categoria:
+        condiciones.append("c.nombre=%s")
+        parametros.append(categoria)
+    origen = """FROM productos p JOIN categorias c ON c.id=p.categoria_id
+                JOIN inventario_sucursal i ON p.id=i.producto_id
+                JOIN sucursales s ON s.id=i.sucursal_id
+                WHERE """ + " AND ".join(condiciones)
+
     with connect(zona) as conn, conn.cursor() as cur:
-        cur.execute("""SELECT p.id,p.sku,p.nombre,p.precio, i.existencias,
-                      s.id AS sucursal_id, c.nombre AS categoria
-                      FROM productos p JOIN categorias c ON c.id=p.categoria_id
-                      JOIN inventario_sucursal i ON p.id=i.producto_id
-                      JOIN sucursales s ON s.id=i.sucursal_id
-                      WHERE p.activo AND s.zona=%s ORDER BY p.id""", (zona,))
+        if paginar:
+            cur.execute("SELECT COUNT(*) AS total " + origen, parametros)
+            total = cur.fetchone()["total"]
+        consulta = ("""SELECT p.id,p.sku,p.nombre,p.precio, i.existencias,
+                              s.id AS sucursal_id, c.nombre AS categoria """
+                    + origen + " ORDER BY p.id")
+        if paginar:
+            consulta += " LIMIT %s OFFSET %s"
+            cur.execute(consulta, [*parametros, page_size, (pagina - 1) * page_size])
+        else:
+            cur.execute(consulta, parametros)
         data = cur.fetchall()
-    return {"zona": zona, "products": [dict(x, precio=float(x["precio"])) for x in data]}
+
+    respuesta = {"zona": zona,
+                 "products": [dict(x, precio=float(x["precio"])) for x in data]}
+    if paginar:
+        respuesta["pagination"] = {
+            "page": pagina,
+            "page_size": page_size,
+            "total": total,
+            "total_pages": (total + page_size - 1) // page_size,
+            "has_next": pagina * page_size < total,
+        }
+    return respuesta
+
+
+@app.get("/v1/categories")
+def categories(zona: Zone = "centro"):
+    """Categorías disponibles en la zona, con número de referencias activas."""
+    with connect(zona) as conn, conn.cursor() as cur:
+        cur.execute("""SELECT c.nombre, COUNT(DISTINCT p.id) AS productos
+                       FROM categorias c
+                       JOIN productos p ON p.categoria_id=c.id
+                       JOIN inventario_sucursal i ON i.producto_id=p.id
+                       JOIN sucursales s ON s.id=i.sucursal_id
+                       WHERE p.activo AND s.zona=%s
+                       GROUP BY c.id,c.nombre ORDER BY c.nombre""", (zona,))
+        data = cur.fetchall()
+    return {"zona": zona, "categories": data}
 
 @app.post("/v1/orders", status_code=201)
 def create_order(body: OrderInput, user: dict = Depends(current_user)):
