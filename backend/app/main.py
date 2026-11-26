@@ -242,7 +242,15 @@ def tracking(zona: Zone, order_id: int, user: dict = Depends(current_user)):
                      latitude=position[0], longitude=position[1],
                      real_gps=False, simulation=True)
     else:
-        state["driver_assigned"] = False
+        # Sin asignación, la tienda espera al repartidor. La ruta dibujada
+        # sigue siendo ficticia; no se inventa una aceptación de entrega.
+        state.update(
+            stage="sin_asignar",
+            message="Pedido confirmado. Esperando asignación de repartidor.",
+            progress=0.0,
+            latitude=PATH[0][0], longitude=PATH[0][1],
+            driver_assigned=False, real_gps=False, simulation=True,
+        )
     return {"order_id": order_id, "zona": zona, **state}
 
 @app.post("/v1/orders/{zona}/{order_id}/evidence")
