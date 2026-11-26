@@ -57,7 +57,7 @@ class _TrackingScreenState extends State<TrackingScreen> {
         imageQuality: 45, maxWidth: 900);
       if (photo == null) return; // usuario canceló o denegó permiso
       final bytes = await photo.readAsBytes();
-      if (bytes.length > 2_000_000) throw Exception('Imagen mayor a 2 MB');
+      if (bytes.length > 2000000) throw Exception('Imagen mayor a 2 MB');
       await state.api.uploadEvidence(zone: state.lastOrderZone!,
         orderId: state.lastOrderId!, token: state.token!, bytes: bytes,
         filename: photo.name.toLowerCase().endsWith('.png') ? 'evidencia.png' : 'evidencia.jpg');
