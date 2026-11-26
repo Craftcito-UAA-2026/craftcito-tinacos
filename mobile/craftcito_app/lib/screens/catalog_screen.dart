@@ -39,7 +39,7 @@ class CatalogScreen extends StatelessWidget {
       if (state.cart.isNotEmpty) SafeArea(top: false, child: Card(
         margin: const EdgeInsets.all(8), child: Padding(padding: const EdgeInsets.all(12),
           child: Row(children: [
-            Expanded(child: Text('${state.cartCount} artículos · \${state.cartTotal.toStringAsFixed(2)} MXN')),
+            Expanded(child: Text('${state.cartCount} artículos · \$${state.cartTotal.toStringAsFixed(2)} MXN')),
             FilledButton.icon(onPressed: state.loading ? null : () async {
               if (state.token == null) {
                 await showLoginDialog(context);
@@ -78,7 +78,7 @@ class _ProductCard extends StatelessWidget {
         Text(product.sku, style: Theme.of(context).textTheme.bodySmall),
         const Spacer(),
         Row(children: [
-          Expanded(child: Text('\${product.price.toStringAsFixed(2)} MXN',
+          Expanded(child: Text('\$${product.price.toStringAsFixed(2)} MXN',
             style: Theme.of(context).textTheme.titleSmall)),
           Text('Stock: ${product.stock}'),
         ]),
