@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:image_picker/image_picker.dart';
 import '../state/app_state.dart';
+import 'driver_route_screen.dart';
 
 class RolePanel extends StatefulWidget {
   const RolePanel({super.key, required this.admin});
@@ -455,6 +456,19 @@ class _RolePanelState extends State<RolePanel> {
                         order['estado_entrega']?.toString() ?? '')),
                     ),
                   ],
+                  if (!widget.admin)
+                    OutlinedButton.icon(
+                      onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => DriverRouteScreen(
+                            zone: order['zona'].toString(),
+                            orderId: (order['id'] as num).toInt(),
+                          ),
+                        ),
+                      ),
+                      icon: const Icon(Icons.map_outlined),
+                      label: const Text('Ver recorrido'),
+                    ),
                   if (!widget.admin &&
                       order['estado_entrega'] != 'asignado')
                     OutlinedButton.icon(
