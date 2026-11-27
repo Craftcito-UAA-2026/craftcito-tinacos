@@ -68,7 +68,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
                       fontSize: 23, fontWeight: FontWeight.w900)),
                   const SizedBox(height: 4),
                   Text(state.searchQuery.isNotEmpty
-                      ? 'Resultados para: '+state.searchQuery
+                      ? 'Resultados para: ${state.searchQuery}'
                       : 'Encuentra lo que necesitas para tu proyecto',
                     style: const TextStyle(
                       color: Color(0xFF687575), fontSize: 12)),
