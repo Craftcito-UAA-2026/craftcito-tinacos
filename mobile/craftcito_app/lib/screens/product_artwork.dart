@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../design/design_system.dart';
 
 /// Arte vectorial original por familia de producto.
 /// Es una ilustración referencial; no una fotografía del SKU específico.
@@ -19,13 +20,13 @@ class ProductArtwork extends StatelessWidget {
             : key.contains('calenta') ? 4
             : key.contains('filtro') ? 5 : 6;
     final colors = switch (kind) {
-      0 => [const Color(0xFFEAF3F4), const Color(0xFFD0E7E7)],
-      1 => [const Color(0xFFF1F3ED), const Color(0xFFDEEADD)],
-      2 => [const Color(0xFFF1F1F6), const Color(0xFFE2E7F1)],
-      3 => [const Color(0xFFF2F4EA), const Color(0xFFEBE4D2)],
-      4 => [const Color(0xFFEAF1F2), const Color(0xFFDCE4E7)],
-      5 => [const Color(0xFFE9F5F4), const Color(0xFFD1EAE8)],
-      _ => [const Color(0xFFF1F3F0), const Color(0xFFDFE9E7)],
+      0 => [const Color(0xFFE8E9D9), const Color(0xFFD9E1CC)],
+      1 => [const Color(0xFFF4E9DA), const Color(0xFFEAD9BF)],
+      2 => [const Color(0xFFE9EBDD), const Color(0xFFD5DECF)],
+      3 => [const Color(0xFFF6EADB), const Color(0xFFE8CFB7)],
+      4 => [const Color(0xFFF1EBDE), const Color(0xFFE0D6C6)],
+      5 => [const Color(0xFFE8F1DF), const Color(0xFFD3E3CE)],
+      _ => [const Color(0xFFE9E6D9), const Color(0xFFD4DDC9)],
     };
     return Container(
       decoration: BoxDecoration(
@@ -48,10 +49,10 @@ class _HydraulicIllustration extends CustomPainter {
     canvas.save();
     canvas.translate((size.width - size.height * 1.7) / 2, 0);
     canvas.scale(size.height / 170);
-    final ink = const Color(0xFF315456);
-    final accent = const Color(0xFF0F857D);
+    final ink = CraftPalette.petroleum;
+    final accent = CraftPalette.copperDark;
     final steel = const Color(0xFF81999A);
-    final light = const Color(0xFFF7FFFF);
+    final light = CraftPalette.cream;
     final shadow = Paint()..color = const Color(0x270A353B);
     canvas.drawOval(
       const Rect.fromLTWH(45, 143, 200, 14), shadow);
