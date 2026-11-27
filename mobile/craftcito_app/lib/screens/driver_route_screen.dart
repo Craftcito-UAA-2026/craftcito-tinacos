@@ -115,7 +115,7 @@ class _DriverRouteScreenState extends State<DriverRouteScreen> {
                   color: Colors.white)),
               const SizedBox(height: 12),
               LinearProgressIndicator(
-                value: fraction.clamp(0.0, 1.0),
+                value: fraction.clamp(0.0, 1.0).toDouble(),
                 backgroundColor: const Color(0xFF315965),
                 color: const Color(0xFF81F1D8),
                 minHeight: 7,
