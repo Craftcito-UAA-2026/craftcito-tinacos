@@ -35,6 +35,13 @@ class AppState extends ChangeNotifier {
     0, (sum, item) => sum + (_cartProducts[item.key]?.price ?? 0) * item.value,
   );
 
+  /// Detalle del carrito conservado al cambiar de página del catálogo.
+  List<({Product product, int quantity})> get cartLines => [
+    for (final item in cart.entries)
+      if (_cartProducts[item.key] != null)
+        (product: _cartProducts[item.key]!, quantity: item.value),
+  ];
+
   Future<void> initialize() async {
     final prefs = await SharedPreferences.getInstance();
     token = prefs.getString('token');
