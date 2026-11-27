@@ -3,11 +3,12 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../state/app_state.dart';
+import '../design/design_system.dart';
+import 'editorial_hero.dart';
 
-const _ink = Color(0xFF172C2C);
-const _muted = Color(0xFF687575);
-const _mint = Color(0xFF9BF3D7);
-const _soft = Color(0xFFF2F4F1);
+const _ink = CraftPalette.ink;
+const _muted = CraftPalette.quiet;
+const _soft = CraftPalette.parchment;
 
 class CatalogFilters extends StatefulWidget {
   const CatalogFilters({super.key, this.onResultsChanged});
@@ -46,52 +47,13 @@ class _CatalogFiltersState extends State<CatalogFilters> {
       final edge = bounds.maxWidth > 1500
           ? (bounds.maxWidth - 1440) / 2 : (mobile ? 16.0 : 30.0);
       return ColoredBox(
-        color: Colors.white,
+        color: CraftPalette.bone,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
-              padding: EdgeInsets.fromLTRB(edge, 12, edge, 0),
-              child: Container(
-                height: mobile ? 88 : 105,
-                clipBehavior: Clip.antiAlias,
-                decoration: BoxDecoration(
-                  color: _ink,
-                  borderRadius: BorderRadius.circular(17)),
-                child: Stack(children: [
-                  const Positioned(
-                    right: -17, top: -64,
-                    child: Icon(Icons.water_drop,
-                      size: 216, color: Color(0x1254FFC2))),
-                  const Positioned(
-                    right: 55, bottom: -50,
-                    child: Icon(Icons.plumbing,
-                      size: 149, color: Color(0x1445FFD2))),
-                  Padding(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: mobile ? 18 : 27, vertical: 11),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        const Text('CRAFTCITO  /  TIENDA HIDRÁULICA',
-                          style: TextStyle(color: _mint, fontSize: 10,
-                            fontWeight: FontWeight.w900, letterSpacing: 1.1)),
-                        const SizedBox(height: 7),
-                        Text('Todo para el agua.',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: mobile ? 26 : 31,
-                            fontWeight: FontWeight.w900)),
-                        if (!mobile) const Text(
-                          'Tinacos, conexiones, tuberías y mucho más.',
-                          style: TextStyle(color: Color(0xFFD8ECE6),
-                            fontSize: 12)),
-                      ],
-                    ),
-                  ),
-                ]),
-              ),
+              padding: EdgeInsets.fromLTRB(edge, 13, edge, 0),
+              child: EditorialHero(width: width),
             ),
             Padding(
               padding: EdgeInsets.fromLTRB(edge, 13, edge, 7),
@@ -124,7 +86,7 @@ class _CatalogFiltersState extends State<CatalogFilters> {
                             _searchLater('');
                           },
                           icon: const Icon(Icons.close, size: 18)),
-                        filled: true, fillColor: _soft,
+                        filled: true, fillColor: CraftPalette.cream,
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(13),
                           borderSide: BorderSide.none),
@@ -137,7 +99,7 @@ class _CatalogFiltersState extends State<CatalogFilters> {
                     height: 54,
                     padding: const EdgeInsets.symmetric(horizontal: 12),
                     decoration: BoxDecoration(
-                      color: _soft,
+                      color: CraftPalette.parchment,
                       borderRadius: BorderRadius.circular(13)),
                     child: Row(mainAxisSize: MainAxisSize.min, children: [
                       const Icon(Icons.location_on_outlined,
@@ -208,15 +170,15 @@ class _CatalogFiltersState extends State<CatalogFilters> {
       child: ChoiceChip(
         selected: chosen,
         showCheckmark: false,
-        side: BorderSide.none,
-        backgroundColor: _soft,
-        selectedColor: _ink,
+        side: BorderSide(color: chosen ? CraftPalette.petroleum : CraftPalette.line),
+        backgroundColor: CraftPalette.cream,
+        selectedColor: CraftPalette.petroleum,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(12)),
         label: Text(title, style: TextStyle(
           fontSize: 12,
           fontWeight: chosen ? FontWeight.w800 : FontWeight.w600,
-          color: chosen ? Colors.white : _ink)),
+          color: chosen ? CraftPalette.bone : _ink)),
         onSelected: app.loading ? null : (_) {
           widget.onResultsChanged?.call();
           app.selectCategory(value);
