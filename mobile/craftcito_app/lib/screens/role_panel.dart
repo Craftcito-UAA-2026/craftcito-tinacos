@@ -144,105 +144,331 @@ class _RolePanelState extends State<RolePanel> {
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final zones = (stats['zonas'] as Map?) ?? {};
-    return ListView(padding: const EdgeInsets.all(16), children: [
-      Wrap(spacing: 12, crossAxisAlignment: WrapCrossAlignment.center,
-        children: [
-          Text(widget.admin ? 'Administración' : 'Mis entregas',
-            style: Theme.of(context).textTheme.headlineSmall),
-          OutlinedButton.icon(
-            onPressed: loading ? null : refresh,
-            icon: const Icon(Icons.refresh),
-            label: const Text('Actualizar')),
-          if (widget.admin) FilledButton.icon(
-            onPressed: loading ? null : createDriver,
-            icon: const Icon(Icons.person_add_alt_1),
-            label: const Text('Crear repartidor')),
-        ]),
-      if (loading) const LinearProgressIndicator(),
-      if (error != null) Text(error!,
-        style: const TextStyle(color: Colors.red)),
-      if (widget.admin) ...[
-        const Text('Resumen del negocio · Operación simulada'),
-        Wrap(spacing: 10, children: [
-          _metric('Clientes', ((stats['usuarios_por_rol'] as Map?)?['cliente'] ?? 0).toString()),
-          _metric('Repartidores', ((stats['usuarios_por_rol'] as Map?)?['repartidor'] ?? 0).toString()),
-          for (final zone in zones.entries) ...[
-            _metric('Pedidos ' + zone.key.toString(),
-              (zone.value as Map)['pedidos'].toString()),
-            _metric('Ventas MXN ' + zone.key.toString(),
-              ((zone.value as Map)['ventas_simuladas'] as num)
-                  .toStringAsFixed(2)),
-            _metric('Pendientes ' + zone.key.toString(),
-              (zone.value as Map)['entregas_pendientes'].toString()),
-            _metric('Productos ' + zone.key.toString(),
-              (zone.value as Map)['productos'].toString()),
-          ],
-        ]),
-        const Text('Últimos 50 pedidos por zona; solo administración puede verlos.'),
-      ] else
-        const Text('Solo pedidos asignados a esta cuenta de repartidor.'),
-      if (orders.isEmpty && !loading) const Padding(
-        padding: EdgeInsets.all(20), child: Text('Sin pedidos todavía.')),
-      for (final order in orders)
-        Card(child: Padding(padding: const EdgeInsets.all(12),
-          child: Wrap(spacing: 15, runSpacing: 8,
-            crossAxisAlignment: WrapCrossAlignment.center, children: [
-              const Icon(Icons.inventory_2_outlined),
-              Column(mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('Pedido #' + order['id'].toString() + ' · ' +
-                  order['zona'].toString(),
-                  style: const TextStyle(fontWeight: FontWeight.bold)),
-                if (widget.admin) ...[
-                  Text(order['cliente_nombre']?.toString() ?? ''),
-                  Text(order['cliente_email']?.toString() ?? '',
-                    style: Theme.of(context).textTheme.bodySmall),
-                ],
-                Text('Estado: ' + order['estado_entrega'].toString()),
-              ]),
-              Text((order['total'] as num).toStringAsFixed(2) + ' MXN'),
-              if (widget.admin &&
-                  order['repartidor_usuario_id'] == null &&
-                  order['estado'] == 'confirmado')
-                OutlinedButton(
-                  onPressed: () => assign(order),
-                  child: const Text('Asignar repartidor')),
-              if (widget.admin &&
-                  order['repartidor_usuario_id'] != null)
-                Text('Repartidor #' + order['repartidor_usuario_id'].toString()),
-              if (!widget.admin && order['estado_entrega'] != 'entregado')
-                FilledButton(
-                  onPressed: () => advance(order),
-                  child: const Text('Avanzar entrega')),
-              if (!widget.admin && order['estado_entrega'] != 'asignado')
-                OutlinedButton.icon(
-                  onPressed: () => attachEvidence(order),
-                  icon: const Icon(Icons.photo_camera_outlined),
-                  label: const Text('Adjuntar evidencia')),
-            ]),
-        )),
-    ]);
+  String _stageLabel(String stage) {
+    const labels = {
+      'sin_asignar': 'Esperando repartidor',
+      'asignado': 'Esperando aceptación',
+      'aceptado': 'Pedido aceptado',
+      'recogido': 'Material recogido',
+      'en_ruta': 'En ruta de entrega',
+      'entregado': 'Entrega terminada',
+    };
+    return labels[stage] ?? stage;
   }
 
-  Widget _metric(String title, String value) => SizedBox(width: 150,
-    child: Card(child: Padding(padding: const EdgeInsets.all(12),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(value, style: const TextStyle(
-            fontSize: 24, fontWeight: FontWeight.bold)),
-          Text(title),
-        ]))));
-}
+  String _nextAction(String stage) {
+    const actions = {
+      'asignado': 'Aceptar pedido',
+      'aceptado': 'Confirmar recogida',
+      'recogido': 'Iniciar recorrido',
+      'en_ruta': 'Finalizar entrega',
+    };
+    return actions[stage] ?? 'Consultar';
+  }
 
-
-class _CreateDriverDialog extends StatefulWidget {
-  const _CreateDriverDialog();
+  Widget _metric(String title, String value, IconData symbol) =>
+    Container(width: 172,
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        border: Border.all(color: const Color(0xFFE3ECEC)),
+        borderRadius: BorderRadius.circular(19)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Icon(symbol, size: 22, color: const Color(0xFF008F8B)),
+        const SizedBox(height: 14),
+        Text(value, maxLines: 1, overflow: TextOverflow.ellipsis,
+          style: const TextStyle(
+            fontSize: 24, fontWeight: FontWeight.w900,
+            color: Color(0xFF102F3F))),
+        const SizedBox(height: 4),
+        Text(title, style: const TextStyle(
+          fontSize: 12, color: Color(0xFF71818A))),
+      ]));
 
   @override
-  State<_CreateDriverDialog> createState() => _CreateDriverDialogState();
+  Widget build(BuildContext context) {
+    const navy = Color(0xFF102F3F);
+    const teal = Color(0xFF008F8B);
+    const muted = Color(0xFF667C85);
+    final zones = (stats['zonas'] as Map?) ?? {};
+    final userStats = (stats['usuarios_por_rol'] as Map?) ?? {};
+    final totalOrders = zones.values.fold<int>(0,
+      (sum, item) => sum + ((item as Map)['pedidos'] as num).toInt());
+    final totalPending = zones.values.fold<int>(0,
+      (sum, item) => sum +
+        ((item as Map)['entregas_pendientes'] as num).toInt());
+    final unfinished = orders.where(
+      (order) => order['estado_entrega'] != 'entregado').length;
+
+    return RefreshIndicator(
+      onRefresh: refresh,
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(18, 18, 18, 28),
+        children: [
+          Container(
+            clipBehavior: Clip.antiAlias,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(25),
+              gradient: const LinearGradient(colors: [
+                navy, Color(0xFF086C77)])),
+            child: Stack(children: [
+              const Positioned(right: -45, top: -62,
+                child: Icon(Icons.water_drop,
+                  size: 235, color: Color(0x126FECD4))),
+              Padding(
+                padding: const EdgeInsets.all(27),
+                child: Wrap(
+                  spacing: 18, runSpacing: 20,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  alignment: WrapAlignment.spaceBetween,
+                  children: [
+                    Column(mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(widget.admin
+                            ? 'PANEL DE OPERACIONES'
+                            : 'PORTAL DE REPARTO',
+                          style: const TextStyle(
+                            color: Color(0xFF9FF3E4),
+                            fontSize: 10, fontWeight: FontWeight.w900,
+                            letterSpacing: 2)),
+                        const SizedBox(height: 9),
+                        Text(widget.admin
+                          ? 'Controla toda la operación.'
+                          : 'Tus entregas, una a una.',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 28, fontWeight: FontWeight.w900)),
+                        const SizedBox(height: 9),
+                        Text(widget.admin
+                          ? 'Pedidos, zonas, equipo e inventario de Craftcito.'
+                          : 'Gestiona solamente los pedidos asignados a tu cuenta.',
+                          style: const TextStyle(
+                            color: Color(0xFFD6EEEB), fontSize: 13)),
+                      ]),
+                    Wrap(spacing: 10, runSpacing: 10, children: [
+                      OutlinedButton.icon(
+                        onPressed: loading ? null : refresh,
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: Colors.white,
+                          side: const BorderSide(
+                            color: Color(0x70FFFFFF))),
+                        icon: const Icon(Icons.refresh_rounded),
+                        label: const Text('Actualizar'),
+                      ),
+                      if (widget.admin) FilledButton.icon(
+                        onPressed: loading ? null : createDriver,
+                        style: FilledButton.styleFrom(
+                          backgroundColor: const Color(0xFF8AF2DC),
+                          foregroundColor: navy),
+                        icon: const Icon(Icons.person_add_alt_1_rounded),
+                        label: const Text('Nuevo repartidor'),
+                      ),
+                    ]),
+                  ],
+                ),
+              ),
+            ]),
+          ),
+          if (loading) const Padding(
+            padding: EdgeInsets.only(top: 12),
+            child: LinearProgressIndicator()),
+          if (error != null) Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: Text(error!,
+              style: const TextStyle(color: Colors.red))),
+          const SizedBox(height: 22),
+          Text(widget.admin ? 'Visión general' : 'Resumen de mi ruta',
+            style: const TextStyle(
+              color: navy, fontSize: 21, fontWeight: FontWeight.w900)),
+          const SizedBox(height: 12),
+          Wrap(spacing: 11, runSpacing: 11, children: widget.admin
+            ? [
+                _metric('Clientes', (userStats['cliente'] ?? 0).toString(),
+                  Icons.people_outline),
+                _metric('Repartidores',
+                  (userStats['repartidor'] ?? 0).toString(),
+                  Icons.delivery_dining_outlined),
+                _metric('Pedidos', totalOrders.toString(),
+                  Icons.receipt_long_outlined),
+                _metric('Entregas pendientes', totalPending.toString(),
+                  Icons.pending_actions_outlined),
+              ]
+            : [
+                _metric('Mis pedidos', orders.length.toString(),
+                  Icons.inventory_2_outlined),
+                _metric('En proceso', unfinished.toString(),
+                  Icons.route_outlined),
+                _metric('Terminados', (orders.length - unfinished).toString(),
+                  Icons.task_alt_rounded),
+              ]),
+          if (widget.admin) ...[
+            const SizedBox(height: 24),
+            const Text('Operación por zona',
+              style: TextStyle(
+                color: navy, fontSize: 20, fontWeight: FontWeight.w900)),
+            const SizedBox(height: 12),
+            Wrap(spacing: 12, runSpacing: 12, children: [
+              for (final zone in zones.entries)
+                Container(
+                  width: 315, padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(19),
+                    border: Border.all(
+                      color: const Color(0xFFE2EBEC))),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Row(children: [
+                        const Icon(Icons.location_city_outlined,
+                          size: 19, color: teal),
+                        const SizedBox(width: 9),
+                        Text(zone.key.toString().toUpperCase(),
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: 1, color: navy)),
+                      ]),
+                      const SizedBox(height: 14),
+                      Text('Ventas simuladas',
+                        style: const TextStyle(color: muted, fontSize: 12)),
+                      Text('MXN ' +
+                        ((zone.value as Map)['ventas_simuladas'] as num)
+                          .toStringAsFixed(2),
+                        style: const TextStyle(
+                          color: navy, fontWeight: FontWeight.w900,
+                          fontSize: 23)),
+                      const Divider(height: 23),
+                      Text((zone.value as Map)['productos'].toString() +
+                          ' productos  ·  ' +
+                          (zone.value as Map)['pedidos'].toString() +
+                          ' pedidos',
+                        style: const TextStyle(
+                          color: muted, fontSize: 12)),
+                    ]),
+                ),
+            ]),
+          ],
+          const SizedBox(height: 26),
+          Text(widget.admin ? 'Pedidos recientes' : 'Mis entregas',
+            style: const TextStyle(
+              fontSize: 21, fontWeight: FontWeight.w900,
+              color: navy)),
+          const SizedBox(height: 7),
+          Text(widget.admin
+            ? 'Últimos 50 pedidos por zona. Asigna un repartidor cuando estén pendientes.'
+            : 'Los cambios se registran en el servidor. El mapa y la posición son simulados.',
+            style: const TextStyle(
+              fontSize: 12, color: muted)),
+          const SizedBox(height: 12),
+          if (orders.isEmpty && !loading)
+            Container(
+              padding: const EdgeInsets.all(30),
+              decoration: BoxDecoration(color: Colors.white,
+                borderRadius: BorderRadius.circular(20)),
+              child: const Column(children: [
+                Icon(Icons.inventory_2_outlined,
+                  color: teal, size: 41),
+                SizedBox(height: 10),
+                Text('Sin pedidos por mostrar.',
+                  style: TextStyle(
+                    color: navy, fontWeight: FontWeight.w700)),
+              ])),
+          for (final order in orders)
+            Container(
+              margin: const EdgeInsets.only(bottom: 12),
+              padding: const EdgeInsets.all(18),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(
+                  color: const Color(0xFFE0E9EA))),
+              child: Wrap(spacing: 16, runSpacing: 11,
+                crossAxisAlignment: WrapCrossAlignment.center, children: [
+                  Container(
+                    height: 54, width: 54,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFE7F7F3),
+                      borderRadius: BorderRadius.circular(16)),
+                    child: const Icon(Icons.local_shipping_outlined,
+                      size: 27, color: teal)),
+                  SizedBox(width: 230, child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Pedido #' + order['id'].toString() +
+                        '  ·  ' + order['zona'].toString().toUpperCase(),
+                        style: const TextStyle(color: navy,
+                          fontWeight: FontWeight.w900,
+                          fontSize: 15)),
+                      if (widget.admin)
+                        Text(order['cliente_nombre']?.toString() ?? '',
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(color: muted)),
+                      if (widget.admin)
+                        Text(order['cliente_email']?.toString() ?? '',
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: muted, fontSize: 11)),
+                      if (!widget.admin)
+                        Text('Importe del pedido: MXN ' +
+                          (order['total'] as num).toStringAsFixed(2),
+                          style: const TextStyle(color: muted)),
+                    ],
+                  )),
+                  Chip(
+                    avatar: Icon(
+                      order['estado_entrega'] == 'entregado'
+                        ? Icons.check_circle_outline
+                        : Icons.schedule_outlined,
+                      color: teal, size: 16),
+                    label: Text(_stageLabel(
+                      order['estado_entrega']?.toString() ?? 'sin_asignar'),
+                      style: const TextStyle(
+                        fontSize: 11, fontWeight: FontWeight.w700)),
+                    backgroundColor: const Color(0xFFEAF7F3),
+                    side: BorderSide.none,
+                  ),
+                  if (widget.admin)
+                    Text('MXN ' +
+                      (order['total'] as num).toStringAsFixed(2),
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w800, color: navy)),
+                  if (widget.admin &&
+                      order['repartidor_usuario_id'] == null &&
+                      order['estado'] == 'confirmado')
+                    FilledButton.icon(
+                      onPressed: () => assign(order),
+                      icon: const Icon(Icons.person_add_alt_1_outlined,
+                        size: 18),
+                      label: const Text('Asignar repartidor'),
+                    ),
+                  if (widget.admin &&
+                      order['repartidor_usuario_id'] != null)
+                    Text('Repartidor #' +
+                      order['repartidor_usuario_id'].toString(),
+                      style: const TextStyle(color: muted)),
+                  if (!widget.admin &&
+                      order['estado_entrega'] != 'entregado') ...[
+                    FilledButton.icon(
+                      onPressed: () => advance(order),
+                      icon: const Icon(Icons.arrow_forward_rounded),
+                      label: Text(_nextAction(
+                        order['estado_entrega']?.toString() ?? '')),
+                    ),
+                  ],
+                  if (!widget.admin &&
+                      order['estado_entrega'] != 'asignado')
+                    OutlinedButton.icon(
+                      onPressed: () => attachEvidence(order),
+                      icon: const Icon(Icons.photo_camera_outlined),
+                      label: const Text('Adjuntar evidencia'),
+                    ),
+                ]),
+            ),
+        ],
+      ),
+    );
+  }
+
 }
 
 class _CreateDriverDialogState extends State<_CreateDriverDialog> {
