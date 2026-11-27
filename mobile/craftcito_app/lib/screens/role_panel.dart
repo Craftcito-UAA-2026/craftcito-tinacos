@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:image_picker/image_picker.dart';
 import '../state/app_state.dart';
+import '../design/design_system.dart';
 import 'driver_route_screen.dart';
 
 class RolePanel extends StatefulWidget {
@@ -176,26 +177,26 @@ class _RolePanelState extends State<RolePanel> {
     Container(width: 172,
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: Colors.white,
-        border: Border.all(color: const Color(0xFFE3ECEC)),
+        color: CraftPalette.cream,
+        border: Border.all(color: CraftPalette.line),
         borderRadius: BorderRadius.circular(19)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Icon(symbol, size: 22, color: const Color(0xFF008F8B)),
+        Icon(symbol, size: 22, color: CraftPalette.copperDark),
         const SizedBox(height: 14),
         Text(value, maxLines: 1, overflow: TextOverflow.ellipsis,
           style: const TextStyle(
             fontSize: 24, fontWeight: FontWeight.w900,
-            color: Color(0xFF102F3F))),
+            color: CraftPalette.petroleum)),
         const SizedBox(height: 4),
         Text(title, style: const TextStyle(
-          fontSize: 12, color: Color(0xFF71818A))),
+          fontSize: 12, color: CraftPalette.quiet)),
       ]));
 
   @override
   Widget build(BuildContext context) {
-    const navy = Color(0xFF102F3F);
-    const teal = Color(0xFF008F8B);
-    const muted = Color(0xFF667C85);
+    const navy = CraftPalette.petroleum;
+    const teal = CraftPalette.copperDark;
+    const muted = CraftPalette.quiet;
     final zones = (stats['zonas'] as Map?) ?? {};
     final userStats = (stats['usuarios_por_rol'] as Map?) ?? {};
     final totalOrders = zones.values.fold<int>(0,
@@ -216,7 +217,7 @@ class _RolePanelState extends State<RolePanel> {
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(25),
               gradient: const LinearGradient(colors: [
-                navy, Color(0xFF086C77)])),
+                navy, Color(0xFF315A42)])),
             child: Stack(children: [
               const Positioned(right: -45, top: -62,
                 child: Icon(Icons.water_drop,
@@ -235,7 +236,7 @@ class _RolePanelState extends State<RolePanel> {
                             ? 'PANEL DE OPERACIONES'
                             : 'PORTAL DE REPARTO',
                           style: const TextStyle(
-                            color: Color(0xFF9FF3E4),
+                            color: CraftPalette.lime,
                             fontSize: 10, fontWeight: FontWeight.w900,
                             letterSpacing: 2)),
                         const SizedBox(height: 9),
@@ -250,7 +251,7 @@ class _RolePanelState extends State<RolePanel> {
                           ? 'Pedidos, zonas, equipo e inventario de Craftcito.'
                           : 'Gestiona solamente los pedidos asignados a tu cuenta.',
                           style: const TextStyle(
-                            color: Color(0xFFD6EEEB), fontSize: 13)),
+                            color: CraftPalette.bone, fontSize: 13)),
                       ]),
                     Wrap(spacing: 10, runSpacing: 10, children: [
                       OutlinedButton.icon(
@@ -265,7 +266,7 @@ class _RolePanelState extends State<RolePanel> {
                       if (widget.admin) FilledButton.icon(
                         onPressed: loading ? null : createDriver,
                         style: FilledButton.styleFrom(
-                          backgroundColor: const Color(0xFF8AF2DC),
+                          backgroundColor: CraftPalette.lime,
                           foregroundColor: navy),
                         icon: const Icon(Icons.person_add_alt_1_rounded),
                         label: const Text('Nuevo repartidor'),
@@ -322,7 +323,7 @@ class _RolePanelState extends State<RolePanel> {
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(19),
                     border: Border.all(
-                      color: const Color(0xFFE2EBEC))),
+                      color: CraftPalette.line)),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Row(children: [
@@ -364,7 +365,7 @@ class _RolePanelState extends State<RolePanel> {
           if (orders.isEmpty && !loading)
             Container(
               padding: const EdgeInsets.all(30),
-              decoration: BoxDecoration(color: Colors.white,
+              decoration: BoxDecoration(color: CraftPalette.cream,
                 borderRadius: BorderRadius.circular(20)),
               child: const Column(children: [
                 Icon(Icons.inventory_2_outlined,
@@ -379,16 +380,16 @@ class _RolePanelState extends State<RolePanel> {
               margin: const EdgeInsets.only(bottom: 12),
               padding: const EdgeInsets.all(18),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: CraftPalette.cream,
                 borderRadius: BorderRadius.circular(20),
                 border: Border.all(
-                  color: const Color(0xFFE0E9EA))),
+                  color: CraftPalette.line)),
               child: Wrap(spacing: 16, runSpacing: 11,
                 crossAxisAlignment: WrapCrossAlignment.center, children: [
                   Container(
                     height: 54, width: 54,
                     decoration: BoxDecoration(
-                      color: const Color(0xFFE7F7F3),
+                      color: CraftPalette.parchment,
                       borderRadius: BorderRadius.circular(16)),
                     child: const Icon(Icons.local_shipping_outlined,
                       size: 27, color: teal)),
