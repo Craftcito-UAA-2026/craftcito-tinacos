@@ -100,10 +100,11 @@ class _CraftcitoHomeState extends State<CraftcitoHome> {
           const TrackingScreen(),
         ];
     final selected = index >= pages.length ? 0 : index;
+    final desktop = MediaQuery.sizeOf(context).width >= 1100;
 
     return Scaffold(
       appBar: AppBar(
-        toolbarHeight: 72,
+        toolbarHeight: desktop ? 64 : 66,
         titleSpacing: 20,
         title: Row(mainAxisSize: MainAxisSize.min, children: [
           Container(
@@ -126,6 +127,31 @@ class _CraftcitoHomeState extends State<CraftcitoHome> {
           ]),
         ]),
         actions: [
+          if (desktop && !driver) ...[
+            for (var tab = 0; tab < pages.length; tab++)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 3),
+                child: TextButton(
+                  onPressed: () => setState(() => index = tab),
+                  style: TextButton.styleFrom(
+                    backgroundColor: selected == tab
+                      ? const Color(0xFFE8F4EC) : Colors.transparent,
+                    foregroundColor: selected == tab
+                      ? craftNavy : const Color(0xFF687575),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 15, vertical: 13),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12)),
+                  ),
+                  child: Text(admin
+                    ? (tab == 0 ? 'Operaciones' : 'Catálogo')
+                    : ['Tienda', 'Mis pedidos', 'Seguimiento'][tab],
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w800, fontSize: 13)),
+                ),
+              ),
+            const SizedBox(width: 12),
+          ],
           if (customer && state.token == null) ...[
             if (MediaQuery.sizeOf(context).width > 745)
               TextButton.icon(
@@ -180,7 +206,7 @@ class _CraftcitoHomeState extends State<CraftcitoHome> {
           ? const RolePanel(admin: false)
           : IndexedStack(index: selected, children: pages),
       ),
-      bottomNavigationBar: driver ? null : NavigationBar(
+      bottomNavigationBar: (driver || desktop) ? null : NavigationBar(
         selectedIndex: selected,
         onDestinationSelected: (next) => setState(() => index = next),
         destinations: admin
