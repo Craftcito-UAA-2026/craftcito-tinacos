@@ -8,7 +8,6 @@ import 'editorial_hero.dart';
 
 const _ink = CraftPalette.ink;
 const _muted = CraftPalette.quiet;
-const _soft = CraftPalette.parchment;
 
 class CatalogFilters extends StatefulWidget {
   const CatalogFilters({super.key, this.onResultsChanged});
@@ -53,7 +52,7 @@ class _CatalogFiltersState extends State<CatalogFilters> {
           children: [
             Padding(
               padding: EdgeInsets.fromLTRB(edge, 13, edge, 0),
-              child: EditorialHero(width: width),
+              child: EditorialHero(width: bounds.maxWidth - edge * 2),
             ),
             Padding(
               padding: EdgeInsets.fromLTRB(edge, 13, edge, 7),
