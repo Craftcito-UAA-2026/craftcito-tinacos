@@ -1,0 +1,225 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../models/product.dart';
+import '../state/app_state.dart';
+import 'login_dialog.dart';
+import 'product_artwork.dart';
+
+const _ink = Color(0xFF172C2C);
+const _mint = Color(0xFF9BF3D7);
+const _muted = Color(0xFF687575);
+
+Future<void> showProductDetails(BuildContext context, Product product) =>
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Colors.white,
+      showDragHandle: true,
+      builder: (_) => _ProductDetails(product: product),
+    );
+
+Future<void> showCartDetails(BuildContext context, VoidCallback onOrdered) =>
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Colors.white,
+      showDragHandle: true,
+      builder: (_) => _CartDetails(onOrdered: onOrdered),
+    );
+
+class _ProductDetails extends StatelessWidget {
+  const _ProductDetails({required this.product});
+  final Product product;
+
+  @override
+  Widget build(BuildContext context) {
+    final app = context.watch<AppState>();
+    final count = app.cart[product.id] ?? 0;
+    final readonly = app.role == 'admin' || app.role == 'repartidor';
+    final available = count < product.stock && count < 20 &&
+        product.stock > 0 && !app.offlineCache;
+    return Center(child: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 550),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(22, 0, 22, 28),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(19),
+              child: SizedBox(height: 195,
+                child: ProductArtwork(category: product.category)),
+            ),
+            const SizedBox(height: 19),
+            Text(product.category.toUpperCase(),
+              style: const TextStyle(
+                fontSize: 11, fontWeight: FontWeight.w900,
+                color: Color(0xFF07846E))),
+            const SizedBox(height: 8),
+            Text(product.name,
+              style: const TextStyle(color: _ink,
+                fontSize: 27, fontWeight: FontWeight.w900)),
+            const SizedBox(height: 10),
+            Text('SKU: ${product.sku}  •  ${product.stock} unidades disponibles',
+              style: const TextStyle(color: _muted)),
+            const SizedBox(height: 14),
+            Text('MXN ${product.price.toStringAsFixed(2)}',
+              style: const TextStyle(color: _ink,
+                fontSize: 29, fontWeight: FontWeight.w900)),
+            const SizedBox(height: 10),
+            const Text('Ilustración de categoría. Producto e inventario del catálogo de demostración.',
+              style: TextStyle(color: _muted, fontSize: 12)),
+            const SizedBox(height: 22),
+            if (!readonly)
+              SizedBox(width: double.infinity,
+                child: FilledButton.icon(
+                  onPressed: available ? () {
+                    app.addToCart(product);
+                    Navigator.of(context).pop();
+                  } : null,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: _ink,
+                    foregroundColor: Colors.white,
+                    minimumSize: const Size(200, 52)),
+                  icon: const Icon(Icons.add_shopping_cart_outlined),
+                  label: Text(count == 0
+                    ? 'Añadir al carrito' : 'Añadir otra unidad'),
+                )),
+          ],
+        ),
+      ),
+    ));
+  }
+}
+
+class _CartDetails extends StatefulWidget {
+  const _CartDetails({required this.onOrdered});
+  final VoidCallback onOrdered;
+
+  @override
+  State<_CartDetails> createState() => _CartDetailsState();
+}
+
+class _CartDetailsState extends State<_CartDetails> {
+  bool _submitting = false;
+  String? _error;
+
+  Future<void> _confirm() async {
+    if (_submitting) return;
+    final app = context.read<AppState>();
+    if (app.token == null) {
+      await showLoginDialog(context);
+      if (!mounted || app.token == null) return;
+    }
+    setState(() { _submitting = true; _error = null; });
+    try {
+      await app.checkout();
+      if (!mounted) return;
+      Navigator.of(context).pop();
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text(
+          'Pedido registrado correctamente · Pago simulado')));
+      widget.onOrdered();
+    } catch (e) {
+      if (mounted) setState(() => _error = e.toString());
+    } finally {
+      if (mounted) setState(() => _submitting = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final app = context.watch<AppState>();
+    final items = app.cartLines;
+    return Center(child: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 660),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(22, 0, 22, 28),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('Tu carrito', style: TextStyle(
+              color: _ink, fontSize: 28, fontWeight: FontWeight.w900)),
+            const SizedBox(height: 5),
+            const Text('Revisa los artículos antes de confirmar el pedido.',
+              style: TextStyle(color: _muted, fontSize: 13)),
+            const SizedBox(height: 16),
+            for (final item in items)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 13),
+                child: Row(children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(12),
+                    child: SizedBox(width: 66, height: 66,
+                      child: ProductArtwork(
+                        category: item.product.category))),
+                  const SizedBox(width: 12),
+                  Expanded(child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(item.product.name,
+                        maxLines: 2, overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: _ink, fontWeight: FontWeight.w800)),
+                      const SizedBox(height: 4),
+                      Text('MXN ${item.product.price.toStringAsFixed(2)} c/u',
+                        style: const TextStyle(
+                          color: _muted, fontSize: 12)),
+                    ],
+                  )),
+                  IconButton(
+                    tooltip: 'Quitar una unidad',
+                    onPressed: _submitting ? null :
+                        () => app.removeFromCart(item.product.id),
+                    icon: const Icon(Icons.remove_circle_outline)),
+                  Text('${item.quantity}', style: const TextStyle(
+                    fontWeight: FontWeight.w900)),
+                  IconButton(
+                    tooltip: 'Añadir una unidad',
+                    onPressed: _submitting ||
+                        item.quantity >= item.product.stock ||
+                        item.quantity >= 20 ? null
+                        : () => app.addToCart(item.product),
+                    icon: const Icon(Icons.add_circle_outline)),
+                ]),
+              ),
+            const Divider(height: 25),
+            Row(mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text('Subtotal', style: TextStyle(
+                  fontSize: 17, fontWeight: FontWeight.w800)),
+                Text('MXN ${app.cartTotal.toStringAsFixed(2)}',
+                  style: const TextStyle(
+                    fontSize: 21, fontWeight: FontWeight.w900)),
+              ]),
+            const SizedBox(height: 13),
+            const Text(
+              'Demostración académica: no se realiza ningún cobro real ni se calcula una tarifa de envío.',
+              style: TextStyle(color: _muted, fontSize: 12)),
+            if (_error != null)
+              Padding(padding: const EdgeInsets.only(top: 12),
+                child: Text(_error!, style: const TextStyle(
+                  color: Colors.red))),
+            const SizedBox(height: 20),
+            SizedBox(width: double.infinity,
+              child: FilledButton.icon(
+                onPressed: _submitting || items.isEmpty ||
+                    app.offlineCache ? null : _confirm,
+                style: FilledButton.styleFrom(
+                  backgroundColor: _ink, foregroundColor: _mint,
+                  minimumSize: const Size(200, 53)),
+                icon: const Icon(Icons.check_circle_outline),
+                label: Text(_submitting ? 'Confirmando...' :
+                  'Confirmar pedido simulado'),
+              )),
+          ],
+        ),
+      ),
+    ));
+  }
+}
