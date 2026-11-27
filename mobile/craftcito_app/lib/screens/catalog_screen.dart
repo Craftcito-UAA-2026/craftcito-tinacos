@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../models/product.dart';
 import '../state/app_state.dart';
-import 'login_dialog.dart';
+import 'shopping_sheets.dart';
 import 'catalog_filters.dart';
 import 'product_artwork.dart';
 
@@ -31,27 +31,6 @@ class _CatalogScreenState extends State<CatalogScreen> {
       duration: const Duration(milliseconds: 320),
       curve: Curves.easeOutCubic,
     );
-  }
-
-  Future<void> _checkout(BuildContext context) async {
-    final state = context.read<AppState>();
-    if (state.token == null) {
-      await showLoginDialog(context);
-      if (!context.mounted || context.read<AppState>().token == null) return;
-    }
-    try {
-      await context.read<AppState>().checkout();
-      if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        content: Text('Pedido confirmado · Pago simulado.'),
-      ));
-      widget.onOrdered();
-    } catch (e) {
-      if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.toString())),
-      );
-    }
   }
 
   @override
@@ -180,9 +159,10 @@ class _CatalogScreenState extends State<CatalogScreen> {
               style: const TextStyle(
                 color: Colors.white, fontWeight: FontWeight.w800))),
             FilledButton.icon(
-              onPressed: state.loading ? null : () => _checkout(context),
+              onPressed: state.loading ? null :
+                  () => showCartDetails(context, widget.onOrdered),
               icon: const Icon(Icons.shopping_bag_outlined),
-              label: const Text('Hacer pedido'),
+              label: const Text('Ver carrito'),
               style: FilledButton.styleFrom(
                 backgroundColor: const Color(0xFF95F3D3),
                 foregroundColor: const Color(0xFF162B28)),
@@ -266,7 +246,9 @@ class _ProductCardState extends State<_ProductCard> {
         clipBehavior: Clip.antiAlias,
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            SizedBox(
+            GestureDetector(
+              onTap: () => showProductDetails(context, product),
+              child: SizedBox(
               height: 158,
               child: Stack(children: [
                 Positioned.fill(child: ProductArtwork(
@@ -297,6 +279,7 @@ class _ProductCardState extends State<_ProductCard> {
                       fontSize: 8, letterSpacing: 0.7,
                       fontWeight: FontWeight.w800))),
               ]),
+              ),
             ),
             Expanded(child: Padding(
               padding: const EdgeInsets.fromLTRB(16, 13, 16, 13),
@@ -310,11 +293,13 @@ class _ProductCardState extends State<_ProductCard> {
                       fontSize: 10, fontWeight: FontWeight.w800,
                       letterSpacing: 0.8)),
                   const SizedBox(height: 5),
-                  Text(product.name, maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: navy, fontSize: 15,
-                      height: 1.25, fontWeight: FontWeight.w800)),
+                  InkWell(
+                    onTap: () => showProductDetails(context, product),
+                    child: Text(product.name, maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: navy, fontSize: 15,
+                        height: 1.25, fontWeight: FontWeight.w800))),
                   const SizedBox(height: 5),
                   Text('SKU · ${product.sku}', maxLines: 1,
                     overflow: TextOverflow.ellipsis,
