@@ -166,8 +166,10 @@ class AppState extends ChangeNotifier {
 
   void addToCart(Product p) {
     final current = cart[p.id] ?? 0;
-    if (current >= p.stock) {
-      error = 'No hay más unidades disponibles en el catálogo.';
+    if (current >= p.stock || current >= 20) {
+      error = current >= 20
+        ? 'Máximo 20 unidades por producto en un pedido.'
+        : 'No hay más unidades disponibles en el catálogo.';
     } else {
       cart[p.id] = current + 1;
       _cartProducts[p.id] = p;
@@ -225,9 +227,13 @@ class AppState extends ChangeNotifier {
     role = null;
     cart.clear();
     _cartProducts.clear();
+    lastOrderId = null;
+    lastOrderZone = null;
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove('token');
     await prefs.remove('role');
+    await prefs.remove('lastOrderId');
+    await prefs.remove('lastOrderZone');
     notifyListeners();
   }
 
