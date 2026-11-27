@@ -485,6 +485,13 @@ class _RolePanelState extends State<RolePanel> {
 
 }
 
+class _CreateDriverDialog extends StatefulWidget {
+  const _CreateDriverDialog();
+
+  @override
+  State<_CreateDriverDialog> createState() => _CreateDriverDialogState();
+}
+
 class _CreateDriverDialogState extends State<_CreateDriverDialog> {
   final _formKey = GlobalKey<FormState>();
   final _name = TextEditingController();
