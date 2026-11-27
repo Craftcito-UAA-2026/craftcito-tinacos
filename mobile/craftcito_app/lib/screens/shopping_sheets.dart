@@ -3,19 +3,23 @@ import 'package:provider/provider.dart';
 
 import '../models/product.dart';
 import '../state/app_state.dart';
+import '../design/design_system.dart';
+import '../design/reduced_motion.dart';
 import 'login_dialog.dart';
 import 'product_artwork.dart';
 
-const _ink = Color(0xFF172C2C);
-const _mint = Color(0xFF9BF3D7);
-const _muted = Color(0xFF687575);
+const _ink = CraftPalette.ink;
+const _mint = CraftPalette.lime;
+const _muted = CraftPalette.quiet;
 
 Future<void> showProductDetails(BuildContext context, Product product) =>
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      backgroundColor: Colors.white,
+      backgroundColor: CraftPalette.cream,
+      sheetAnimationStyle: reduceCraftMotion(context)
+          ? AnimationStyle.noAnimation : null,
       showDragHandle: true,
       builder: (_) => _ProductDetails(product: product),
     );
@@ -25,7 +29,9 @@ Future<void> showCartDetails(BuildContext context, VoidCallback onOrdered) =>
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      backgroundColor: Colors.white,
+      backgroundColor: CraftPalette.cream,
+      sheetAnimationStyle: reduceCraftMotion(context)
+          ? AnimationStyle.noAnimation : null,
       showDragHandle: true,
       builder: (_) => _CartDetails(onOrdered: onOrdered),
     );
@@ -61,15 +67,15 @@ class _ProductDetails extends StatelessWidget {
                 color: Color(0xFF07846E))),
             const SizedBox(height: 8),
             Text(product.name,
-              style: const TextStyle(color: _ink,
-                fontSize: 27, fontWeight: FontWeight.w900)),
+              style: const TextStyle(fontFamily: 'Barlow Condensed',
+                color: _ink, fontSize: 39, fontWeight: FontWeight.w800)),
             const SizedBox(height: 10),
             Text('SKU: ${product.sku}  •  ${product.stock} unidades disponibles',
               style: const TextStyle(color: _muted)),
             const SizedBox(height: 14),
             Text('MXN ${product.price.toStringAsFixed(2)}',
-              style: const TextStyle(color: _ink,
-                fontSize: 29, fontWeight: FontWeight.w900)),
+              style: const TextStyle(fontFamily: 'Barlow Condensed',
+                color: _ink, fontSize: 36, fontWeight: FontWeight.w800)),
             const SizedBox(height: 10),
             const Text('Ilustración de categoría. Producto e inventario del catálogo de demostración.',
               style: TextStyle(color: _muted, fontSize: 12)),
@@ -144,7 +150,8 @@ class _CartDetailsState extends State<_CartDetails> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Text('Tu carrito', style: TextStyle(
-              color: _ink, fontSize: 28, fontWeight: FontWeight.w900)),
+              fontFamily: 'Barlow Condensed',
+              color: _ink, fontSize: 38, fontWeight: FontWeight.w800)),
             const SizedBox(height: 5),
             const Text('Revisa los artículos antes de confirmar el pedido.',
               style: TextStyle(color: _muted, fontSize: 13)),
