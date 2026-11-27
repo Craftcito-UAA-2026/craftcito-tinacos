@@ -5,72 +5,189 @@ import '../state/app_state.dart';
 import 'login_dialog.dart';
 import 'catalog_filters.dart';
 
-class CatalogScreen extends StatelessWidget {
+class CatalogScreen extends StatefulWidget {
   const CatalogScreen({super.key, required this.onOrdered});
   final VoidCallback onOrdered;
 
   @override
+  State<CatalogScreen> createState() => _CatalogScreenState();
+}
+
+class _CatalogScreenState extends State<CatalogScreen> {
+  final ScrollController _scroll = ScrollController();
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  Future<void> _goToPage(AppState state, int page) async {
+    await state.goToPage(page);
+    if (!mounted || !_scroll.hasClients) return;
+    await _scroll.animateTo(
+      220,
+      duration: const Duration(milliseconds: 320),
+      curve: Curves.easeOutCubic,
+    );
+  }
+
+  Future<void> _checkout(BuildContext context) async {
+    final state = context.read<AppState>();
+    if (state.token == null) {
+      await showLoginDialog(context);
+      if (!context.mounted || context.read<AppState>().token == null) return;
+    }
+    try {
+      await context.read<AppState>().checkout();
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('Pedido confirmado · Pago simulado.'),
+      ));
+      widget.onOrdered();
+    } catch (e) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.toString())),
+      );
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
+    final width = MediaQuery.sizeOf(context).width;
+    final columns = width >= 1400 ? 4 : width >= 980 ? 3
+        : width >= 600 ? 2 : 1;
+    final horizontal = width > 1500 ? (width - 1440) / 2
+        : width < 700 ? 16.0 : 30.0;
+    final staff = state.role == 'admin' || state.role == 'repartidor';
     return Column(children: [
-      const CatalogFilters(),
-      if (state.error != null) Padding(padding: const EdgeInsets.all(8),
-        child: Text(state.error!, style: TextStyle(color: Theme.of(context).colorScheme.error))),
-      if (state.loading) const LinearProgressIndicator(),
-      Expanded(child: state.products.isEmpty
-        ? const Center(child: Text('Sin productos disponibles por ahora'))
-        : LayoutBuilder(builder: (context, constraints) {
-          final columns = constraints.maxWidth > 1300 ? 4 : constraints.maxWidth > 850 ? 3 : constraints.maxWidth > 530 ? 2 : 1;
-          return GridView.builder(padding: const EdgeInsets.all(12),
-            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: columns, crossAxisSpacing: 12, mainAxisSpacing: 12,
-              mainAxisExtent: 325), itemCount: state.products.length,
-            itemBuilder: (context, index) => _ProductCard(product: state.products[index]));
-        })),
-
-      if (state.totalPages > 1) Padding(
-        padding: const EdgeInsets.symmetric(vertical: 5),
-        child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-          IconButton.filledTonal(
-            tooltip: 'Anterior',
-            onPressed: state.loading || state.currentPage <= 1
-              ? null : () => state.goToPage(state.currentPage - 1),
-            icon: const Icon(Icons.chevron_left)),
-          Padding(padding: const EdgeInsets.symmetric(horizontal: 14),
-            child: Text('Página ${state.currentPage} de ${state.totalPages}',
-              style: const TextStyle(fontWeight: FontWeight.w600))),
-          IconButton.filledTonal(
-            tooltip: 'Siguiente',
-            onPressed: state.loading || state.currentPage >= state.totalPages
-              ? null : () => state.goToPage(state.currentPage + 1),
-            icon: const Icon(Icons.chevron_right)),
-        ]),
-      ),
-      if (state.cart.isNotEmpty && state.role != 'admin' &&
-          state.role != 'repartidor') SafeArea(top: false, child: Card(
-        margin: const EdgeInsets.all(8), child: Padding(padding: const EdgeInsets.all(12),
+      Expanded(child: CustomScrollView(
+        controller: _scroll,
+        slivers: [
+          const SliverToBoxAdapter(child: CatalogFilters()),
+          if (state.loading)
+            const SliverToBoxAdapter(child: LinearProgressIndicator()),
+          if (state.error != null)
+            SliverToBoxAdapter(child: Padding(
+              padding: EdgeInsets.symmetric(
+                horizontal: horizontal, vertical: 12),
+              child: Text(state.error!, style: TextStyle(
+                color: Theme.of(context).colorScheme.error)),
+            )),
+          SliverToBoxAdapter(child: Padding(
+            padding: EdgeInsets.fromLTRB(horizontal, 20, horizontal, 16),
+            child: Row(children: [
+              Expanded(child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(state.selectedCategory ?? 'Nuestros productos',
+                    style: const TextStyle(
+                      color: Color(0xFF172C2C),
+                      fontSize: 23, fontWeight: FontWeight.w900)),
+                  const SizedBox(height: 4),
+                  Text(state.searchQuery.isNotEmpty
+                      ? 'Resultados para: '+state.searchQuery
+                      : 'Encuentra lo que necesitas para tu proyecto',
+                    style: const TextStyle(
+                      color: Color(0xFF687575), fontSize: 12)),
+                ],
+              )),
+              IconButton(
+                tooltip: 'Actualizar productos',
+                onPressed: state.loading ? null : state.loadCatalog,
+                icon: const Icon(Icons.refresh)),
+            ]),
+          )),
+          if (state.products.isEmpty)
+            SliverToBoxAdapter(child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 60),
+              child: Center(child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.search_off_outlined, size: 48,
+                    color: Color(0xFF687575)),
+                  const SizedBox(height: 12),
+                  Text(state.loading ? 'Cargando productos...' :
+                      'No hay productos para esta búsqueda.'),
+                ],
+              )),
+            ))
+          else
+            SliverPadding(
+              padding: EdgeInsets.fromLTRB(horizontal, 0, horizontal, 20),
+              sliver: SliverGrid(
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: columns, crossAxisSpacing: 16,
+                  mainAxisSpacing: 16, mainAxisExtent: 333,
+                ),
+                delegate: SliverChildBuilderDelegate(
+                  (context, index) =>
+                    _ProductCard(product: state.products[index]),
+                  childCount: state.products.length,
+                ),
+              ),
+            ),
+          if (state.totalPages > 1)
+            SliverToBoxAdapter(child: Padding(
+              padding: const EdgeInsets.fromLTRB(15, 8, 15, 45),
+              child: Row(mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  OutlinedButton.icon(
+                    onPressed: state.loading || state.currentPage <= 1
+                        ? null : () => _goToPage(
+                            state, state.currentPage - 1),
+                    icon: const Icon(Icons.chevron_left),
+                    label: const Text('Anterior'),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 18),
+                    child: Text('Página ${state.currentPage} de ${state.totalPages}',
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w700)),
+                  ),
+                  FilledButton.icon(
+                    onPressed: state.loading ||
+                        state.currentPage >= state.totalPages
+                      ? null : () => _goToPage(state, state.currentPage + 1),
+                    icon: const Icon(Icons.chevron_right),
+                    label: const Text('Siguiente'),
+                  ),
+                ],
+              ),
+            )),
+          const SliverToBoxAdapter(child: SizedBox(height: 22)),
+        ],
+      )),
+      if (!staff && state.cart.isNotEmpty)
+        SafeArea(top: false, child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+          decoration: const BoxDecoration(
+            color: Color(0xFF172C2C),
+            boxShadow: [BoxShadow(color: Color(0x18000000),
+              blurRadius: 12, offset: Offset(0, -4))]),
           child: Row(children: [
-            Expanded(child: Text('${state.cartCount} artículos · \$${state.cartTotal.toStringAsFixed(2)} MXN')),
-            FilledButton.icon(onPressed: state.loading ? null : () async {
-              if (state.token == null) {
-                await showLoginDialog(context);
-                if (!context.mounted || context.read<AppState>().token == null) return;
-              }
-              try {
-                await context.read<AppState>().checkout();
-                if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-                    content: Text('Pedido confirmado. Pago simulado.')));
-                  onOrdered();
-                }
-              } catch (e) {
-                if (context.mounted) {
-                  ScaffoldMessenger.of(context)
-                    .showSnackBar(SnackBar(content: Text(e.toString())));
-                }
-              }
-            }, icon: const Icon(Icons.shopping_bag_outlined),label: const Text('Comprar')),
-          ])))),
+            CircleAvatar(
+              backgroundColor: const Color(0xFF2E544C),
+              child: Text('${state.cartCount}', style: const TextStyle(
+                color: Colors.white, fontWeight: FontWeight.w900)),
+            ),
+            const SizedBox(width: 13),
+            Expanded(child: Text(
+              '${state.cartCount} artículos · MXN ${state.cartTotal.toStringAsFixed(2)}',
+              style: const TextStyle(
+                color: Colors.white, fontWeight: FontWeight.w800))),
+            FilledButton.icon(
+              onPressed: state.loading ? null : () => _checkout(context),
+              icon: const Icon(Icons.shopping_bag_outlined),
+              label: const Text('Hacer pedido'),
+              style: FilledButton.styleFrom(
+                backgroundColor: const Color(0xFF95F3D3),
+                foregroundColor: const Color(0xFF162B28)),
+            ),
+          ]),
+        )),
     ]);
   }
 }
