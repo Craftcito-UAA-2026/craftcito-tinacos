@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../state/app_state.dart';
+import '../design/design_system.dart';
+import '../design/reduced_motion.dart';
 import 'login_dialog.dart';
 
 /// Portal independiente de trabajo. Solo el administrador crea repartidores.
@@ -20,9 +22,9 @@ class StaffAccessScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const navy = Color(0xFF102E3F);
-    const teal = Color(0xFF00A99D);
-    const surface = Color(0xFFF2F8F8);
+    const navy = CraftPalette.petroleum;
+    const teal = CraftPalette.copperDark;
+    const surface = CraftPalette.bone;
     final heading = isDriver ? 'Tu ruta, bajo control.' : 'Tu negocio, en tiempo real.';
     final subtitle = isDriver
       ? 'Consulta tus entregas asignadas, sigue las etapas del pedido y registra evidencia de cada entrega.'
@@ -45,21 +47,22 @@ class StaffAccessScreen extends StatelessWidget {
       children: [
         const Text('CRAFTCITO · TU ESPACIO DE TRABAJO',
           style: TextStyle(
-            color: Color(0xFF88E9DC), fontSize: 11,
+            color: CraftPalette.lime, fontSize: 11,
             letterSpacing: 2, fontWeight: FontWeight.w900)),
         const SizedBox(height: 15),
         Text(heading, style: TextStyle(
-          color: Colors.white, fontSize: small ? 32 : 46,
+          fontFamily: 'Barlow Condensed',
+          color: CraftPalette.bone, fontSize: small ? 40 : 58,
           height: 1.08, fontWeight: FontWeight.w900)),
         const SizedBox(height: 14),
         Text(subtitle, style: const TextStyle(
-          color: Color(0xFFE0F0F1), fontSize: 15, height: 1.55)),
+          color: CraftPalette.bone, fontSize: 15, height: 1.55)),
         const SizedBox(height: 25),
         FilledButton.icon(
           onPressed: () => _signIn(context),
           style: FilledButton.styleFrom(
             minimumSize: const Size(220, 54),
-            backgroundColor: const Color(0xFF68EACF),
+            backgroundColor: CraftPalette.lime,
             foregroundColor: navy,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(15))),
@@ -71,7 +74,8 @@ class StaffAccessScreen extends StatelessWidget {
     );
 
     Widget visual(bool small) => TweenAnimationBuilder<double>(
-      duration: const Duration(milliseconds: 650),
+      duration: reduceCraftMotion(context) ? Duration.zero :
+        const Duration(milliseconds: 650),
       tween: Tween(begin: 0.95, end: 1),
       builder: (_, scale, child) =>
         Transform.scale(scale: scale, child: child),
@@ -88,12 +92,12 @@ class StaffAccessScreen extends StatelessWidget {
           Icon(isDriver ? Icons.local_shipping_rounded
                   : Icons.space_dashboard_rounded,
             size: small ? 90 : 135,
-            color: const Color(0xFF7BF7E0)),
+            color: CraftPalette.lime),
           Positioned(left: 18, bottom: 18,
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
               decoration: BoxDecoration(
-                color: const Color(0xFF164C57),
+                color: CraftPalette.copperDark,
                 borderRadius: BorderRadius.circular(20)),
               child: const Text('OPERACIÓN SIMULADA',
                 style: TextStyle(color: Colors.white, fontSize: 10,
@@ -105,12 +109,13 @@ class StaffAccessScreen extends StatelessWidget {
     return Scaffold(
       backgroundColor: surface,
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: CraftPalette.petroleum,
         title: Row(mainAxisSize: MainAxisSize.min, children: [
           const Icon(Icons.water_drop_rounded, color: teal),
           const SizedBox(width: 7),
           Text(isDriver ? 'CRAFTCITO REPARTO' : 'CRAFTCITO OPERACIONES',
-            style: const TextStyle(color: navy, fontSize: 17,
+            style: const TextStyle(color: CraftPalette.bone,
+              fontFamily: 'Barlow Condensed', fontSize: 24,
               fontWeight: FontWeight.w900)),
         ]),
       ),
@@ -123,7 +128,7 @@ class StaffAccessScreen extends StatelessWidget {
               borderRadius: BorderRadius.circular(28),
               gradient: const LinearGradient(
                 begin: Alignment.topLeft, end: Alignment.bottomRight,
-                colors: [navy, Color(0xFF076E79)])),
+                colors: [navy, Color(0xFF315A42)])),
             child: LayoutBuilder(builder: (_, limits) {
               final small = limits.maxWidth < 650;
               return small
@@ -148,11 +153,11 @@ class StaffAccessScreen extends StatelessWidget {
               SizedBox(width: 337, child: Container(
                 padding: const EdgeInsets.all(22),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: CraftPalette.cream,
                   borderRadius: BorderRadius.circular(20)),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    CircleAvatar(backgroundColor: const Color(0xFFE4F6F0),
+                    CircleAvatar(backgroundColor: CraftPalette.parchment,
                       radius: 24,
                       child: Icon(feature.$1, color: teal)),
                     const SizedBox(height: 15),
@@ -160,7 +165,7 @@ class StaffAccessScreen extends StatelessWidget {
                       fontWeight: FontWeight.w900, fontSize: 18, color: navy)),
                     const SizedBox(height: 6),
                     Text(feature.$3, style: const TextStyle(
-                      height: 1.5, color: Color(0xFF617884))),
+                      height: 1.5, color: CraftPalette.quiet)),
                   ]),
               )),
           ]),
@@ -169,7 +174,7 @@ class StaffAccessScreen extends StatelessWidget {
             ? '¿Todavía no tienes cuenta? La administración debe habilitar tu acceso como repartidor.'
             : 'Acceso exclusivo para personal autorizado. La cuenta de administrador no se registra desde la tienda.',
             style: const TextStyle(fontSize: 13,
-              color: Color(0xFF657B85))),
+              color: CraftPalette.quiet)),
         ]),
       )),
     );
