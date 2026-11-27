@@ -42,7 +42,11 @@ void main() {
     expect(find.text('Tinaco prueba 24'), findsNothing);
 
     // El catálogo comparte un único scroll vertical con encabezado y filtros.
-    await tester.scrollUntilVisible(find.text('Tinaco prueba 24'), 340);
+    await tester.scrollUntilVisible(
+      find.text('Tinaco prueba 24'),
+      340,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.pumpAndSettle();
     expect(find.text('Tinaco prueba 24'), findsOneWidget);
   });
