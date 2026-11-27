@@ -322,7 +322,7 @@ class _ProductCardState extends State<_ProductCard> {
                   const Spacer(),
                   Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
                     Expanded(child: Text(
-                      '\${product.price.toStringAsFixed(2)}',
+                      'MXN ${product.price.toStringAsFixed(2)}',
                       maxLines: 1, overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         color: navy, fontSize: 22,
