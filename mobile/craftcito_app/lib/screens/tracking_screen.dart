@@ -4,6 +4,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
 import '../state/app_state.dart';
+import '../design/design_system.dart';
 
 class TrackingScreen extends StatefulWidget {
   const TrackingScreen({super.key});
@@ -59,14 +60,23 @@ class _TrackingScreenState extends State<TrackingScreen> {
     final driver = LatLng((tracking?['latitude'] as num?)?.toDouble() ?? 21.8814,
       (tracking?['longitude'] as num?)?.toDouble() ?? -102.3031);
     return Column(children: [
-      Padding(padding: const EdgeInsets.all(12), child: Column(
+      Container(
+        padding: const EdgeInsets.fromLTRB(19, 18, 19, 19),
+        color: CraftPalette.petroleum,
+        child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Text('Pedido #${state.lastOrderId} · ${state.lastOrderZone?.toUpperCase()}',
-            style: Theme.of(context).textTheme.titleMedium),
+            style: const TextStyle(fontFamily: 'Barlow Condensed',
+              fontSize: 30, fontWeight: FontWeight.w800,
+              color: CraftPalette.bone)),
           const SizedBox(height: 6),
-          Text(tracking?['message']?.toString() ?? 'Consultando repartidor ficticio…'),
+          Text(tracking?['message']?.toString() ?? 'Consultando repartidor ficticio…',
+            style: const TextStyle(color: CraftPalette.bone)),
           const SizedBox(height: 7),
-          LinearProgressIndicator(value: (tracking?['progress'] as num?)?.toDouble() ?? 0),
+          LinearProgressIndicator(
+            value: (tracking?['progress'] as num?)?.toDouble() ?? 0,
+            color: CraftPalette.lime,
+            backgroundColor: CraftPalette.sage),
           if (statusError != null) Text(statusError!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
         ],
       )),
@@ -75,7 +85,7 @@ class _TrackingScreenState extends State<TrackingScreen> {
         children: [
           TileLayer(urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
             userAgentPackageName: 'mx.uaa.craftcito'),
-          PolylineLayer(polylines: [Polyline(points: coordinates,strokeWidth: 5,color: Colors.indigo)]),
+          PolylineLayer(polylines: [Polyline(points: coordinates,strokeWidth: 5,color: CraftPalette.copperDark)]),
           MarkerLayer(markers: [
             Marker(point: coordinates.first, width: 44, height: 44,
               child: const Icon(Icons.location_on, color: Colors.green, size: 38)),
@@ -84,14 +94,18 @@ class _TrackingScreenState extends State<TrackingScreen> {
             Marker(point: coordinates.last, width: 44, height: 44,
               child: const Icon(Icons.home, color: Colors.red, size: 35)),
             Marker(point: driver, width: 44, height: 44,
-              child: const Icon(Icons.local_shipping, color: Colors.indigo, size: 35)),
+              child: const Icon(Icons.local_shipping, color: CraftPalette.petroleum, size: 35)),
           ]),
           RichAttributionWidget(attributions: [TextSourceAttribution('© OpenStreetMap contributors')]),
         ],
       )),
-      Padding(padding: const EdgeInsets.all(10), child: Column(children: [
+      Container(
+        color: CraftPalette.cream,
+        padding: const EdgeInsets.all(10), child: Column(children: [
         const Text('SIMULACIÓN: no hay conductor real ni GPS en vivo.'),
-        Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+        Wrap(alignment: WrapAlignment.center,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 8, children: [
           TextButton.icon(onPressed: fetch, icon: const Icon(Icons.refresh),
             label: const Text('Actualizar')),
           const Text('Evidencia: la adjunta el repartidor asignado.'),
