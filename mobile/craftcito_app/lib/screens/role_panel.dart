@@ -38,11 +38,13 @@ class _RolePanelState extends State<RolePanel> {
           app.api.request('/v1/admin/drivers', token: app.token),
           app.api.request('/v1/admin/overview', token: app.token),
         ]);
-        if (mounted) setState(() {
-          orders = parseRows(r[0]['orders']);
-          drivers = parseRows(r[1]['drivers']);
-          stats = Map<String, dynamic>.from(r[2] as Map);
-        });
+        if (mounted) {
+          setState(() {
+            orders = parseRows(r[0]['orders']);
+            drivers = parseRows(r[1]['drivers']);
+            stats = Map<String, dynamic>.from(r[2] as Map);
+          });
+        }
       } else {
         final r = await app.api.request('/v1/driver/orders', token: app.token);
         if (mounted) setState(() => orders = parseRows(r['orders']));
@@ -55,8 +57,10 @@ class _RolePanelState extends State<RolePanel> {
   }
 
   void message(String text) {
-    if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(text)));
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(text)));
+    }
   }
 
   Future<void> createDriver() async {
@@ -93,8 +97,7 @@ class _RolePanelState extends State<RolePanel> {
     try {
       final app = context.read<AppState>();
       await app.api.request(
-        '/v1/admin/orders/' + order['zona'].toString() +
-            '/' + order['id'].toString() + '/assign',
+        '/v1/admin/orders/${order['zona']}/${order['id']}/assign',
         method: 'POST', token: app.token,
         body: {'repartidor_usuario_id': driverId});
       await refresh();
@@ -109,6 +112,9 @@ class _RolePanelState extends State<RolePanel> {
         source: ImageSource.gallery, imageQuality: 40, maxWidth: 850);
       if (photo == null || !mounted) return;
       final bytes = await photo.readAsBytes();
+      if (!mounted) {
+        return;
+      }
       if (bytes.length > 2000000) {
         message('La imagen no puede superar 2 MB.');
         return;
@@ -135,8 +141,7 @@ class _RolePanelState extends State<RolePanel> {
     try {
       final app = context.read<AppState>();
       await app.api.request(
-        '/v1/driver/orders/' + order['zona'].toString() +
-            '/' + order['id'].toString() + '/status',
+        '/v1/driver/orders/${order['zona']}/${order['id']}/status',
         method: 'POST', token: app.token,
         body: {'estado': steps[current + 1]});
       await refresh();
@@ -332,17 +337,12 @@ class _RolePanelState extends State<RolePanel> {
                       const SizedBox(height: 14),
                       Text('Ventas simuladas',
                         style: const TextStyle(color: muted, fontSize: 12)),
-                      Text('MXN ' +
-                        ((zone.value as Map)['ventas_simuladas'] as num)
-                          .toStringAsFixed(2),
+                      Text('MXN ${((zone.value as Map)['ventas_simuladas'] as num).toStringAsFixed(2)}',
                         style: const TextStyle(
                           color: navy, fontWeight: FontWeight.w900,
                           fontSize: 23)),
                       const Divider(height: 23),
-                      Text((zone.value as Map)['productos'].toString() +
-                          ' productos  ·  ' +
-                          (zone.value as Map)['pedidos'].toString() +
-                          ' pedidos',
+                      Text("${(zone.value as Map)['productos']} productos  ·  ${(zone.value as Map)['pedidos']} pedidos",
                         style: const TextStyle(
                           color: muted, fontSize: 12)),
                     ]),
@@ -395,8 +395,7 @@ class _RolePanelState extends State<RolePanel> {
                   SizedBox(width: 230, child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Pedido #' + order['id'].toString() +
-                        '  ·  ' + order['zona'].toString().toUpperCase(),
+                      Text("Pedido #${order['id']}  ·  ${order['zona'].toString().toUpperCase()}",
                         style: const TextStyle(color: navy,
                           fontWeight: FontWeight.w900,
                           fontSize: 15)),
@@ -410,8 +409,7 @@ class _RolePanelState extends State<RolePanel> {
                           style: const TextStyle(
                             color: muted, fontSize: 11)),
                       if (!widget.admin)
-                        Text('Importe del pedido: MXN ' +
-                          (order['total'] as num).toStringAsFixed(2),
+                        Text("Importe del pedido: MXN ${(order['total'] as num).toStringAsFixed(2)}",
                           style: const TextStyle(color: muted)),
                     ],
                   )),
@@ -429,8 +427,7 @@ class _RolePanelState extends State<RolePanel> {
                     side: BorderSide.none,
                   ),
                   if (widget.admin)
-                    Text('MXN ' +
-                      (order['total'] as num).toStringAsFixed(2),
+                    Text("MXN ${(order['total'] as num).toStringAsFixed(2)}",
                       style: const TextStyle(
                         fontWeight: FontWeight.w800, color: navy)),
                   if (widget.admin &&
@@ -444,8 +441,7 @@ class _RolePanelState extends State<RolePanel> {
                     ),
                   if (widget.admin &&
                       order['repartidor_usuario_id'] != null)
-                    Text('Repartidor #' +
-                      order['repartidor_usuario_id'].toString(),
+                    Text("Repartidor #${order['repartidor_usuario_id']}",
                       style: const TextStyle(color: muted)),
                   if (!widget.admin &&
                       order['estado_entrega'] != 'entregado') ...[
