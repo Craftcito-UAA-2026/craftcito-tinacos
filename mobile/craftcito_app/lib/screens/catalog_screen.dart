@@ -23,11 +23,24 @@ class _CatalogScreenState extends State<CatalogScreen> {
     super.dispose();
   }
 
+  void _showResults() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_scroll.hasClients) return;
+      final maxScroll = _scroll.position.maxScrollExtent;
+      _scroll.animateTo(
+        maxScroll < 205 ? maxScroll : 205,
+        duration: const Duration(milliseconds: 240),
+        curve: Curves.easeOutCubic,
+      );
+    });
+  }
+
   Future<void> _goToPage(AppState state, int page) async {
     await state.goToPage(page);
     if (!mounted || !_scroll.hasClients) return;
+    final maxScroll = _scroll.position.maxScrollExtent;
     await _scroll.animateTo(
-      220,
+      maxScroll < 205 ? maxScroll : 205,
       duration: const Duration(milliseconds: 320),
       curve: Curves.easeOutCubic,
     );
@@ -46,7 +59,8 @@ class _CatalogScreenState extends State<CatalogScreen> {
       Expanded(child: CustomScrollView(
         controller: _scroll,
         slivers: [
-          const SliverToBoxAdapter(child: CatalogFilters()),
+          SliverToBoxAdapter(
+            child: CatalogFilters(onResultsChanged: _showResults)),
           if (state.loading)
             const SliverToBoxAdapter(child: LinearProgressIndicator()),
           if (state.error != null)
