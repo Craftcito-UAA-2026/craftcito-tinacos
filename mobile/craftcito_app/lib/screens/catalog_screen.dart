@@ -395,7 +395,7 @@ class _MiniProduct extends StatelessWidget {
 
 class _ProductCard extends StatefulWidget {
   const _ProductCard({
-    super.key, required this.product, this.tall = false,
+    required this.product, this.tall = false,
   });
   final Product product;
   final bool tall;
@@ -510,7 +510,7 @@ class _ProductCardState extends State<_ProductCard> {
                         style: const TextStyle(
                           fontFamily: 'Barlow Condensed',
                           fontWeight: FontWeight.w800,
-                          fontSize: 26, color: CraftPalette.petroleum)),
+                          fontSize: 26, color: CraftPalette.petroleum))),
                       Text('${p.stock} uds.',
                         style: const TextStyle(
                           fontSize: 10, color: CraftPalette.quiet)),
@@ -540,7 +540,7 @@ class _ProductCardState extends State<_ProductCard> {
                         onPressed: () => app.removeFromCart(p.id),
                         icon: const Icon(Icons.remove, size: 18)),
                       Expanded(child: Center(
-                        child: Text('${qty} en carrito',
+                        child: Text('$qty en carrito',
                           style: const TextStyle(fontSize: 11,
                             fontWeight: FontWeight.w800)))),
                       IconButton.filled(
