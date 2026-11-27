@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
+import '../design/design_system.dart';
+import '../design/reveal_on_scroll.dart';
 import '../state/app_state.dart';
 import 'login_dialog.dart';
 
 class OrdersScreen extends StatefulWidget {
   const OrdersScreen({super.key});
+
   @override
   State<OrdersScreen> createState() => _OrdersScreenState();
 }
@@ -22,8 +26,11 @@ class _OrdersScreenState extends State<OrdersScreen> {
     }
     setState(() { loading = true; failure = null; });
     try {
-      final list = await app.api.request('/v1/orders/me', token: app.token) as List;
-      if (mounted) setState(() => orders = list.map((e) => Map<String, dynamic>.from(e as Map)).toList());
+      final list = await app.api.request(
+        '/v1/orders/me', token: app.token) as List;
+      if (!mounted) return;
+      setState(() => orders = list
+        .map((e) => Map<String, dynamic>.from(e as Map)).toList());
     } catch (e) {
       if (mounted) setState(() => failure = e.toString());
     } finally {
@@ -32,21 +39,113 @@ class _OrdersScreenState extends State<OrdersScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => Column(children: [
-    Padding(padding: const EdgeInsets.all(12), child: Row(children: [
-      const Expanded(child: Text('Historial de pedidos simulados')),
-      FilledButton.icon(onPressed: refresh,icon: const Icon(Icons.refresh),label: const Text('Consultar')),
-    ])),
-    if (loading) const LinearProgressIndicator(),
-    if (failure != null) Text(failure!),
-    Expanded(child: orders.isEmpty ? const Center(child: Text('Pulsa Consultar para cargar tus pedidos.'))
-      : ListView.builder(itemCount: orders.length,itemBuilder: (ctx,i) {
-        final x = orders[i];
-        return Card(child: ListTile(
-          leading: const Icon(Icons.inventory_2_outlined),
-          title: Text('Pedido ${x['zona']}-${x['id']}'),
-          subtitle: Text('Estado: ${x['estado']} · ${x['creado_en']}'),
-          trailing: Text('\$${(x['total'] as num).toStringAsFixed(2)}')));
-      })),
-  ]);
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, limits) {
+      final narrow = limits.maxWidth < 620;
+      return Column(children: [
+        Container(
+          width: double.infinity,
+          color: CraftPalette.petroleum,
+          padding: EdgeInsets.symmetric(
+            horizontal: narrow ? 18 : 42, vertical: 23),
+          child: Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 16, runSpacing: 14,
+            children: [
+              Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('CRAFTCITO  /  PEDIDOS',
+                    style: TextStyle(
+                      color: CraftPalette.lime, fontSize: 10,
+                      letterSpacing: 1.8, fontWeight: FontWeight.w900)),
+                  const SizedBox(height: 7),
+                  Text('Historial de pedidos simulados',
+                    style: TextStyle(
+                      fontFamily: 'Barlow Condensed',
+                      fontSize: narrow ? 29 : 40,
+                      height: 1.0, color: CraftPalette.bone,
+                      fontWeight: FontWeight.w800)),
+                ],
+              ),
+              FilledButton.icon(
+                onPressed: loading ? null : refresh,
+                icon: const Icon(Icons.refresh_rounded),
+                label: const Text('Consultar'),
+                style: FilledButton.styleFrom(
+                  backgroundColor: CraftPalette.lime,
+                  foregroundColor: CraftPalette.ink),
+              ),
+            ],
+          ),
+        ),
+        if (loading) const LinearProgressIndicator(
+          color: CraftPalette.copper),
+        if (failure != null)
+          Padding(padding: const EdgeInsets.all(14),
+            child: Text(failure!, style: const TextStyle(
+              color: CraftPalette.copperDark))),
+        Expanded(
+          child: orders.isEmpty
+            ? const Center(child: Padding(
+                padding: EdgeInsets.all(22),
+                child: Text('Pulsa Consultar para cargar tus pedidos.',
+                  style: TextStyle(color: CraftPalette.quiet))))
+            : ListView.separated(
+                padding: EdgeInsets.symmetric(
+                  horizontal: narrow ? 16 : 40, vertical: 24),
+                itemCount: orders.length,
+                separatorBuilder: (_, __) => const SizedBox(height: 13),
+                itemBuilder: (context, i) {
+                  final x = orders[i];
+                  return RevealOnScroll(
+                    key: ValueKey('order_${x['zona']}_${x['id']}'),
+                    child: Container(
+                      padding: const EdgeInsets.all(18),
+                      decoration: BoxDecoration(
+                        color: CraftPalette.cream,
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(color: CraftPalette.line)),
+                      child: Row(children: [
+                        Container(
+                          width: 55, height: 55,
+                          decoration: BoxDecoration(
+                            color: CraftPalette.parchment,
+                            borderRadius: BorderRadius.circular(14)),
+                          child: const Icon(Icons.inventory_2_outlined,
+                            color: CraftPalette.petroleum, size: 27)),
+                        const SizedBox(width: 17),
+                        Expanded(child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('Pedido ${x['zona']}-${x['id']}',
+                              style: const TextStyle(
+                                fontFamily: 'Barlow Condensed',
+                                fontWeight: FontWeight.w800,
+                                fontSize: 23, color: CraftPalette.ink)),
+                            const SizedBox(height: 5),
+                            Text(
+                              'Estado: ${x['estado']} · ${x['creado_en']}',
+                              style: const TextStyle(
+                                color: CraftPalette.quiet, fontSize: 11)),
+                          ],
+                        )),
+                        if (!narrow) const SizedBox(width: 18),
+                        Text(
+                          'MXN ${(x['total'] as num).toStringAsFixed(2)}',
+                          style: const TextStyle(
+                            fontFamily: 'Barlow Condensed',
+                            color: CraftPalette.petroleum,
+                            fontSize: 23, fontWeight: FontWeight.w800)),
+                      ]),
+                    ),
+                  );
+                },
+              ),
+        ),
+      ]);
+    },
+  );
 }
