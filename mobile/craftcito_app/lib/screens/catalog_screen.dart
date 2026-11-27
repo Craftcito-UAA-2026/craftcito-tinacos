@@ -186,30 +186,6 @@ class _ProductCardState extends State<_ProductCard> {
 
   Product get product => widget.product;
 
-  IconData get categoryIcon {
-    final cat = product.category.toLowerCase();
-    if (cat.contains('tinaco') || cat.contains('cisterna')) {
-      return Icons.water_drop_rounded;
-    }
-    if (cat.contains('tuber') || cat.contains('conex')) return Icons.plumbing;
-    if (cat.contains('bomba')) return Icons.settings_suggest_outlined;
-    if (cat.contains('riego')) return Icons.grass;
-    if (cat.contains('herramient')) return Icons.handyman_outlined;
-    if (cat.contains('filtro')) return Icons.filter_alt_outlined;
-    if (cat.contains('valv') || cat.contains('válv')) return Icons.tune_rounded;
-    if (cat.contains('calenta')) return Icons.thermostat_outlined;
-    return Icons.water_outlined;
-  }
-
-  Color get categoryTint {
-    final cat = product.category.toLowerCase();
-    if (cat.contains('bomba')) return const Color(0xFFEAF2FB);
-    if (cat.contains('tuber')) return const Color(0xFFE9F1FD);
-    if (cat.contains('riego')) return const Color(0xFFEAF7ED);
-    if (cat.contains('herramient')) return const Color(0xFFFFF4E7);
-    return const Color(0xFFE8F8F5);
-  }
-
   @override
   Widget build(BuildContext context) {
     const navy = Color(0xFF102F3F);
