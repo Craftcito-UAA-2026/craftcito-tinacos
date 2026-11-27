@@ -49,13 +49,14 @@ class _DriverRouteScreenState extends State<DriverRouteScreen> {
     _busy = true;
     try {
       final result = await app.api.request(
-        '/v1/orders/' + widget.zone + '/' +
-          widget.orderId.toString() + '/tracking',
+        '/v1/orders/${widget.zone}/${widget.orderId}/tracking',
         token: app.token);
-      if (mounted) setState(() {
-        _tracking = Map<String, dynamic>.from(result as Map);
-        _failure = null;
-      });
+      if (mounted) {
+        setState(() {
+          _tracking = Map<String, dynamic>.from(result as Map);
+          _failure = null;
+        });
+      }
     } catch (e) {
       if (mounted) setState(() => _failure = e.toString());
     } finally {
@@ -84,8 +85,7 @@ class _DriverRouteScreenState extends State<DriverRouteScreen> {
     return Scaffold(
       backgroundColor: const Color(0xFFF4F8F8),
       appBar: AppBar(
-        title: Text('Pedido #' + widget.orderId.toString() +
-          ' · ' + widget.zone.toUpperCase(),
+        title: Text('Pedido #${widget.orderId} · ${widget.zone.toUpperCase()}',
           style: const TextStyle(fontWeight: FontWeight.w900)),
         actions: [
           IconButton(
