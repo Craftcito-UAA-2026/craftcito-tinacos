@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../state/app_state.dart';
+import '../design/design_system.dart';
 
 Future<void> showLoginDialog(BuildContext context,
     {String expectedRole = 'cliente'}) => showDialog<void>(
@@ -72,16 +73,16 @@ class _LoginDialogState extends State<LoginDialog> {
     return PopScope(
       canPop: !saving,
       child: AlertDialog(
-        backgroundColor: Colors.white,
+        backgroundColor: CraftPalette.cream,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(24),
+          borderRadius: BorderRadius.circular(20),
         ),
         titlePadding: const EdgeInsets.fromLTRB(24, 26, 24, 5),
         title: Row(children: [
           Container(
             width: 44, height: 44,
             decoration: BoxDecoration(
-              color: const Color(0xFFE5F5F2),
+              color: CraftPalette.parchment,
               borderRadius: BorderRadius.circular(14),
             ),
             child: Icon(widget.expectedRole == 'repartidor'
@@ -89,13 +90,14 @@ class _LoginDialogState extends State<LoginDialog> {
               : widget.expectedRole == 'admin'
                 ? Icons.admin_panel_settings_outlined
                 : Icons.water_drop_outlined,
-              color: const Color(0xFF007F82)),
+              color: CraftPalette.copperDark),
           ),
           const SizedBox(width: 12),
           Expanded(child: Text(title,
             style: const TextStyle(
-              fontWeight: FontWeight.w800, fontSize: 21,
-              color: Color(0xFF132C3A)),
+              fontFamily: 'Barlow Condensed',
+              fontWeight: FontWeight.w800, fontSize: 30,
+              color: CraftPalette.ink),
           )),
         ]),
         content: SizedBox(width: 390, child: Form(
@@ -103,7 +105,7 @@ class _LoginDialogState extends State<LoginDialog> {
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             Align(alignment: Alignment.centerLeft,
               child: Text(subtitle,
-                style: const TextStyle(color: Color(0xFF647682)))),
+                style: const TextStyle(color: CraftPalette.quiet))),
             const SizedBox(height: 20),
             if (register && isCustomer)
               Padding(padding: const EdgeInsets.only(bottom: 12),
@@ -174,7 +176,8 @@ class _LoginDialogState extends State<LoginDialog> {
           FilledButton(
             onPressed: saving ? null : submit,
             style: FilledButton.styleFrom(
-              backgroundColor: const Color(0xFF007F82),
+              backgroundColor: CraftPalette.petroleum,
+              foregroundColor: CraftPalette.bone,
               minimumSize: const Size(126, 45),
             ),
             child: Text(saving ? 'Validando...' :
