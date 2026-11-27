@@ -1,0 +1,80 @@
+import 'package:craftcito_app/models/product.dart';
+import 'package:craftcito_app/screens/catalog_screen.dart';
+import 'package:craftcito_app/state/app_state.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
+
+void main() {
+  testWidgets('el catálogo muestra productos y permite desplazarse',
+      (tester) async {
+    tester.view.physicalSize = const Size(1300, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+    final app = AppState();
+    app.products = List.generate(24, (i) => Product(
+      id: i + 1,
+      sku: 'ART-${i + 1}',
+      name: 'Tinaco prueba ${i + 1}',
+      category: 'Tinacos',
+      price: 499.90,
+      stock: 5,
+      branchId: 1,
+    ));
+    app.categories = ['Tinacos'];
+    app.totalProducts = 24;
+    app.totalPages = 1;
+
+    await tester.pumpWidget(
+      ChangeNotifierProvider<AppState>.value(
+        value: app,
+        child: const MaterialApp(
+          home: Scaffold(body: CatalogScreen(onOrdered: _noop)),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Tinaco prueba 1'), findsOneWidget);
+    expect(find.text('Tinaco prueba 24'), findsNothing);
+
+    // El catálogo comparte un único scroll vertical con encabezado y filtros.
+    await tester.scrollUntilVisible(find.text('Tinaco prueba 24'), 340);
+    await tester.pumpAndSettle();
+    expect(find.text('Tinaco prueba 24'), findsOneWidget);
+  });
+
+  testWidgets('se puede añadir un producto al carrito',
+      (tester) async {
+    tester.view.physicalSize = const Size(1200, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+    final app = AppState();
+    app.products = [
+      const Product(id: 1, sku: 'T-01', name: 'Tinaco prueba',
+        category: 'Tinacos', price: 300, stock: 2, branchId: 1),
+    ];
+    app.totalProducts = 1;
+    await tester.pumpWidget(
+      ChangeNotifierProvider<AppState>.value(
+        value: app,
+        child: const MaterialApp(
+          home: Scaffold(body: CatalogScreen(onOrdered: _noop)),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Añadir al carrito'));
+    await tester.pumpAndSettle();
+    expect(app.cartCount, 1);
+    expect(app.cartTotal, 300);
+  });
+}
+
+void _noop() {}
