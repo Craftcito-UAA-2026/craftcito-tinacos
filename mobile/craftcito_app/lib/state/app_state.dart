@@ -187,7 +187,8 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> signIn(String email, String password, {String? name}) async {
+  Future<void> signIn(String email, String password,
+      {String? name, String expectedRole = 'cliente'}) async {
     loading = true;
     error = null;
     notifyListeners();
@@ -195,8 +196,18 @@ class AppState extends ChangeNotifier {
       final data = await api.request(name == null ? '/v1/auth/login' : '/v1/auth/register',
         method: 'POST', body: {if (name != null) 'nombre': name,
           'email': email, 'password': password}) as Map<String, dynamic>;
+      final signedRole = data['role'] as String;
+      if (signedRole != expectedRole) {
+        throw ApiFailure(expectedRole == 'repartidor'
+          ? 'Esta cuenta no está habilitada como repartidor. '
+            'Ingresa con una cuenta de reparto asignada por administración.'
+          : expectedRole == 'admin'
+            ? 'Esta cuenta no tiene permisos de administrador.'
+            : 'Esta cuenta pertenece al personal. '
+              'Ingresa desde el acceso de tu función.');
+      }
       token = data['token'] as String;
-      role = data['role'] as String;
+      role = signedRole;
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString('token', token!);
       await prefs.setString('role', role!);
