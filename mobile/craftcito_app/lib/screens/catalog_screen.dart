@@ -64,8 +64,10 @@ class CatalogScreen extends StatelessWidget {
                   onOrdered();
                 }
               } catch (e) {
-                if (context.mounted) ScaffoldMessenger.of(context)
-                  .showSnackBar(SnackBar(content: Text(e.toString())));
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context)
+                    .showSnackBar(SnackBar(content: Text(e.toString())));
+                }
               }
             }, icon: const Icon(Icons.shopping_bag_outlined),label: const Text('Comprar')),
           ])))),
@@ -205,18 +207,18 @@ class _ProductCardState extends State<_ProductCard> {
                       color: navy, fontSize: 15,
                       height: 1.25, fontWeight: FontWeight.w800)),
                   const SizedBox(height: 5),
-                  Text('SKU · ' + product.sku, maxLines: 1,
+                  Text('SKU · ${product.sku}', maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(color: muted, fontSize: 10)),
                   const Spacer(),
                   Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
                     Expanded(child: Text(
-                      '\$' + product.price.toStringAsFixed(2),
+                      '\${product.price.toStringAsFixed(2)}',
                       maxLines: 1, overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         color: navy, fontSize: 22,
                         fontWeight: FontWeight.w900))),
-                    Text(product.stock.toString() + ' uds.',
+                    Text('${product.stock} uds.',
                       style: const TextStyle(color: muted, fontSize: 11)),
                   ]),
                   const SizedBox(height: 11),
@@ -248,7 +250,7 @@ class _ProductCardState extends State<_ProductCard> {
                         onPressed: () => state.removeFromCart(product.id),
                         icon: const Icon(Icons.remove, size: 18)),
                       Expanded(child: Center(child: Text(
-                        count.toString() + ' en carrito',
+                        '$count en carrito',
                         style: const TextStyle(
                           color: navy, fontWeight: FontWeight.w700,
                           fontSize: 12)))),
