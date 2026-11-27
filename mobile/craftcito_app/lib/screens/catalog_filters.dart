@@ -10,7 +10,8 @@ const _mint = Color(0xFF9BF3D7);
 const _soft = Color(0xFFF2F4F1);
 
 class CatalogFilters extends StatefulWidget {
-  const CatalogFilters({super.key});
+  const CatalogFilters({super.key, this.onResultsChanged});
+  final VoidCallback? onResultsChanged;
 
   @override
   State<CatalogFilters> createState() => _CatalogFiltersState();
@@ -30,7 +31,10 @@ class _CatalogFiltersState extends State<CatalogFilters> {
   void _searchLater(String text) {
     _debounce?.cancel();
     _debounce = Timer(const Duration(milliseconds: 320), () {
-      if (mounted) context.read<AppState>().searchProducts(text);
+      if (mounted) {
+        widget.onResultsChanged?.call();
+        context.read<AppState>().searchProducts(text);
+      }
     });
   }
 
@@ -160,6 +164,7 @@ class _CatalogFiltersState extends State<CatalogFilters> {
                           _debounce?.cancel();
                           _query.clear();
                           setState(() {});
+                          widget.onResultsChanged?.call();
                           app.setZone(value);
                         },
                       ),
@@ -212,7 +217,10 @@ class _CatalogFiltersState extends State<CatalogFilters> {
           fontSize: 12,
           fontWeight: chosen ? FontWeight.w800 : FontWeight.w600,
           color: chosen ? Colors.white : _ink)),
-        onSelected: app.loading ? null : (_) => app.selectCategory(value),
+        onSelected: app.loading ? null : (_) {
+          widget.onResultsChanged?.call();
+          app.selectCategory(value);
+        },
       ),
     );
   }
