@@ -4,6 +4,7 @@ import '../models/product.dart';
 import '../state/app_state.dart';
 import 'login_dialog.dart';
 import 'catalog_filters.dart';
+import 'product_artwork.dart';
 
 class CatalogScreen extends StatefulWidget {
   const CatalogScreen({super.key, required this.onOrdered});
@@ -120,7 +121,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
               sliver: SliverGrid(
                 gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                   crossAxisCount: columns, crossAxisSpacing: 16,
-                  mainAxisSpacing: 16, mainAxisExtent: 333,
+                  mainAxisSpacing: 16, mainAxisExtent: 356,
                 ),
                 delegate: SliverChildBuilderDelegate(
                   (context, index) =>
@@ -265,45 +266,36 @@ class _ProductCardState extends State<_ProductCard> {
         clipBehavior: Clip.antiAlias,
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Container(
-              height: 126,
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [categoryTint, const Color(0xFFF8FCFA)])),
-              child: Stack(alignment: Alignment.center, children: [
-                Positioned(
-                  right: -18, top: -47,
-                  child: Icon(categoryIcon, size: 180,
-                    color: teal.withValues(alpha: 0.04))),
-                Container(
-                  padding: const EdgeInsets.all(19),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.70),
-                    borderRadius: BorderRadius.circular(25)),
-                  child: Icon(categoryIcon, size: 57, color: teal),
-                ),
-                Positioned(top: 12, right: 12,
+            SizedBox(
+              height: 158,
+              child: Stack(children: [
+                Positioned.fill(child: ProductArtwork(
+                  category: product.category)),
+                Positioned(top: 13, right: 13,
                   child: Container(
                     padding: const EdgeInsets.symmetric(
-                      vertical: 6, horizontal: 10),
+                      horizontal: 9, vertical: 5),
                     decoration: BoxDecoration(
-                      color: product.stock > 0
-                        ? Colors.white : const Color(0xFFFFE6E6),
-                      borderRadius: BorderRadius.circular(16)),
+                      color: Colors.white.withValues(alpha: 0.96),
+                      borderRadius: BorderRadius.circular(30)),
                     child: Row(mainAxisSize: MainAxisSize.min, children: [
                       Icon(Icons.circle, size: 7,
                         color: product.stock > 0
-                          ? const Color(0xFF16A785) : Colors.red),
+                          ? const Color(0xFF07846E) : Colors.red),
                       const SizedBox(width: 5),
-                      Text(product.stock > 0 ? 'Disponible' : 'Agotado',
+                      Text(product.stock > 0
+                        ? 'En existencia' : 'Agotado',
                         style: const TextStyle(
-                          color: navy, fontSize: 10,
+                          fontSize: 10, color: navy,
                           fontWeight: FontWeight.w800)),
                     ]),
                   ),
                 ),
+                const Positioned(bottom: 9, left: 13,
+                  child: Text('ILUSTRACIÓN REFERENCIAL',
+                    style: TextStyle(color: Color(0xFF5A7776),
+                      fontSize: 8, letterSpacing: 0.7,
+                      fontWeight: FontWeight.w800))),
               ]),
             ),
             Expanded(child: Padding(
@@ -338,7 +330,7 @@ class _ProductCardState extends State<_ProductCard> {
                     Text('${product.stock} uds.',
                       style: const TextStyle(color: muted, fontSize: 11)),
                   ]),
-                  const SizedBox(height: 11),
+                  const SizedBox(height: 6),
                   if (staff)
                     const Row(children: [
                       Icon(Icons.visibility_outlined, size: 17, color: muted),
