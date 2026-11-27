@@ -1,0 +1,187 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart';
+import 'package:provider/provider.dart';
+
+import '../state/app_state.dart';
+
+/// Mapa de entrega académica: coordenadas simuladas, nunca GPS real.
+class DriverRouteScreen extends StatefulWidget {
+  const DriverRouteScreen({
+    super.key,
+    required this.zone,
+    required this.orderId,
+  });
+
+  final String zone;
+  final int orderId;
+
+  @override
+  State<DriverRouteScreen> createState() => _DriverRouteScreenState();
+}
+
+class _DriverRouteScreenState extends State<DriverRouteScreen> {
+  Timer? _timer;
+  bool _busy = false;
+  String? _failure;
+  Map<String, dynamic>? _tracking;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _refresh());
+    _timer = Timer.periodic(
+      const Duration(seconds: 5), (_) => _refresh());
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _refresh() async {
+    if (!mounted || _busy) return;
+    final app = context.read<AppState>();
+    if (app.token == null) return;
+    _busy = true;
+    try {
+      final result = await app.api.request(
+        '/v1/orders/' + widget.zone + '/' +
+          widget.orderId.toString() + '/tracking',
+        token: app.token);
+      if (mounted) setState(() {
+        _tracking = Map<String, dynamic>.from(result as Map);
+        _failure = null;
+      });
+    } catch (e) {
+      if (mounted) setState(() => _failure = e.toString());
+    } finally {
+      _busy = false;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    const navy = Color(0xFF102F3F);
+    const teal = Color(0xFF008F8B);
+    final route = (_tracking?['route'] as List?)?.map((entry) {
+      final item = Map<String, dynamic>.from(entry as Map);
+      return LatLng((item['lat'] as num).toDouble(),
+        (item['lon'] as num).toDouble());
+    }).toList() ?? [
+      const LatLng(21.8814, -102.3031),
+      const LatLng(21.8885, -102.2926),
+    ];
+    final vehicle = LatLng(
+      (_tracking?['latitude'] as num?)?.toDouble() ?? 21.8814,
+      (_tracking?['longitude'] as num?)?.toDouble() ?? -102.3031,
+    );
+    final fraction = (_tracking?['progress'] as num?)?.toDouble() ?? 0.0;
+
+    return Scaffold(
+      backgroundColor: const Color(0xFFF4F8F8),
+      appBar: AppBar(
+        title: Text('Pedido #' + widget.orderId.toString() +
+          ' · ' + widget.zone.toUpperCase(),
+          style: const TextStyle(fontWeight: FontWeight.w900)),
+        actions: [
+          IconButton(
+            tooltip: 'Actualizar recorrido',
+            icon: const Icon(Icons.refresh_rounded),
+            onPressed: _refresh),
+        ],
+      ),
+      body: Column(children: [
+        Container(
+          padding: const EdgeInsets.all(20),
+          color: navy,
+          width: double.infinity,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('RUTA DE ENTREGA · SIMULACIÓN',
+                style: TextStyle(
+                  fontSize: 11, color: Color(0xFF7EE9D3),
+                  fontWeight: FontWeight.w900, letterSpacing: 1)),
+              const SizedBox(height: 10),
+              Text(
+                _tracking?['message']?.toString() ??
+                  'Consultando estado de la entrega...',
+                style: const TextStyle(
+                  fontSize: 22, fontWeight: FontWeight.w900,
+                  color: Colors.white)),
+              const SizedBox(height: 12),
+              LinearProgressIndicator(
+                value: fraction.clamp(0.0, 1.0),
+                backgroundColor: const Color(0xFF315965),
+                color: const Color(0xFF81F1D8),
+                minHeight: 7,
+                borderRadius: BorderRadius.circular(10)),
+              if (_failure != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(_failure!,
+                    style: const TextStyle(color: Colors.orangeAccent))),
+            ],
+          ),
+        ),
+        Expanded(child: FlutterMap(
+          options: const MapOptions(
+            initialCenter: LatLng(21.8844, -102.2976),
+            initialZoom: 15),
+          children: [
+            TileLayer(
+              urlTemplate:
+                'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+              userAgentPackageName: 'mx.uaa.craftcito'),
+            PolylineLayer(
+              polylines: [Polyline(
+                points: route,
+                strokeWidth: 6,
+                color: teal)],
+            ),
+            MarkerLayer(markers: [
+              Marker(
+                point: route.first, width: 44, height: 44,
+                child: const Icon(Icons.location_on,
+                  color: Colors.green, size: 37)),
+              Marker(
+                point: route[route.length > 3 ? 3 : 0],
+                width: 44, height: 44,
+                child: const Icon(Icons.warehouse,
+                  color: Colors.orange, size: 32)),
+              Marker(
+                point: route.last, width: 44, height: 44,
+                child: const Icon(Icons.home,
+                  color: Colors.red, size: 36)),
+              Marker(
+                point: vehicle, width: 46, height: 46,
+                child: const CircleAvatar(
+                  backgroundColor: Colors.white,
+                  child: Icon(Icons.local_shipping_rounded,
+                    color: teal, size: 27))),
+            ]),
+            RichAttributionWidget(attributions: [
+              TextSourceAttribution('© OpenStreetMap contributors'),
+            ]),
+          ],
+        )),
+        Container(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 15),
+          color: Colors.white,
+          child: const Row(children: [
+            Icon(Icons.info_outline, color: teal, size: 20),
+            SizedBox(width: 10),
+            Expanded(child: Text(
+              'Mapa de demostración. Las rutas, paradas y posiciones '
+              'son ficticias; no se obtiene GPS real.',
+              style: TextStyle(fontSize: 12, color: navy))),
+          ]),
+        ),
+      ]),
+    );
+  }
+}
