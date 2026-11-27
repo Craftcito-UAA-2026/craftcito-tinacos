@@ -138,7 +138,7 @@ class _MaterialsPhoto extends StatelessWidget {
           color: CraftPalette.copper,
           borderRadius: BorderRadius.circular(7)),
         child: const Text('CATÁLOGO DE DEMOSTRACIÓN',
-          style: TextStyle(color: CraftPalette.ink,
+          style: TextStyle(color: CraftPalette.onCopper,
             fontWeight: FontWeight.w900,
             letterSpacing: 0.5, fontSize: 10)),
       )),
