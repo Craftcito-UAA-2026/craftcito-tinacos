@@ -62,8 +62,11 @@ class _HydraulicIllustration extends CustomPainter {
       const Offset(55, 135), 47,
       Paint()..color = const Color(0x23FFFFFF));
 
-    Paint fill(Color color) => Paint()
-      ..color = color..isAntiAlias = true;
+    Paint fill(Color color) {
+      return Paint()
+        ..color = color
+        ..isAntiAlias = true;
+    }
     void rect(double x, double y, double w, double h,
         Color color, [double r = 7]) {
       canvas.drawRRect(RRect.fromRectAndRadius(
