@@ -7,6 +7,7 @@ abstract final class CraftPalette {
   static const petroleum = Color(0xFF173B32);
   static const copper = Color(0xFFD75A38);
   static const copperDark = Color(0xFFAD3D25);
+  static const onCopper = Color(0xFF111A12);
   static const lime = Color(0xFFD3E78A);
   static const bone = Color(0xFFF5F0E6);
   static const parchment = Color(0xFFE9E2D4);
