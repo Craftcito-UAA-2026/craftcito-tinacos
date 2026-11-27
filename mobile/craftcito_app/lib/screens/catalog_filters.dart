@@ -254,7 +254,7 @@ class _CatalogFiltersState extends State<CatalogFilters> {
               AnimatedSwitcher(
                 duration: const Duration(milliseconds: 200),
                 child: Text(
-                  state.totalProducts.toString() + ' resultados',
+                  '${state.totalProducts} resultados',
                   key: ValueKey(state.totalProducts),
                   style: const TextStyle(
                     fontSize: 12, color: _muted,
