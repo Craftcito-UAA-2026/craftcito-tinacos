@@ -59,57 +59,16 @@ class _RolePanelState extends State<RolePanel> {
   }
 
   Future<void> createDriver() async {
-    final name = TextEditingController();
-    final email = TextEditingController();
-    final password = TextEditingController();
-    final key = GlobalKey<FormState>();
-    final data = await showDialog<Map<String, String>>(
+    // The dialog owns its controllers and disposes them only when its
+    // widget is unmounted, after the closing route animation finishes.
+    final created = await showDialog<bool>(
       context: context,
-      builder: (dialog) => AlertDialog(
-        title: const Text('Crear cuenta de repartidor'),
-        content: SizedBox(width: 350, child: Form(
-          key: key, child: Column(mainAxisSize: MainAxisSize.min, children: [
-            TextFormField(controller: name,
-              decoration: const InputDecoration(labelText: 'Nombre'),
-              validator: (v) => (v?.trim().length ?? 0) < 2
-                ? 'Escribe el nombre' : null),
-            TextFormField(controller: email,
-              decoration: const InputDecoration(labelText: 'Correo'),
-              validator: (v) => v?.contains('@') != true
-                ? 'Correo inválido' : null),
-            TextFormField(controller: password, obscureText: true,
-              decoration: const InputDecoration(labelText: 'Contraseña'),
-              validator: (v) => (v?.length ?? 0) < 10
-                ? 'Mínimo 10 caracteres' : null),
-          ]),
-        )),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(dialog),
-            child: const Text('Cancelar')),
-          FilledButton(onPressed: () {
-            if (key.currentState?.validate() != true) return;
-            Navigator.pop(dialog, {
-              'nombre': name.text.trim(),
-              'email': email.text.trim(),
-              'password': password.text,
-            });
-          }, child: const Text('Guardar')),
-        ],
-      ),
+      barrierDismissible: false,
+      builder: (_) => const _CreateDriverDialog(),
     );
-    name.dispose();
-    email.dispose();
-    password.dispose();
-    if (data == null || !mounted) return;
-    try {
-      final app = context.read<AppState>();
-      await app.api.request('/v1/admin/drivers',
-        method: 'POST', token: app.token, body: data);
-      await refresh();
-      message('Cuenta repartidor creada.');
-    } catch (e) {
-      message(e.toString());
-    }
+    if (!mounted || created != true) return;
+    await refresh();
+    message('Cuenta de repartidor creada.');
   }
 
   Future<void> assign(Map<String, dynamic> order) async {
@@ -276,4 +235,123 @@ class _RolePanelState extends State<RolePanel> {
             fontSize: 24, fontWeight: FontWeight.bold)),
           Text(title),
         ]))));
+}
+
+
+class _CreateDriverDialog extends StatefulWidget {
+  const _CreateDriverDialog();
+
+  @override
+  State<_CreateDriverDialog> createState() => _CreateDriverDialogState();
+}
+
+class _CreateDriverDialogState extends State<_CreateDriverDialog> {
+  final _formKey = GlobalKey<FormState>();
+  final _name = TextEditingController();
+  final _email = TextEditingController();
+  final _password = TextEditingController();
+  bool _saving = false;
+  String? _failure;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _email.dispose();
+    _password.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (_saving || _formKey.currentState?.validate() != true) return;
+    setState(() {
+      _saving = true;
+      _failure = null;
+    });
+
+    try {
+      final app = context.read<AppState>();
+      await app.api.request(
+        '/v1/admin/drivers',
+        method: 'POST',
+        token: app.token,
+        body: {
+          'nombre': _name.text.trim(),
+          'email': _email.text.trim(),
+          'password': _password.text,
+        },
+      );
+      if (mounted) Navigator.of(context).pop(true);
+    } catch (error) {
+      if (mounted) {
+        setState(() {
+          _failure = error.toString();
+          _saving = false;
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => PopScope(
+    canPop: !_saving,
+    child: AlertDialog(
+      title: const Text('Crear cuenta de repartidor'),
+      content: SizedBox(
+        width: 350,
+        child: Form(
+          key: _formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextFormField(
+                controller: _name,
+                enabled: !_saving,
+                decoration: const InputDecoration(labelText: 'Nombre'),
+                validator: (v) => (v?.trim().length ?? 0) < 2
+                    ? 'Escribe el nombre' : null,
+              ),
+              TextFormField(
+                controller: _email,
+                enabled: !_saving,
+                keyboardType: TextInputType.emailAddress,
+                decoration: const InputDecoration(labelText: 'Correo'),
+                validator: (v) => v?.contains('@') != true
+                    ? 'Correo inválido' : null,
+              ),
+              TextFormField(
+                controller: _password,
+                enabled: !_saving,
+                obscureText: true,
+                decoration: const InputDecoration(
+                  labelText: 'Contraseña (mínimo 10 caracteres)',
+                ),
+                validator: (v) => (v?.length ?? 0) < 10
+                    ? 'Mínimo 10 caracteres' : null,
+              ),
+              if (_failure != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 10),
+                  child: Text(
+                    _failure!,
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _saving ? null : () => Navigator.of(context).pop(false),
+          child: const Text('Cancelar'),
+        ),
+        FilledButton(
+          onPressed: _saving ? null : _submit,
+          child: Text(_saving ? 'Guardando...' : 'Guardar'),
+        ),
+      ],
+    ),
+  );
 }
