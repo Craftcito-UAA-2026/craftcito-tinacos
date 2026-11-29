@@ -179,7 +179,7 @@ python -m scripts.analyze_csv --input outputs/pedidos_sinteticos.csv --output ou
 
 Produce 3 PNG y un CSV depurado. **Son datos sintéticos de demostración**, no resultados reales del sistema de ventas.
 
-Para generar otras **tres gráficas con ventas e inventario de los nodos PostgreSQL reales**, cuando Docker ya esté operativo:
+Para generar otras **cuatro gráficas con ventas, entregas e inventario de los nodos PostgreSQL reales**, cuando Docker ya esté operativo:
 
 ```powershell
 docker compose exec api python -m scripts.analyze_system --output outputs/reporte_sistema
@@ -211,6 +211,7 @@ Cobertura medida el 29-nov-2026: **93 %** (CI exige ≥60 % con `--cov-fail-unde
 
 ## 7. Materias, evidencias y pendientes
 
+- [Entrega 1: documentos técnicos (Issues #1–#7)](docs/entrega1/README.md) — propuesta, modelo ER, fragmentación, CAP, MongoDB, bosquejos Flutter y riesgos CIA.
 - [Ingeniería de Datos](docs/data/DECISIONES.md) — esquema, trigger, fragmentación, outbox, pendientes de réplicas, fallos y cifrado.
 - [Python](backend/README.md) — FastAPI, POO, JSON/CSV, pytest, pandas, Matplotlib.
 - [Móviles](docs/mobile/RUBRICA_Y_AVANCE.md) — 11 criterios/100 puntos, Flutter, API, SQLite y cámara.
