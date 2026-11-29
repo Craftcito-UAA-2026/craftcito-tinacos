@@ -29,3 +29,6 @@ backups/
 # Certificados y llaves TLS locales
 infra/tls/certs/
 # Evidencias generadas por scripts pueden incluir datos de prueba: revisar antes de versionar
+
+# Entregables compilados (APK, Windows, web)
+dist/
