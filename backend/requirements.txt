@@ -8,4 +8,4 @@ pwdlib[argon2]>=0.2,<1
 python-multipart>=0.0.9,<1
 pandas>=2.2,<3
 matplotlib>=3.8,<4
-cryptography>=44,<50
+cryptography>=50,<52

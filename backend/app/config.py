@@ -11,7 +11,7 @@ def dsn(zone: str) -> str:
     password = quote_plus(os.environ.get("DB_PASSWORD", ""))
     host = os.environ.get(f"DB_{zone.upper()}_HOST", "localhost")
     default_port = {"norte": "5433", "centro": "5434", "sur": "5435"}[zone]
-    port = os.environ.get("DB_PORT", default_port)
+    port = os.environ.get(f"DB_{zone.upper()}_PORT", os.environ.get("DB_PORT", default_port))
     return f"postgresql://{user}:{password}@{host}:{port}/tinacos_db"
 
 def mongo_uri() -> str:
