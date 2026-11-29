@@ -1,0 +1,21 @@
+{"ts": "2026-11-29T16:34:36.270802+00:00", "evento": "nuevo_primario", "anterior": "pg_primario", "elegido": "pg_replica_a", "secundarios": ["pg_replica_b"]}
+{"ts": "2026-11-29T16:35:26.683744+00:00", "evento": "nuevo_primario", "anterior": "pg_replica_a", "elegido": "pg_primario", "secundarios": ["pg_replica_b"]}
+{"ts": "2026-11-29T16:35:41.136677+00:00", "evento": "nodo_aislado", "nodo": "pg_replica_a", "motivo": "primario anterior regres\u00f3 a la red"}
+{"ts": "2026-11-29T16:35:43.397470+00:00", "evento": "nodo_aislado", "nodo": "pg_replica_a", "motivo": "primario anterior regres\u00f3 a la red"}
+{"ts": "2026-11-29T16:35:45.534865+00:00", "evento": "nodo_aislado", "nodo": "pg_replica_a", "motivo": "primario anterior regres\u00f3 a la red"}
+{"ts": "2026-11-29T16:35:47.644061+00:00", "evento": "nodo_aislado", "nodo": "pg_replica_a", "motivo": "primario anterior regres\u00f3 a la red"}
+{"ts": "2026-11-29T16:35:49.850928+00:00", "evento": "nodo_aislado", "nodo": "pg_replica_a", "motivo": "primario anterior regres\u00f3 a la red"}
+{"ts": "2026-11-29T16:35:52.225964+00:00", "evento": "nodo_aislado", "nodo": "pg_replica_a", "motivo": "primario anterior regres\u00f3 a la red"}
+{"ts": "2026-11-29T16:35:54.556957+00:00", "evento": "nodo_aislado", "nodo": "pg_replica_a", "motivo": "primario anterior regres\u00f3 a la red"}
+{"ts": "2026-11-29T16:35:56.669589+00:00", "evento": "nodo_aislado", "nodo": "pg_replica_a", "motivo": "primario anterior regres\u00f3 a la red"}
+{"ts": "2026-11-29T16:35:58.820645+00:00", "evento": "nodo_aislado", "nodo": "pg_replica_a", "motivo": "primario anterior regres\u00f3 a la red"}
+{"ts": "2026-11-29T16:36:00.999521+00:00", "evento": "nodo_aislado", "nodo": "pg_replica_a", "motivo": "primario anterior regres\u00f3 a la red"}
+{"ts": "2026-11-29T16:36:03.546207+00:00", "evento": "nodo_aislado", "nodo": "pg_replica_a", "motivo": "primario anterior regres\u00f3 a la red"}
+{"ts": "2026-11-29T16:36:05.720920+00:00", "evento": "nodo_aislado", "nodo": "pg_replica_a", "motivo": "primario anterior regres\u00f3 a la red"}
+{"ts": "2026-11-29T16:36:07.887484+00:00", "evento": "nodo_aislado", "nodo": "pg_replica_a", "motivo": "primario anterior regres\u00f3 a la red"}
+{"ts": "2026-11-29T16:36:10.012707+00:00", "evento": "nodo_aislado", "nodo": "pg_replica_a", "motivo": "primario anterior regres\u00f3 a la red"}
+{"ts": "2026-11-29T16:36:12.309164+00:00", "evento": "nodo_aislado", "nodo": "pg_replica_a", "motivo": "primario anterior regres\u00f3 a la red"}
+{"ts": "2026-11-29T16:36:14.866434+00:00", "evento": "nodo_aislado", "nodo": "pg_replica_a", "motivo": "primario anterior regres\u00f3 a la red"}
+{"ts": "2026-11-29T16:36:17.320776+00:00", "evento": "nodo_aislado", "nodo": "pg_replica_a", "motivo": "primario anterior regres\u00f3 a la red"}
+{"ts": "2026-11-29T16:36:19.500526+00:00", "evento": "nodo_aislado", "nodo": "pg_replica_a", "motivo": "primario anterior regres\u00f3 a la red"}
+{"ts": "2026-11-29T16:36:21.594998+00:00", "evento": "nodo_aislado", "nodo": "pg_replica_a", "motivo": "primario anterior regres\u00f3 a la red"}

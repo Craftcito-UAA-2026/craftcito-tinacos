@@ -1,0 +1,97 @@
+# Laboratorio de replicación primario-secundario del fragmento CENTRO.
+# Aislado de la base de desarrollo (otro proyecto, otra red, otros volúmenes).
+#
+#   docker compose -f infra/replicacion/compose.yaml --env-file .env up -d --build
+#   powershell -File infra/replicacion/prueba_failover.ps1
+#
+# Variables requeridas en .env: DB_USER, DB_PASSWORD, REPL_USER, REPL_PASSWORD.
+name: craftcito-replicacion
+
+x-nodo: &nodo
+  image: postgres:16-alpine
+  entrypoint: ["/bin/sh", "/opt/lab/nodo.sh"]
+  environment: &nodo-env
+    POSTGRES_DB: tinacos_db
+    POSTGRES_USER: ${DB_USER:?Define DB_USER en .env}
+    POSTGRES_PASSWORD: ${DB_PASSWORD:?Define DB_PASSWORD en .env}
+    REPL_USER: ${REPL_USER:?Define REPL_USER en .env}
+    REPL_PASSWORD: ${REPL_PASSWORD:?Define REPL_PASSWORD en .env}
+  healthcheck:
+    test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d tinacos_db"]
+    interval: 3s
+    timeout: 3s
+    retries: 60
+  networks: [lab]
+
+services:
+  pg_primario:
+    <<: *nodo
+    environment:
+      <<: *nodo-env
+      NOMBRE_NODO: pg_primario
+      NODO_ROL: ${PRIMARIO_ROL:-primario}
+      FUENTE: ${PRIMARIO_FUENTE:-pg_primario}
+    volumes:
+      - datos_primario:/var/lib/postgresql/data
+      - ./nodo.sh:/opt/lab/nodo.sh:ro
+      - ./01_replicacion.sh:/docker-entrypoint-initdb.d/01_replicacion.sh:ro
+      - ../../database/001_schema.sql:/docker-entrypoint-initdb.d/02_schema.sql:ro
+      - ./03_datos_sinteticos.sql:/docker-entrypoint-initdb.d/03_datos_sinteticos.sql:ro
+    ports: ["127.0.0.1:56432:5432"]
+
+  pg_replica_a:
+    <<: *nodo
+    environment:
+      <<: *nodo-env
+      NOMBRE_NODO: pg_replica_a
+      NODO_ROL: secundario
+      FUENTE: ${FUENTE_ACTUAL:-pg_primario}
+    volumes:
+      - datos_replica_a:/var/lib/postgresql/data
+      - ./nodo.sh:/opt/lab/nodo.sh:ro
+    ports: ["127.0.0.1:56433:5432"]
+    depends_on:
+      pg_primario: {condition: service_healthy}
+
+  pg_replica_b:
+    <<: *nodo
+    environment:
+      <<: *nodo-env
+      NOMBRE_NODO: pg_replica_b
+      NODO_ROL: secundario
+      FUENTE: ${FUENTE_ACTUAL:-pg_primario}
+    volumes:
+      - datos_replica_b:/var/lib/postgresql/data
+      - ./nodo.sh:/opt/lab/nodo.sh:ro
+    ports: ["127.0.0.1:56434:5432"]
+    depends_on:
+      pg_primario: {condition: service_healthy}
+
+  arbitro:
+    build: ../../backend
+    command: ["python", "-m", "scripts.arbitro_failover"]
+    environment:
+      NODOS: pg_primario,pg_replica_a,pg_replica_b
+      POSTGRES_USER: ${DB_USER}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      REPL_USER: ${REPL_USER}
+      REPL_PASSWORD: ${REPL_PASSWORD}
+      ESTADO_DIR: /app/runtime/arbitro
+      FALLOS_MAX: "3"
+      INTERVALO_SEG: "2"
+    volumes:
+      - estado_arbitro:/app/runtime/arbitro
+    depends_on:
+      pg_replica_a: {condition: service_healthy}
+      pg_replica_b: {condition: service_healthy}
+    networks: [lab]
+
+volumes:
+  datos_primario:
+  datos_replica_a:
+  datos_replica_b:
+  estado_arbitro:
+
+networks:
+  lab:
+    driver: bridge
