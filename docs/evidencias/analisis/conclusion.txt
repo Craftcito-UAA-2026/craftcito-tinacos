@@ -1,0 +1,7 @@
+Pregunta: ¿qué productos y zonas venden más y qué productos escasean?
+- Se analizaron 157833 líneas vendidas por $265,787,228.85 MXN (pedidos cancelados excluidos).
+- Zona con mayor venta: centro ($119,638,041.00); menor: sur ($65,921,233.35).
+- Producto más vendido en unidades: Gotero 2 salidas.
+- Mes con mayor importe: 2026-03.
+- Registros de inventario con 5 unidades o menos: 31.
+Datos sintéticos: las cifras ilustran el proceso, no ventas reales.

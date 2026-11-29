@@ -1,43 +1,82 @@
-"""Tres gráficas obtenidas directamente de las tres BD reales de Craftcito.
+"""Proceso de análisis con datos de los tres fragmentos PostgreSQL de Craftcito.
 
-Correr después de crear pedidos y con DSNs accesibles; no confundir con
-`analyze_csv.py`, que trabaja exclusivamente con datos sintéticos.
+Pregunta de negocio: ¿qué productos y zonas venden más, cuándo, y qué
+productos están cerca de agotarse?
+
+Pasos: extracción (DB-API) -> limpieza (pandas) -> indicadores -> tres gráficas
+(Matplotlib) -> conclusión con cifras -> resumen JSON -> MongoDB (opcional).
+No confundir con `analyze_csv.py`, que trabaja solo con un CSV sintético.
 """
 import argparse
+import json
+from datetime import datetime, timezone
 from pathlib import Path
 
 import matplotlib
 matplotlib.use("Agg")
-import matplotlib.pyplot as plt
-import pandas as pd
+import matplotlib.pyplot as plt  # noqa: E402
+import pandas as pd  # noqa: E402
 
-from app.config import ZONES
-from app.db import connect
+from app.config import ZONES  # noqa: E402
+from app.db import connect  # noqa: E402
+
+UMBRAL_ESCASEZ = 5
 
 
-def get_data():
-    ventas = []
-    stock = []
+def get_data() -> tuple[pd.DataFrame, pd.DataFrame]:
+    ventas, stock = [], []
     for zone in ZONES:
         with connect(zone) as conn, conn.cursor() as cur:
-            cur.execute("""SELECT p.nombre, SUM(d.cantidad) AS unidades
-                           FROM detalle_pedido d JOIN productos p ON p.id=d.producto_id
-                           GROUP BY p.nombre""")
-            for row in cur.fetchall():
-                ventas.append({"zona": zone, "producto": row["nombre"],
-                               "unidades": int(row["unidades"])})
-            cur.execute("""SELECT p.nombre, i.existencias
-                           FROM inventario_sucursal i JOIN productos p ON p.id=i.producto_id""")
-            for row in cur.fetchall():
-                stock.append({"zona": zone, "producto": row["nombre"],
-                              "stock": int(row["existencias"])})
-    return pd.DataFrame(ventas, columns=["zona","producto","unidades"]), pd.DataFrame(stock)
+            cur.execute("""SELECT p.nombre AS producto, d.cantidad, d.precio_unitario,
+                                  pe.creado_en, pe.estado
+                           FROM detalle_pedido d
+                           JOIN pedidos pe ON pe.id = d.pedido_id
+                           JOIN productos p ON p.id = d.producto_id""")
+            ventas.extend({"zona": zone, **row} for row in cur.fetchall())
+            cur.execute("""SELECT p.nombre AS producto, i.existencias
+                           FROM inventario_sucursal i JOIN productos p ON p.id = i.producto_id""")
+            stock.extend({"zona": zone, **row} for row in cur.fetchall())
+    columnas = ["zona", "producto", "cantidad", "precio_unitario", "creado_en", "estado"]
+    return pd.DataFrame(ventas, columns=columnas), pd.DataFrame(
+        stock, columns=["zona", "producto", "existencias"])
 
 
-def chart(values, title: str, path: Path):
-    fig, ax = plt.subplots(figsize=(9,4.5))
+def limpiar(ventas: pd.DataFrame) -> pd.DataFrame:
+    """Quita cancelados y filas inválidas; agrega importe y mes."""
+    if ventas.empty:
+        return ventas.assign(importe=pd.Series(dtype=float), mes=pd.Series(dtype=str))
+    datos = ventas[ventas["estado"] != "cancelado"].dropna(subset=["cantidad", "precio_unitario"])
+    datos = datos[datos["cantidad"] > 0].copy()
+    datos["precio_unitario"] = datos["precio_unitario"].astype(float)
+    datos["importe"] = datos["cantidad"] * datos["precio_unitario"]
+    datos["mes"] = pd.to_datetime(datos["creado_en"], utc=True).dt.strftime("%Y-%m")
+    return datos
+
+
+def indicadores(ventas: pd.DataFrame, stock: pd.DataFrame) -> dict:
+    escasez = stock[stock["existencias"] <= UMBRAL_ESCASEZ] if not stock.empty else stock
+    if ventas.empty:
+        return {"lineas_vendidas": 0, "importe_total": 0.0, "top_productos": {},
+                "ventas_por_zona": {}, "ventas_por_mes": {},
+                "productos_en_escasez": int(len(escasez))}
+    return {
+        "lineas_vendidas": int(len(ventas)),
+        "importe_total": round(float(ventas["importe"].sum()), 2),
+        "top_productos": ventas.groupby("producto")["cantidad"].sum()
+                               .nlargest(5).astype(int).to_dict(),
+        "ventas_por_zona": ventas.groupby("zona")["importe"].sum().round(2).to_dict(),
+        "ventas_por_mes": ventas.groupby("mes")["importe"].sum().round(2).to_dict(),
+        "productos_en_escasez": int(len(escasez)),
+    }
+
+
+def chart(values: pd.Series, title: str, path: Path, kind: str = "barh") -> None:
+    fig, ax = plt.subplots(figsize=(9, 4.5))
     if values.empty:
         ax.text(0.5, 0.5, "Sin pedidos registrados todavía", ha="center", va="center")
+    elif kind == "line":
+        values.sort_index().plot(ax=ax, marker="o")
+        ax.set_ylabel("Importe (MXN)")
     else:
         values.sort_values().plot.barh(ax=ax)
     ax.set_title(title)
@@ -46,24 +85,71 @@ def chart(values, title: str, path: Path):
     plt.close(fig)
 
 
-def report(output: Path):
+def conclusion(datos: dict) -> str:
+    if not datos["lineas_vendidas"]:
+        return "Sin pedidos registrados: no es posible concluir sobre ventas.\n"
+    zonas = sorted(datos["ventas_por_zona"].items(), key=lambda par: -par[1])
+    top = next(iter(datos["top_productos"]))
+    meses = datos["ventas_por_mes"]
+    pico = max(meses, key=meses.get)
+    return (
+        "Pregunta: ¿qué productos y zonas venden más y qué productos escasean?\n"
+        f"- Se analizaron {datos['lineas_vendidas']} líneas vendidas por "
+        f"${datos['importe_total']:,.2f} MXN (pedidos cancelados excluidos).\n"
+        f"- Zona con mayor venta: {zonas[0][0]} (${zonas[0][1]:,.2f}); "
+        f"menor: {zonas[-1][0]} (${zonas[-1][1]:,.2f}).\n"
+        f"- Producto más vendido en unidades: {top}.\n"
+        f"- Mes con mayor importe: {pico}.\n"
+        f"- Registros de inventario con {UMBRAL_ESCASEZ} unidades o menos: "
+        f"{datos['productos_en_escasez']}.\n"
+        "Datos sintéticos: las cifras ilustran el proceso, no ventas reales.\n")
+
+
+def guardar_en_mongo(resumen: dict) -> str | None:
+    """Guarda el resumen en la base analítica; devuelve el id o None si no hay Mongo."""
+    from pymongo import MongoClient
+    from pymongo.errors import PyMongoError
+
+    from app.config import mongo_uri
+
+    client = MongoClient(mongo_uri(), serverSelectionTimeoutMS=3000)
+    try:
+        resultado = client["craftcito_analitica"]["reportes_ventas"].insert_one(dict(resumen))
+    except PyMongoError as exc:
+        print("MongoDB no disponible; el resumen queda solo en JSON:", exc)
+        return None
+    else:
+        return str(resultado.inserted_id)
+    finally:
+        client.close()
+
+
+def report(output: Path, mongo: bool = False) -> dict:
     output.mkdir(parents=True, exist_ok=True)
-    sales, stock = get_data()
-    chart(sales.groupby("producto")["unidades"].sum() if not sales.empty else pd.Series(dtype=int),
-          "Unidades vendidas por producto (BD real)", output / "ventas_por_producto.png")
-    chart(sales.groupby("zona")["unidades"].sum() if not sales.empty else pd.Series(dtype=int),
-          "Unidades vendidas por zona (BD real)", output / "ventas_por_zona.png")
-    chart(stock.groupby("producto")["stock"].min() if not stock.empty else pd.Series(dtype=int),
-          "Existencia mínima por producto y sucursal (BD real)", output / "stock_minimo.png")
-    (output / "conclusion.txt").write_text(
-        f"Pregunta: ¿qué productos y zonas se venden más y cuáles presentan escasez?\n"
-        f"Origen: datos de los nodos PostgreSQL del sistema; {len(sales)} grupos de ventas.\n"
-        "Verificar las gráficas. Sin pedidos, la conclusión sobre ventas no es válida.\n",
-        encoding="utf-8")
-    print("Tres gráficas con datos del sistema guardadas en", output)
+    crudas, stock = get_data()
+    ventas = limpiar(crudas)
+    datos = indicadores(ventas, stock)
+    vacia = pd.Series(dtype=float)
+    chart(ventas.groupby("producto")["cantidad"].sum().nlargest(15) if not ventas.empty else vacia,
+          "Top 15 productos por unidades vendidas", output / "ventas_por_producto.png")
+    chart(ventas.groupby("zona")["importe"].sum() if not ventas.empty else vacia,
+          "Importe vendido por zona (MXN)", output / "ventas_por_zona.png")
+    chart(ventas.groupby("mes")["importe"].sum() if not ventas.empty else vacia,
+          "Importe vendido por mes", output / "ventas_por_mes.png", kind="line")
+    with (output / "conclusion.txt").open("w", encoding="utf-8") as handle:
+        handle.write(conclusion(datos))
+    resumen = {"generado_en": datetime.now(timezone.utc).isoformat(), **datos}
+    with (output / "resumen.json").open("w", encoding="utf-8") as handle:
+        json.dump(resumen, handle, ensure_ascii=False, indent=2)
+    if mongo:
+        resumen["mongo_id"] = guardar_en_mongo(resumen)
+    print("Tres gráficas, conclusión y resumen guardados en", output)
+    return resumen
+
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--output", type=Path, default=Path("outputs/reporte_sistema"))
+    parser.add_argument("--mongo", action="store_true", help="guardar resumen en MongoDB")
     args = parser.parse_args()
-    report(args.output)
+    report(args.output, args.mongo)
