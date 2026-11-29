@@ -58,15 +58,15 @@ class _StaffAccessScreenState extends State<StaffAccessScreen> {
     return Scaffold(
       backgroundColor: const Color(0xFFF5F9FC),
       appBar: AppBar(title: Text(driver ? 'CRAFTCITO REPARTO' : 'CRAFTCITO OPERACIONES'),
-        backgroundColor: const Color(0xFF001933), foregroundColor: Colors.white),
+        backgroundColor: const Color(0xFF0B2E3A), foregroundColor: Colors.white),
       body: Center(child: SingleChildScrollView(padding: const EdgeInsets.all(24),
         child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 480),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
             Icon(driver ? Icons.local_shipping_outlined : Icons.admin_panel_settings_outlined,
-              size: 34, color: const Color(0xFF0066CC)),
+              size: 34, color: const Color(0xFF00A99D)),
             const SizedBox(height: 18),
             Text(driver ? 'Acceso para repartidores' : 'Acceso administrativo',
-              style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w800, color: Color(0xFF001933))),
+              style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w800, color: Color(0xFF0B2E3A))),
             const SizedBox(height: 12),
             Text(driver ? 'Consulta tus entregas y registra cada etapa.'
               : 'Consulta pedidos, asignaciones y operación por zona.',
@@ -74,7 +74,7 @@ class _StaffAccessScreenState extends State<StaffAccessScreen> {
             const SizedBox(height: 24),
             SizedBox(width: double.infinity, child: FilledButton.icon(
               onPressed: () => _signIn(context),
-              style: FilledButton.styleFrom(backgroundColor: const Color(0xFF0066CC),
+              style: FilledButton.styleFrom(backgroundColor: const Color(0xFF00A99D),
                 foregroundColor: Colors.white, minimumSize: const Size(0, 52)),
               icon: const Icon(Icons.login),
               label: Text(driver ? 'Entrar a mis entregas' : 'Entrar a administración'))),

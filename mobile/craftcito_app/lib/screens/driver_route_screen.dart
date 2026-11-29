@@ -70,8 +70,8 @@ class _DriverRouteScreenState extends State<DriverRouteScreen> {
       return Scaffold(appBar: AppBar(), body: const Center(
         child: Text('Inicia sesión como repartidor para consultar el recorrido.')));
     }
-    const navy = Color(0xFF001933);
-    const teal = Color(0xFF0066CC);
+    const navy = Color(0xFF0B2E3A);
+    const teal = Color(0xFF00A99D);
     final route = (_tracking?['route'] as List?)?.map((entry) {
           final item = Map<String, dynamic>.from(entry as Map);
           return LatLng(
@@ -109,7 +109,7 @@ class _DriverRouteScreenState extends State<DriverRouteScreen> {
               const Text('RUTA DE ENTREGA · SIMULACIÓN',
                   style: TextStyle(
                       fontSize: 11,
-                      color: Color(0xFF99CCFF),
+                      color: Color(0xFF7CF0D6),
                       fontWeight: FontWeight.w900,
                       letterSpacing: 1)),
               const SizedBox(height: 10),
@@ -125,7 +125,7 @@ class _DriverRouteScreenState extends State<DriverRouteScreen> {
               LinearProgressIndicator(
                   value: fraction.clamp(0.0, 1.0).toDouble(),
                   backgroundColor: const Color(0xFF315965),
-                  color: const Color(0xFF99CCFF),
+                  color: const Color(0xFF7CF0D6),
                   minHeight: 7,
                   borderRadius: BorderRadius.circular(10)),
               if (_failure != null)

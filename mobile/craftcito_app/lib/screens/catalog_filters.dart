@@ -17,6 +17,19 @@ class _CatalogFiltersState extends State<CatalogFilters> {
   final _query = TextEditingController();
   final _searchFocus = FocusNode(debugLabel: 'busqueda-catalogo');
   Timer? _debounce;
+  String _shownQuery = '';
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // La búsqueda puede venir de la portada: reflejarla en este campo.
+    final query = context.watch<AppState>().searchQuery;
+    if (query != _shownQuery && !_searchFocus.hasFocus) {
+      _shownQuery = query;
+      _query.text = query;
+    }
+  }
+
   @override
   void dispose() { _debounce?.cancel(); _query.dispose(); _searchFocus.dispose(); super.dispose(); }
   void _clear() { _query.clear(); setState(() {}); search(''); }
