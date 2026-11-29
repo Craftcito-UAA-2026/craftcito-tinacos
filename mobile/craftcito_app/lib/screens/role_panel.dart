@@ -197,8 +197,8 @@ class _RolePanelState extends State<RolePanel> {
       ]));
 
   Widget _adminDashboard() {
-    const ink = Color(0xFF001933);
-    const steel = Color(0xFFEAF4FF);
+    const ink = Color(0xFF0B2E3A);
+    const steel = Color(0xFFE3F6F3);
     const quiet = Color(0xFF526C71);
     final zones = (stats['zonas'] as Map?) ?? {};
     final users = (stats['usuarios_por_rol'] as Map?) ?? {};

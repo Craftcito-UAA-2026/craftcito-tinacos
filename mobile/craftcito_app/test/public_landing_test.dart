@@ -14,11 +14,23 @@ void main() {
       var opened = false;
       final state = AppState();
       await tester.pumpWidget(ChangeNotifierProvider.value(value: state,
-        child: MaterialApp(home: PublicLanding(onShop: () => opened = true))));
+        child: MaterialApp(home: MediaQuery(
+          data: MediaQueryData(size: Size(width, 900), disableAnimations: true),
+          child: PublicLanding(onShop: () => opened = true)))));
       await tester.pump();
-      await tester.tap(find.text('Comprar materiales'));
+      expect(find.textContaining('a la puerta de tu casa'), findsOneWidget);
+      await tester.scrollUntilVisible(find.textContaining('Ver tienda'), 300,
+        scrollable: find.byWidgetPredicate((w) => w is Scrollable && w.axisDirection == AxisDirection.down).first);
+      expect(find.text('Explora por categoría'), findsOneWidget);
+      // Deja el enlace por debajo de la barra fija antes de tocarlo.
+      await tester.drag(find.byWidgetPredicate((w) => w is Scrollable && w.axisDirection == AxisDirection.down).first,
+        const Offset(0, 160));
+      await tester.pump();
+      await tester.tap(find.textContaining('Ver tienda'));
       expect(opened, isTrue);
-      expect(find.text('Soy repartidor'), findsWidgets);
+      await tester.scrollUntilVisible(find.text('Soy repartidor'), 400,
+        scrollable: find.byWidgetPredicate((w) => w is Scrollable && w.axisDirection == AxisDirection.down).first);
+      expect(find.text('Soy repartidor'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   }

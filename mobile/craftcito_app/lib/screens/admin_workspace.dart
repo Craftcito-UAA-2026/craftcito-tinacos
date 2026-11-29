@@ -25,7 +25,7 @@ class _AdminWorkspaceState extends State<AdminWorkspace> {
       return Row(children: [
         NavigationRail(extended: MediaQuery.sizeOf(context).width >= 1180,
           selectedIndex: selected, onDestinationSelected: (value) => setState(() => selected = value),
-          backgroundColor: const Color(0xFFEAF4FF),
+          backgroundColor: const Color(0xFFE3F6F3),
           destinations: [for (var i = 0; i < labels.length; i++)
             NavigationRailDestination(icon: Icon(icons[i]), label: Text(labels[i]))]),
         const VerticalDivider(width: 1), Expanded(child: page),
@@ -37,7 +37,7 @@ class _AdminWorkspaceState extends State<AdminWorkspace> {
           padding: const EdgeInsets.symmetric(horizontal: 3),
           child: TextButton.icon(onPressed: () => setState(() => selected = i),
             icon: Icon(icons[i], size: 18), label: Text(labels[i]),
-            style: TextButton.styleFrom(foregroundColor: selected == i ? const Color(0xFF0066CC) : const Color(0xFF526B7C))),
+            style: TextButton.styleFrom(foregroundColor: selected == i ? const Color(0xFF00A99D) : const Color(0xFF526B7C))),
         ),
       ])),
       Expanded(child: page),

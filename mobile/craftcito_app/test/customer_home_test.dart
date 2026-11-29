@@ -33,9 +33,14 @@ void main() {
 
   testWidgets('inicio cliente consulta pedidos recientes autorizados', (tester) async {
     final state = AppState(api: _RecentApi())..token = 'token'..role = 'cliente';
+    // "Reducir movimiento" apaga las animaciones infinitas de la portada.
     await tester.pumpWidget(ChangeNotifierProvider.value(value: state,
-      child: MaterialApp(home: Scaffold(body: CustomerHome(onCatalog: () {}, onOrders: () {}, onTracking: () {})))));
+      child: MaterialApp(home: MediaQuery(
+        data: const MediaQueryData(disableAnimations: true),
+        child: Scaffold(body: CustomerHome(onCatalog: () {}, onOrders: () {}, onTracking: () {}))))));
     await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Pedido #9 · centro'), 300,
+      scrollable: find.byWidgetPredicate((w) => w is Scrollable && w.axisDirection == AxisDirection.down).first);
     expect(find.text('Pedido #9 · centro'), findsOneWidget);
   });
 }
