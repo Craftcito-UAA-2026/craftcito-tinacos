@@ -1,0 +1,26 @@
+Unable to find image 'instrumentisto/nmap:7.95' locally
+7.95: Pulling from instrumentisto/nmap
+68620797395e: Pulling fs layer
+014e56e61396: Pulling fs layer
+a08324840e83: Pulling fs layer
+a08324840e83: Download complete
+014e56e61396: Download complete
+68620797395e: Download complete
+014e56e61396: Pull complete
+a08324840e83: Pull complete
+68620797395e: Pull complete
+Digest: sha256:3cca6ece8de5a571c956022ec6c2cf343da8c4416fa36e1891e8c33623cfc845
+Status: Downloaded newer image for instrumentisto/nmap:7.95
+Starting Nmap 7.95 ( https://nmap.org ) at 2026-11-29 16:44 UTC
+Nmap scan report for 192.168.0.17
+Host is up (0.023s latency).
+Not shown: 65529 filtered tcp ports (no-response)
+PORT      STATE SERVICE
+2968/tcp  open  enpp
+5040/tcp  open  unknown
+5432/tcp  open  postgresql
+49664/tcp open  unknown
+49665/tcp open  unknown
+49678/tcp open  unknown
+
+Nmap done: 1 IP address (1 host up) scanned in 79.29 seconds

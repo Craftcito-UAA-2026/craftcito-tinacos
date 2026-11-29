@@ -12,6 +12,8 @@ from psycopg.types.json import Jsonb
 from app.auth import (
     current_user, hash_password, issue_token, require_staff, verify_password,
 )
+from app.bitacora import registrar, seudonimo_correo
+from app.cifrado import CifradoError, cifrar
 from app.config import ZONES
 from app.db import connect
 from app.domain import PedidoInvalidoError, calcular_total
@@ -52,6 +54,7 @@ def register(body: RegisterInput):
             user = cur.fetchone()
     except psycopg.errors.UniqueViolation:
         raise HTTPException(409, "El correo ya está registrado") from None
+    registrar("registro", usuario_id=user["id"], rol="cliente")
     return {"token": issue_token(user["id"], user["rol"]), "role": "cliente"}
 
 @app.post("/v1/auth/login")
@@ -60,7 +63,9 @@ def login(body: LoginInput):
         cur.execute("SELECT id,password_hash,rol FROM usuarios WHERE email=%s", (str(body.email).lower(),))
         user = cur.fetchone()
     if not user or not verify_password(body.password, user["password_hash"]):
+        registrar("login_fallido", correo=seudonimo_correo(str(body.email)))
         raise HTTPException(401, "Credenciales inválidas")
+    registrar("login_exitoso", usuario_id=user["id"], rol=user["rol"])
     return {"token": issue_token(user["id"], user["rol"]), "role": user["rol"]}
 
 @app.get("/v1/products")
@@ -271,8 +276,13 @@ async def evidence(zona: Zone, order_id: int, file: UploadFile = File(...),
     suffix = ".png" if data.startswith(b"\x89PNG") else ".jpg"
     storage = Path("runtime/evidence")
     storage.mkdir(parents=True, exist_ok=True)
-    filename = f"{uuid.uuid4().hex}{suffix}"
-    (storage / filename).write_bytes(data)
+    filename = f"{uuid.uuid4().hex}{suffix}.enc"
+    # Cifrado en reposo (AES-256-GCM); el pedido se usa como dato asociado.
+    try:
+        blob = cifrar(data, f"{zona}:{order_id}".encode())
+    except CifradoError:
+        raise HTTPException(503, "Almacenamiento cifrado no configurado") from None
+    (storage / filename).write_bytes(blob)
     with connect(zona) as conn, conn.cursor() as cur:
         cur.execute("UPDATE entregas SET evidencia_archivo=%s,actualizado_en=now() WHERE pedido_id=%s",
                     (filename,order_id))

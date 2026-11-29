@@ -1,0 +1,19 @@
+# Plantilla WireGuard para un nodo remoto (copiar a /etc/wireguard/wg0.conf).
+# Genera las llaves EN el nodo:  wg genkey | tee privada | wg pubkey > publica
+# Las llaves privadas nunca se suben al repositorio ni se comparten con IA.
+#
+# Direccionamiento propuesto de la VPN 10.8.0.0/24:
+#   10.8.0.1  concentrador (equipo local / gateway)
+#   10.8.0.11 pg_norte    10.8.0.12 pg_centro    10.8.0.13 pg_sur
+#   10.8.0.20 mongo       10.8.0.50 laptop de administración
+[Interface]
+Address = 10.8.0.11/24
+PrivateKey = <LLAVE_PRIVADA_DEL_NODO>
+ListenPort = 51820
+
+[Peer]
+# Concentrador: solo se enruta el tráfico de la VPN (no todo Internet).
+PublicKey = <LLAVE_PUBLICA_DEL_CONCENTRADOR>
+Endpoint = <IP_PUBLICA_O_DDNS_DEL_CONCENTRADOR>:51820
+AllowedIPs = 10.8.0.0/24
+PersistentKeepalive = 25

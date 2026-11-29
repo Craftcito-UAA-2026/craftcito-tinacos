@@ -13,6 +13,8 @@ TEST_ENV = {
     "DB_NORTE_HOST": "127.0.0.1", "DB_CENTRO_HOST": "127.0.0.1", "DB_SUR_HOST": "127.0.0.1",
     "DB_NORTE_PORT": "55433", "DB_CENTRO_PORT": "55434", "DB_SUR_PORT": "55435",
     "JWT_SECRET": "prueba-integracion-" + "x" * 40,
+    # Llave de prueba fija (32 bytes en cero): solo para el entorno efímero.
+    "EVIDENCE_KEY": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
 }
 
 

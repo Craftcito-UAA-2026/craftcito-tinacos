@@ -6,6 +6,7 @@ from fastapi import Depends, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pwdlib import PasswordHash
 
+from app.bitacora import registrar
 from app.config import jwt_secret
 from app.db import connect
 
@@ -29,6 +30,7 @@ def current_user(credentials: HTTPAuthorizationCredentials | None = Depends(bear
         claims = jwt.decode(credentials.credentials, jwt_secret(), algorithms=["HS256"])
         user_id = int(claims["sub"])
     except (jwt.PyJWTError, ValueError, KeyError):
+        registrar("token_invalido")
         raise HTTPException(401, "Token inválido") from None
     with connect("centro") as conn, conn.cursor() as cur:
         cur.execute("SELECT id, nombre, email, rol FROM usuarios WHERE id=%s", (user_id,))
@@ -39,17 +41,20 @@ def current_user(credentials: HTTPAuthorizationCredentials | None = Depends(bear
 
 def require_admin(user: dict = Depends(current_user)) -> dict:
     if user["rol"] != "admin":
+        registrar("acceso_denegado", usuario_id=user["id"], rol=user["rol"], requiere="admin")
         raise HTTPException(403, "Solo administración")
     return user
 
 
 def require_driver(user: dict = Depends(current_user)) -> dict:
     if user["rol"] != "repartidor":
+        registrar("acceso_denegado", usuario_id=user["id"], rol=user["rol"], requiere="repartidor")
         raise HTTPException(403, "Solo repartidores")
     return user
 
 
 def require_staff(user: dict = Depends(current_user)) -> dict:
     if user["rol"] not in ("admin", "operador"):
+        registrar("acceso_denegado", usuario_id=user["id"], rol=user["rol"], requiere="staff")
         raise HTTPException(403, "Permisos insuficientes")
     return user
