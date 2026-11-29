@@ -3,12 +3,13 @@ import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 import 'package:provider/provider.dart';
 
 import '../design/design_system.dart';
+import '../design/money.dart';
 import '../design/reduced_motion.dart';
 import '../design/reveal_on_scroll.dart';
 import '../models/product.dart';
 import '../state/app_state.dart';
 import 'catalog_filters.dart';
-import 'product_artwork.dart';
+import 'product_identity.dart';
 import 'shopping_sheets.dart';
 
 class CatalogScreen extends StatefulWidget {
@@ -21,6 +22,7 @@ class CatalogScreen extends StatefulWidget {
 
 class _CatalogScreenState extends State<CatalogScreen> {
   final ScrollController _scroll = ScrollController();
+  final GlobalKey _resultsKey = GlobalKey();
 
   @override
   void dispose() {
@@ -30,15 +32,11 @@ class _CatalogScreenState extends State<CatalogScreen> {
 
   void _showResults() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || !_scroll.hasClients) return;
-      final max = _scroll.position.maxScrollExtent;
-      if (reduceCraftMotion(context)) {
-        _scroll.jumpTo(max < 245 ? max : 245);
-      } else {
-        _scroll.animateTo(max < 245 ? max : 245,
-          duration: const Duration(milliseconds: 260),
-          curve: Curves.easeOutCubic);
-      }
+      final target = _resultsKey.currentContext;
+      if (!mounted || target == null) return;
+      Scrollable.ensureVisible(target,
+        duration: reduceCraftMotion(context) ? Duration.zero : const Duration(milliseconds: 260),
+        curve: Curves.easeOutCubic);
     });
   }
 
@@ -51,12 +49,12 @@ class _CatalogScreenState extends State<CatalogScreen> {
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
     final width = MediaQuery.sizeOf(context).width;
-    final columns = width >= 1370 ? 4 : width >= 920 ? 3
-        : width >= 600 ? 2 : 1;
+    final columns = width >= 1200 ? 4 : width >= 850 ? 3
+        : width >= 350 ? 2 : 1;
     final edge = width > 1530
         ? (width - 1460) / 2 : width < 700 ? 16.0 : 30.0;
     final staff = app.role == 'admin' || app.role == 'repartidor';
-    final showFeatured = width >= 1100 &&
+    final showFeatured = width >= 2000 &&
         app.currentPage == 1 &&
         app.selectedCategory == null &&
         app.searchQuery.isEmpty &&
@@ -87,6 +85,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
                 ),
               SliverToBoxAdapter(
                 child: Padding(
+                  key: _resultsKey,
                   padding: EdgeInsets.fromLTRB(edge, 20, edge, 14),
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.end,
@@ -134,6 +133,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
                         size: 48, color: CraftPalette.quiet),
                       const SizedBox(height: 12),
                       Text(app.loading ? 'Cargando productos...'
+                          : app.error != null ? 'No se pudo cargar el catálogo.'
                           : 'No hay productos para esta búsqueda.'),
                     ],
                   )),
@@ -180,13 +180,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
                     childCount: app.products.length - offset,
                     itemBuilder: (context, index) {
                       final product = app.products[index + offset];
-                      return RevealOnScroll(
-                        key: ValueKey('card_${app.zone}_${product.id}'),
-                        child: _ProductCard(
-                          product: product,
-                          tall: index % 5 == 0,
-                        ),
-                      );
+                      return _ProductCard(key: ValueKey('card_${app.zone}_${product.id}'), product: product);
                     },
                   ),
                 ),
@@ -239,7 +233,8 @@ class _CatalogScreenState extends State<CatalogScreen> {
               ),
               const SizedBox(width: 13),
               Expanded(child: Text(
-                '${app.cartCount} artículos · MXN ${app.cartTotal.toStringAsFixed(2)}',
+                width < 700 ? formatMxn(app.cartTotal)
+                  : '${app.cartCount} artículos · ${formatMxn(app.cartTotal)}',
                 maxLines: 1, overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
                   color: CraftPalette.bone,
@@ -283,7 +278,7 @@ class _FeaturedProduct extends StatelessWidget {
         onTap: onOpen,
         child: Stack(children: [
           Positioned.fill(right: 0, left: 240,
-            child: ProductArtwork(category: product.category)),
+            child: ProductIdentity(product: product)),
           Positioned.fill(child: DecoratedBox(
             decoration: BoxDecoration(
               gradient: LinearGradient(
@@ -317,7 +312,7 @@ class _FeaturedProduct extends StatelessWidget {
                   style: const TextStyle(
                     color: CraftPalette.quiet, fontSize: 11)),
                 const Spacer(),
-                Text('MXN ${product.price.toStringAsFixed(2)}',
+                Text(formatMxn(product.price),
                   style: const TextStyle(fontFamily: 'Barlow Condensed',
                     fontSize: 34, color: CraftPalette.petroleum,
                     fontWeight: FontWeight.w800)),
@@ -331,7 +326,6 @@ class _FeaturedProduct extends StatelessWidget {
               ],
             ),
           ),
-          const Positioned(right: 15, top: 14, child: _ReferenceTag()),
         ]),
       ),
     );
@@ -355,7 +349,7 @@ class _MiniProduct extends StatelessWidget {
       child: Row(children: [
         SizedBox(width: 146,
           height: double.infinity,
-          child: ProductArtwork(category: product.category)),
+          child: ProductIdentity(product: product)),
         Expanded(child: Padding(
           padding: const EdgeInsets.fromLTRB(13, 13, 12, 11),
           child: Column(
@@ -373,7 +367,7 @@ class _MiniProduct extends StatelessWidget {
                   fontSize: 21, height: 1, color: CraftPalette.ink,
                   fontWeight: FontWeight.w800)),
               const Spacer(),
-              Text('MXN ${product.price.toStringAsFixed(2)}',
+              Text(formatMxn(product.price),
                 style: const TextStyle(color: CraftPalette.petroleum,
                   fontWeight: FontWeight.w900, fontSize: 14)),
               const SizedBox(height: 5),
@@ -394,11 +388,8 @@ class _MiniProduct extends StatelessWidget {
 }
 
 class _ProductCard extends StatefulWidget {
-  const _ProductCard({
-    required this.product, this.tall = false,
-  });
+  const _ProductCard({super.key, required this.product});
   final Product product;
-  final bool tall;
 
   @override
   State<_ProductCard> createState() => _ProductCardState();
@@ -427,7 +418,7 @@ class _ProductCardState extends State<_ProductCard> {
           0, !reduce && _hovered ? -4 : 0, 0),
         decoration: BoxDecoration(
           color: CraftPalette.cream,
-          borderRadius: BorderRadius.circular(21),
+          borderRadius: BorderRadius.circular(6),
           border: Border.all(
             color: _hovered ? CraftPalette.copper :
                 CraftPalette.line),
@@ -444,11 +435,11 @@ class _ProductCardState extends State<_ProductCard> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: [
-            SizedBox(height: widget.tall ? 190 : 143,
+            SizedBox(height: MediaQuery.sizeOf(context).width < 600 ? 125 : 190,
               child: Stack(fit: StackFit.expand, children: [
                 InkWell(
                   onTap: () => showProductDetails(context, p),
-                  child: ProductArtwork(category: p.category)),
+                  child: ProductIdentity(product: p)),
                 Positioned(top: 13, right: 13,
                   child: Container(
                     padding: const EdgeInsets.symmetric(
@@ -469,12 +460,10 @@ class _ProductCardState extends State<_ProductCard> {
                           fontSize: 10)),
                     ]),
                   )),
-                const Positioned(left: 10, bottom: 9,
-                  child: _ReferenceTag()),
               ]),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 13, 16, 15),
+              padding: const EdgeInsets.fromLTRB(11, 12, 11, 12),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -492,7 +481,7 @@ class _ProductCardState extends State<_ProductCard> {
                       style: const TextStyle(
                         color: CraftPalette.ink,
                         fontFamily: 'Barlow Condensed',
-                        fontSize: 22, height: 1.04,
+                        fontSize: 19, height: 1.04,
                         fontWeight: FontWeight.w800)),
                   ),
                   const SizedBox(height: 7),
@@ -501,16 +490,19 @@ class _ProductCardState extends State<_ProductCard> {
                     style: const TextStyle(
                       color: CraftPalette.quiet, fontSize: 10)),
                   const SizedBox(height: 14),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.end,
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Expanded(child: Text(
-                        'MXN ${p.price.toStringAsFixed(2)}',
-                        maxLines: 1, overflow: TextOverflow.ellipsis,
+                      SizedBox(width: double.infinity, child: FittedBox(
+                        alignment: Alignment.centerLeft,
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                        formatMxn(p.price),
                         style: const TextStyle(
                           fontFamily: 'Barlow Condensed',
                           fontWeight: FontWeight.w800,
-                          fontSize: 26, color: CraftPalette.petroleum))),
+                          fontSize: 21, color: CraftPalette.petroleum)))),
+                      const SizedBox(height: 4),
                       Text('${p.stock} uds.',
                         style: const TextStyle(
                           fontSize: 10, color: CraftPalette.quiet)),
@@ -527,9 +519,9 @@ class _ProductCardState extends State<_ProductCard> {
                       child: FilledButton.icon(
                         onPressed: enabled
                             ? () => app.addToCart(p) : null,
-                        icon: const Icon(
-                          Icons.add_shopping_cart_outlined, size: 18),
-                        label: const Text('Añadir al carrito'),
+                        icon: const Icon(Icons.add, size: 18),
+                        label: Text(MediaQuery.sizeOf(context).width < 600
+                          ? 'Añadir' : 'Añadir al carrito'),
                         style: FilledButton.styleFrom(
                           minimumSize: const Size(40, 43)),
                       ))
@@ -558,18 +550,3 @@ class _ProductCardState extends State<_ProductCard> {
   }
 }
 
-class _ReferenceTag extends StatelessWidget {
-  const _ReferenceTag();
-
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-    decoration: BoxDecoration(
-      color: CraftPalette.bone.withValues(alpha: .9),
-      borderRadius: BorderRadius.circular(5)),
-    child: const Text('ILUSTRACIÓN REFERENCIAL',
-      style: TextStyle(
-        fontSize: 8, fontWeight: FontWeight.w800,
-        color: CraftPalette.quiet, letterSpacing: .25)),
-  );
-}

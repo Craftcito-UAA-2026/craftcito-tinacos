@@ -3,11 +3,13 @@ import 'package:provider/provider.dart';
 import 'package:image_picker/image_picker.dart';
 import '../state/app_state.dart';
 import '../design/design_system.dart';
+import '../design/money.dart';
 import 'driver_route_screen.dart';
 
 class RolePanel extends StatefulWidget {
-  const RolePanel({super.key, required this.admin});
+  const RolePanel({super.key, required this.admin, this.section = 'resumen'});
   final bool admin;
+  final String section;
   @override
   State<RolePanel> createState() => _RolePanelState();
 }
@@ -18,6 +20,8 @@ class _RolePanelState extends State<RolePanel> {
   Map<String, dynamic> stats = {};
   String? error;
   bool loading = false;
+  String _adminQuery = '';
+  String _adminZone = 'todas';
 
   @override
   void initState() {
@@ -192,8 +196,219 @@ class _RolePanelState extends State<RolePanel> {
           fontSize: 12, color: CraftPalette.quiet)),
       ]));
 
+  Widget _adminDashboard() {
+    const ink = Color(0xFF001933);
+    const steel = Color(0xFFEAF4FF);
+    const quiet = Color(0xFF526C71);
+    final zones = (stats['zonas'] as Map?) ?? {};
+    final users = (stats['usuarios_por_rol'] as Map?) ?? {};
+    final filteredOrders = orders.where((order) {
+      final zoneMatches = _adminZone == 'todas' || order['zona'] == _adminZone;
+      final text = '${order['id']} ${order['cliente_nombre'] ?? ''} ${order['cliente_email'] ?? ''}'.toLowerCase();
+      return zoneMatches && text.contains(_adminQuery.toLowerCase());
+    }).toList();
+    final pending = filteredOrders.where((order) =>
+      order['repartidor_usuario_id'] == null &&
+      order['estado'] == 'confirmado').toList();
+    final orderCount = zones.values.fold<int>(0, (sum, value) =>
+      sum + (((value as Map)['pedidos'] as num?)?.toInt() ?? 0));
+    final pendingCount = zones.values.fold<int>(0, (sum, value) =>
+      sum + (((value as Map)['entregas_pendientes'] as num?)?.toInt() ?? 0));
+    final hasStats = stats.isNotEmpty;
+    String number(Object? value) => hasStats ? '${value ?? 0}' : '—';
+
+    Widget summary(String label, String value) => Expanded(child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(label, style: const TextStyle(color: quiet, fontSize: 12)),
+        const SizedBox(height: 5),
+        Text(value, style: const TextStyle(color: ink, fontSize: 25,
+          fontWeight: FontWeight.w900)),
+      ])));
+
+    Widget zoneSection() => Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(color: ink, borderRadius: BorderRadius.circular(14)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('Operación por zona', style: TextStyle(color: Colors.white,
+          fontSize: 21, fontWeight: FontWeight.w900)),
+        const SizedBox(height: 5),
+        const Text('Norte, Centro y Sur', style: TextStyle(color: Color(0xFFCCE0E2), fontSize: 12)),
+        for (final name in const ['norte', 'centro', 'sur']) ...[
+          const Divider(height: 25, color: Color(0xFF59818A)),
+          Text(name[0].toUpperCase() + name.substring(1), style: const TextStyle(
+            color: Colors.white, fontSize: 16, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 9),
+          Builder(builder: (_) {
+            final data = zones[name] as Map?;
+            final sales = (data?['ventas_simuladas'] as num?)?.toDouble();
+            return Column(children: [
+              Row(children: [
+                Expanded(child: Text('Productos  ${number(data?['productos'])}',
+                  style: const TextStyle(color: Colors.white, fontSize: 12))),
+                Text('Pedidos  ${number(data?['pedidos'])}',
+                  style: const TextStyle(color: Colors.white, fontSize: 12)),
+              ]),
+              const SizedBox(height: 8),
+              Wrap(spacing: 12, runSpacing: 4, children: [
+                const Text('Ventas simuladas', style: TextStyle(color: Color(0xFFCCE0E2), fontSize: 12)),
+                Text(sales == null ? '—' : formatMxn(sales),
+                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 12)),
+              ]),
+            ]);
+          }),
+        ],
+      ]));
+
+    Widget orderRow(Map<String, dynamic> order) {
+      final id = order['id'];
+      final status = order['estado_entrega']?.toString() ?? 'sin_asignar';
+      final total = (order['total'] as num?)?.toDouble();
+      final canAssign = order['repartidor_usuario_id'] == null && order['estado'] == 'confirmado';
+      return Container(
+        padding: const EdgeInsets.symmetric(vertical: 15),
+        decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Color(0xFFE2EAEA)))),
+        child: LayoutBuilder(builder: (context, constraints) => Wrap(
+          alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 16, runSpacing: 10, children: [
+            SizedBox(width: constraints.maxWidth < 550 ? constraints.maxWidth : 210,
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('Pedido #$id · ${order['zona']}', style: const TextStyle(color: ink, fontWeight: FontWeight.w800)),
+                if (order['cliente_nombre'] != null) Text(order['cliente_nombre'].toString(),
+                  style: const TextStyle(color: quiet, fontSize: 12)),
+              ])),
+            Text(_stageLabel(status), style: const TextStyle(color: quiet, fontSize: 12)),
+            if (total != null) Text(formatMxn(total),
+              style: const TextStyle(color: ink, fontWeight: FontWeight.w800)),
+            if (canAssign) FilledButton(onPressed: loading ? null : () => assign(order),
+              style: FilledButton.styleFrom(backgroundColor: ink, foregroundColor: Colors.white),
+              child: const Text('Asignar repartidor'))
+            else if (order['repartidor_usuario_id'] != null)
+              Text('Repartidor #${order['repartidor_usuario_id']}',
+                style: const TextStyle(color: quiet, fontSize: 12)),
+          ])));
+    }
+
+    Widget orderSections() => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Container(padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: const Color(0xFFD7E2E2))),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [const Expanded(child: Text('Por asignar', style: TextStyle(
+            color: ink, fontSize: 22, fontWeight: FontWeight.w900))),
+            Text('${pending.length}', style: const TextStyle(color: ink, fontSize: 23, fontWeight: FontWeight.w900))]),
+          const SizedBox(height: 8),
+          const Text('Pedidos recientes confirmados sin repartidor',
+            style: TextStyle(color: quiet, fontSize: 12)),
+          if (pending.isEmpty) Padding(padding: const EdgeInsets.symmetric(vertical: 18),
+            child: Text(loading ? 'Cargando pedidos...' : error != null && orders.isEmpty
+              ? 'No se pudieron consultar los pedidos.' : 'No hay pedidos por asignar.',
+              style: const TextStyle(color: quiet)))
+          else for (final order in pending) orderRow(order),
+        ])),
+      const SizedBox(height: 16),
+      Container(padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: const Color(0xFFD7E2E2))),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('Pedidos recientes', style: TextStyle(color: ink, fontSize: 22, fontWeight: FontWeight.w900)),
+          const SizedBox(height: 4),
+          const Text('Últimos 50 pedidos por zona', style: TextStyle(color: quiet, fontSize: 12)),
+          if (filteredOrders.isEmpty) Padding(padding: const EdgeInsets.symmetric(vertical: 22),
+            child: Text(loading ? 'Cargando pedidos...' : error != null
+              ? 'No se pudieron consultar los pedidos.' : 'Sin pedidos por mostrar.',
+              style: const TextStyle(color: quiet)))
+          else for (final order in filteredOrders) orderRow(order),
+        ])),
+    ]);
+
+    Widget filters() => Wrap(spacing: 12, runSpacing: 10, children: [
+      SizedBox(width: 300, child: TextField(
+        onChanged: (value) => setState(() => _adminQuery = value.trim()),
+        decoration: const InputDecoration(labelText: 'Buscar pedido o cliente',
+          prefixIcon: Icon(Icons.search), isDense: true))),
+      DropdownButton<String>(value: _adminZone,
+        items: const [
+          DropdownMenuItem(value: 'todas', child: Text('Todas las zonas')),
+          DropdownMenuItem(value: 'norte', child: Text('Norte')),
+          DropdownMenuItem(value: 'centro', child: Text('Centro')),
+          DropdownMenuItem(value: 'sur', child: Text('Sur')),
+        ], onChanged: (value) { if (value != null) setState(() => _adminZone = value); }),
+    ]);
+
+    if (widget.section != 'resumen') {
+      final title = switch (widget.section) {
+        'pedidos' => 'Pedidos y asignaciones',
+        'repartidores' => 'Repartidores',
+        'zonas' => 'Operación por zona',
+        _ => 'Operación',
+      };
+      return RefreshIndicator(onRefresh: refresh, child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.all(20), children: [
+          Wrap(spacing: 12, runSpacing: 10, crossAxisAlignment: WrapCrossAlignment.center,
+            children: [Text(title, style: const TextStyle(color: ink, fontSize: 30, fontWeight: FontWeight.w900)),
+              OutlinedButton.icon(onPressed: loading ? null : refresh, icon: const Icon(Icons.refresh), label: const Text('Actualizar')),
+              if (widget.section == 'repartidores') FilledButton.icon(onPressed: loading ? null : createDriver,
+                icon: const Icon(Icons.person_add_alt_1_outlined), label: const Text('Nuevo repartidor'))]),
+          const SizedBox(height: 16),
+          if (loading) const LinearProgressIndicator(),
+          if (error != null) Text(error!, style: const TextStyle(color: Color(0xFF9F3D2D))),
+          if (widget.section == 'pedidos') ...[filters(), const SizedBox(height: 16), orderSections()],
+          if (widget.section == 'zonas') zoneSection(),
+          if (widget.section == 'repartidores') ...[
+            if (drivers.isEmpty && !loading) const Text('No hay repartidores por mostrar.'),
+            for (final driver in drivers) ListTile(
+              contentPadding: EdgeInsets.zero, leading: const Icon(Icons.person_outline),
+              title: Text(driver['nombre']?.toString() ?? ''),
+              subtitle: Text(driver['email']?.toString() ?? '')),
+          ],
+        ]));
+    }
+
+    return LayoutBuilder(builder: (context, constraints) {
+      final wide = constraints.maxWidth >= 900;
+      final padding = constraints.maxWidth > 1460 ? (constraints.maxWidth - 1396) / 2 : 20.0;
+      return RefreshIndicator(onRefresh: refresh, child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: EdgeInsets.fromLTRB(padding, 24, padding, 36), children: [
+          Wrap(spacing: 18, runSpacing: 14, alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center, children: [
+              const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('Operación', style: TextStyle(color: ink, fontSize: 32, fontWeight: FontWeight.w900)),
+                Text('Pedidos, entregas y operación por zona.', style: TextStyle(color: quiet)),
+              ]),
+              Wrap(spacing: 8, children: [
+                OutlinedButton.icon(onPressed: loading ? null : refresh,
+                  icon: const Icon(Icons.refresh_rounded), label: const Text('Actualizar datos')),
+                FilledButton.icon(onPressed: loading ? null : createDriver,
+                  style: FilledButton.styleFrom(backgroundColor: ink, foregroundColor: Colors.white),
+                  icon: const Icon(Icons.person_add_alt_1_outlined), label: const Text('Nuevo repartidor')),
+              ]),
+            ]),
+          const SizedBox(height: 22),
+          if (loading) const LinearProgressIndicator(color: ink),
+          if (error != null) Padding(padding: const EdgeInsets.symmetric(vertical: 10),
+            child: Text(error!, style: const TextStyle(color: Color(0xFF9F3D2D)))),
+          Container(color: steel, padding: const EdgeInsets.symmetric(vertical: 10),
+            child: wide ? Row(children: [
+              summary('Clientes', number(users['cliente'])), summary('Repartidores', number(users['repartidor'])),
+              summary('Pedidos', number(orderCount)), summary('Entregas pendientes', number(pendingCount)),
+            ]) : Column(children: [
+              Row(children: [summary('Clientes', number(users['cliente'])), summary('Repartidores', number(users['repartidor']))]),
+              Row(children: [summary('Pedidos', number(orderCount)), summary('Entregas pendientes', number(pendingCount))]),
+            ])),
+          const SizedBox(height: 18),
+          if (wide) Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(child: orderSections()), const SizedBox(width: 18),
+            SizedBox(width: 310, child: zoneSection()),
+          ]) else ...[orderSections(), const SizedBox(height: 16), zoneSection()],
+        ]));
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (widget.admin) return _adminDashboard();
     const navy = CraftPalette.petroleum;
     const teal = CraftPalette.copperDark;
     const muted = CraftPalette.quiet;

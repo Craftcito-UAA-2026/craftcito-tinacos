@@ -1,182 +1,88 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
 import '../state/app_state.dart';
-import '../design/design_system.dart';
-import '../design/reduced_motion.dart';
 import 'login_dialog.dart';
 
-/// Portal independiente de trabajo. Solo el administrador crea repartidores.
-class StaffAccessScreen extends StatelessWidget {
+/// Acceso independiente; los roles se autorizan en el servidor.
+class StaffAccessScreen extends StatefulWidget {
   const StaffAccessScreen({super.key, required this.role});
   final String role;
 
-  bool get isDriver => role == 'repartidor';
+  @override
+  State<StaffAccessScreen> createState() => _StaffAccessScreenState();
+}
+
+class _StaffAccessScreenState extends State<StaffAccessScreen> {
+  bool _signingIn = false;
+  bool _redirectScheduled = false;
+
+  void _enterHome() {
+    if (!mounted) return;
+    final navigator = Navigator.of(context);
+    if (navigator.canPop()) {
+      navigator.pop();
+    } else {
+      navigator.pushNamedAndRemoveUntil('/', (_) => false);
+    }
+  }
 
   Future<void> _signIn(BuildContext context) async {
-    await showLoginDialog(context, expectedRole: role);
+    _signingIn = true;
+    await showLoginDialog(context, expectedRole: widget.role);
     if (!context.mounted) return;
-    if (context.read<AppState>().role == role) {
-      Navigator.of(context).pop();
-    }
+    _signingIn = false;
+    if (context.read<AppState>().role == widget.role) _enterHome();
   }
 
   @override
   Widget build(BuildContext context) {
-    const navy = CraftPalette.petroleum;
-    const teal = CraftPalette.copperDark;
-    const surface = CraftPalette.bone;
-    final heading = isDriver ? 'Tu ruta, bajo control.' : 'Tu negocio, en tiempo real.';
-    final subtitle = isDriver
-      ? 'Consulta tus entregas asignadas, sigue las etapas del pedido y registra evidencia de cada entrega.'
-      : 'Gestiona pedidos de todas las zonas, asigna repartidores y consulta tus indicadores.';
-    final features = isDriver
-      ? [
-          (Icons.route_outlined, 'Rutas claras', 'Tu lista de entregas, sin distracciones.'),
-          (Icons.task_alt_outlined, 'Cada paso cuenta', 'Acepta, recoge y confirma tu entrega.'),
-          (Icons.photo_camera_outlined, 'Evidencias', 'Adjunta fotografías para documentar pedidos.'),
-        ]
-      : [
-          (Icons.analytics_outlined, 'Vista general', 'Ventas simuladas, pedidos e inventario.'),
-          (Icons.groups_2_outlined, 'Equipo conectado', 'Gestiona cuentas y asignaciones.'),
-          (Icons.shield_outlined, 'Acceso controlado', 'Permisos protegidos en el servidor.'),
-        ];
-
-    Widget headline(bool small) => Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        const Text('CRAFTCITO · TU ESPACIO DE TRABAJO',
-          style: TextStyle(
-            color: CraftPalette.lime, fontSize: 11,
-            letterSpacing: 2, fontWeight: FontWeight.w900)),
-        const SizedBox(height: 15),
-        Text(heading, style: TextStyle(
-          fontFamily: 'Barlow Condensed',
-          color: CraftPalette.bone, fontSize: small ? 40 : 58,
-          height: 1.08, fontWeight: FontWeight.w900)),
-        const SizedBox(height: 14),
-        Text(subtitle, style: const TextStyle(
-          color: CraftPalette.bone, fontSize: 15, height: 1.55)),
-        const SizedBox(height: 25),
-        FilledButton.icon(
-          onPressed: () => _signIn(context),
-          style: FilledButton.styleFrom(
-            minimumSize: const Size(220, 54),
-            backgroundColor: CraftPalette.lime,
-            foregroundColor: navy,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(15))),
-          icon: Icon(isDriver ? Icons.login : Icons.dashboard_outlined),
-          label: Text(isDriver
-            ? 'Entrar a mis entregas' : 'Entrar a administración',
-            style: const TextStyle(fontWeight: FontWeight.bold))),
-      ],
-    );
-
-    Widget visual(bool small) => TweenAnimationBuilder<double>(
-      duration: reduceCraftMotion(context) ? Duration.zero :
-        const Duration(milliseconds: 650),
-      tween: Tween(begin: 0.95, end: 1),
-      builder: (_, scale, child) =>
-        Transform.scale(scale: scale, child: child),
-      child: Container(
-        width: double.infinity,
-        height: small ? 155 : 275,
-        decoration: BoxDecoration(
-          color: const Color(0x1DFFFFFF),
-          borderRadius: BorderRadius.circular(25),
-          border: Border.all(color: const Color(0x44FFFFFF))),
-        child: Stack(alignment: Alignment.center, children: [
-          Positioned(right: 6, top: -35, child: Icon(Icons.water_drop,
-            size: small ? 135 : 200, color: const Color(0x1572FFE5))),
-          Icon(isDriver ? Icons.local_shipping_rounded
-                  : Icons.space_dashboard_rounded,
-            size: small ? 90 : 135,
-            color: CraftPalette.lime),
-          Positioned(left: 18, bottom: 18,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-              decoration: BoxDecoration(
-                color: CraftPalette.copperDark,
-                borderRadius: BorderRadius.circular(20)),
-              child: const Text('OPERACIÓN SIMULADA',
-                style: TextStyle(color: Colors.white, fontSize: 10,
-                  fontWeight: FontWeight.w800, letterSpacing: 0.4)))),
-        ]),
-      ),
-    );
-
+    final state = context.watch<AppState>();
+    final driver = widget.role == 'repartidor';
+    if (state.restoringSession || state.sessionRestoreError != null) {
+      return Scaffold(appBar: AppBar(), body: const Center(
+        child: Text('La sesión debe verificarse antes de acceder.')));
+    }
+    if (state.token != null && state.role != widget.role) {
+      return Scaffold(appBar: AppBar(), body: const Center(child: Padding(
+        padding: EdgeInsets.all(24), child: Text('Tu cuenta no tiene acceso a este portal.',
+          textAlign: TextAlign.center))));
+    }
+    if (state.token != null && state.role == widget.role) {
+      if (!_signingIn && !_redirectScheduled) {
+        _redirectScheduled = true;
+        WidgetsBinding.instance.addPostFrameCallback((_) => _enterHome());
+      }
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
     return Scaffold(
-      backgroundColor: surface,
-      appBar: AppBar(
-        backgroundColor: CraftPalette.petroleum,
-        title: Row(mainAxisSize: MainAxisSize.min, children: [
-          const Icon(Icons.water_drop_rounded, color: teal),
-          const SizedBox(width: 7),
-          Text(isDriver ? 'CRAFTCITO REPARTO' : 'CRAFTCITO OPERACIONES',
-            style: const TextStyle(color: CraftPalette.bone,
-              fontFamily: 'Barlow Condensed', fontSize: 24,
-              fontWeight: FontWeight.w900)),
-        ]),
-      ),
-      body: Center(child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 1150),
-        child: ListView(padding: const EdgeInsets.all(18), children: [
-          Container(
-            padding: const EdgeInsets.all(25),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(28),
-              gradient: const LinearGradient(
-                begin: Alignment.topLeft, end: Alignment.bottomRight,
-                colors: [navy, Color(0xFF315A42)])),
-            child: LayoutBuilder(builder: (_, limits) {
-              final small = limits.maxWidth < 650;
-              return small
-                ? Column(crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      headline(true),
-                      const SizedBox(height: 24),
-                      visual(true),
-                    ])
-                : Row(children: [
-                    Expanded(flex: 3, child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: headline(false))),
-                    const SizedBox(width: 26),
-                    Expanded(flex: 2, child: visual(false)),
-                  ]);
-            }),
-          ),
-          const SizedBox(height: 25),
-          Wrap(spacing: 15, runSpacing: 15, children: [
-            for (final feature in features)
-              SizedBox(width: 337, child: Container(
-                padding: const EdgeInsets.all(22),
-                decoration: BoxDecoration(
-                  color: CraftPalette.cream,
-                  borderRadius: BorderRadius.circular(20)),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    CircleAvatar(backgroundColor: CraftPalette.parchment,
-                      radius: 24,
-                      child: Icon(feature.$1, color: teal)),
-                    const SizedBox(height: 15),
-                    Text(feature.$2, style: const TextStyle(
-                      fontWeight: FontWeight.w900, fontSize: 18, color: navy)),
-                    const SizedBox(height: 6),
-                    Text(feature.$3, style: const TextStyle(
-                      height: 1.5, color: CraftPalette.quiet)),
-                  ]),
-              )),
-          ]),
-          const SizedBox(height: 24),
-          Text(isDriver
-            ? '¿Todavía no tienes cuenta? La administración debe habilitar tu acceso como repartidor.'
-            : 'Acceso exclusivo para personal autorizado. La cuenta de administrador no se registra desde la tienda.',
-            style: const TextStyle(fontSize: 13,
-              color: CraftPalette.quiet)),
-        ]),
-      )),
+      backgroundColor: const Color(0xFFF5F9FC),
+      appBar: AppBar(title: Text(driver ? 'CRAFTCITO REPARTO' : 'CRAFTCITO OPERACIONES'),
+        backgroundColor: const Color(0xFF001933), foregroundColor: Colors.white),
+      body: Center(child: SingleChildScrollView(padding: const EdgeInsets.all(24),
+        child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 480),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+            Icon(driver ? Icons.local_shipping_outlined : Icons.admin_panel_settings_outlined,
+              size: 34, color: const Color(0xFF0066CC)),
+            const SizedBox(height: 18),
+            Text(driver ? 'Acceso para repartidores' : 'Acceso administrativo',
+              style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w800, color: Color(0xFF001933))),
+            const SizedBox(height: 12),
+            Text(driver ? 'Consulta tus entregas y registra cada etapa.'
+              : 'Consulta pedidos, asignaciones y operación por zona.',
+              style: const TextStyle(color: Color(0xFF526B7C), height: 1.5)),
+            const SizedBox(height: 24),
+            SizedBox(width: double.infinity, child: FilledButton.icon(
+              onPressed: () => _signIn(context),
+              style: FilledButton.styleFrom(backgroundColor: const Color(0xFF0066CC),
+                foregroundColor: Colors.white, minimumSize: const Size(0, 52)),
+              icon: const Icon(Icons.login),
+              label: Text(driver ? 'Entrar a mis entregas' : 'Entrar a administración'))),
+            const SizedBox(height: 16),
+            Text(driver ? 'La administración habilita las cuentas de reparto.'
+              : 'Acceso exclusivo para personal autorizado.',
+              style: const TextStyle(color: Color(0xFF526B7C), fontSize: 12)),
+          ])))),
     );
   }
 }

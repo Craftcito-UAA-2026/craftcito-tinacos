@@ -17,6 +17,19 @@ class _TrackingScreenState extends State<TrackingScreen> {
   Map<String, dynamic>? tracking;
   String? statusError;
   bool working = false;
+  String? _trackingKey;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final state = context.watch<AppState>();
+    final key = '${state.token}/${state.lastOrderZone}/${state.lastOrderId}';
+    if (_trackingKey != key) {
+      _trackingKey = key;
+      tracking = null;
+      statusError = null;
+    }
+  }
 
   @override
   void initState() {
@@ -29,13 +42,14 @@ class _TrackingScreenState extends State<TrackingScreen> {
     if (!mounted || working) return;
     final state = context.read<AppState>();
     if (state.token == null || state.lastOrderId == null) return;
+    final requestedKey = '${state.token}/${state.lastOrderZone}/${state.lastOrderId}';
     working = true;
     try {
       final data = await state.api.request(
         '/v1/orders/${state.lastOrderZone}/${state.lastOrderId}/tracking', token: state.token);
-      if (mounted) setState(() { tracking = Map<String, dynamic>.from(data as Map); statusError = null; });
+      if (mounted && requestedKey == _trackingKey) setState(() { tracking = Map<String, dynamic>.from(data as Map); statusError = null; });
     } catch (e) {
-      if (mounted) setState(() => statusError = e.toString());
+      if (mounted && requestedKey == _trackingKey) setState(() => statusError = e.toString());
     } finally {
       working = false;
     }
@@ -56,9 +70,10 @@ class _TrackingScreenState extends State<TrackingScreen> {
     final coordinates = (tracking?['route'] as List?)?.map((e) {
       final point = Map<String, dynamic>.from(e as Map);
       return LatLng((point['lat'] as num).toDouble(), (point['lon'] as num).toDouble());
-    }).toList() ?? [const LatLng(21.8814,-102.3031),const LatLng(21.8885,-102.2926)];
-    final driver = LatLng((tracking?['latitude'] as num?)?.toDouble() ?? 21.8814,
-      (tracking?['longitude'] as num?)?.toDouble() ?? -102.3031);
+    }).toList() ?? <LatLng>[];
+    final latitude = (tracking?['latitude'] as num?)?.toDouble();
+    final longitude = (tracking?['longitude'] as num?)?.toDouble();
+    final driver = latitude != null && longitude != null ? LatLng(latitude, longitude) : null;
     return Column(children: [
       Container(
         padding: const EdgeInsets.fromLTRB(19, 18, 19, 19),
@@ -80,8 +95,10 @@ class _TrackingScreenState extends State<TrackingScreen> {
           if (statusError != null) Text(statusError!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
         ],
       )),
-      Expanded(child: FlutterMap(
-        options: const MapOptions(initialCenter: LatLng(21.8844, -102.2976), initialZoom: 15),
+      Expanded(child: coordinates.isEmpty ? Center(child: Text(statusError != null
+        ? 'No se pudo cargar el recorrido.' : tracking == null
+          ? 'Cargando recorrido...' : 'No hay recorrido disponible.')) : FlutterMap(
+        options: MapOptions(initialCenter: coordinates.first, initialZoom: 15),
         children: [
           TileLayer(urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
             userAgentPackageName: 'mx.uaa.craftcito'),
@@ -93,7 +110,7 @@ class _TrackingScreenState extends State<TrackingScreen> {
               child: const Icon(Icons.warehouse, color: Colors.orange, size: 30)),
             Marker(point: coordinates.last, width: 44, height: 44,
               child: const Icon(Icons.home, color: Colors.red, size: 35)),
-            Marker(point: driver, width: 44, height: 44,
+            if (driver != null) Marker(point: driver, width: 44, height: 44,
               child: const Icon(Icons.local_shipping, color: CraftPalette.petroleum, size: 35)),
           ]),
           RichAttributionWidget(attributions: [TextSourceAttribution('© OpenStreetMap contributors')]),

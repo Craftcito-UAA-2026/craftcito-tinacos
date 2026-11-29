@@ -1,21 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-/// Distrito Hidráulico: lenguaje visual inspirado en materiales,
-/// herramientas y talleres, no en una plantilla de e-commerce.
+/// Identidad compartida: tinta técnica, superficies claras y azul de acción.
 abstract final class CraftPalette {
-  static const petroleum = Color(0xFF173B32);
-  static const copper = Color(0xFFD75A38);
-  static const copperDark = Color(0xFFAD3D25);
-  static const onCopper = Color(0xFF111A12);
-  static const lime = Color(0xFFD3E78A);
-  static const bone = Color(0xFFF5F0E6);
-  static const parchment = Color(0xFFE9E2D4);
-  static const sage = Color(0xFFC8D1BD);
-  static const ink = Color(0xFF202C27);
-  static const quiet = Color(0xFF535E55);
-  static const line = Color(0xFFD5CDBD);
-  static const cream = Color(0xFFFFFBF2);
+  static const petroleum = Color(0xFF001933);
+  static const copper = Color(0xFF0066CC);
+  static const copperDark = Color(0xFF004C99);
+  static const onCopper = Color(0xFFFFFFFF);
+  static const lime = Color(0xFFCCE5FF);
+  static const bone = Color(0xFFF5F9FC);
+  static const parchment = Color(0xFFEAF4FF);
+  static const sage = Color(0xFFB9CEDD);
+  static const ink = Color(0xFF001933);
+  static const quiet = Color(0xFF4D6577);
+  static const line = Color(0xFFCBDCE8);
+  static const cream = Color(0xFFFFFFFF);
 }
 
 abstract final class CraftType {

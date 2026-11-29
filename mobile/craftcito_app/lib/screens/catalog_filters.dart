@@ -1,188 +1,64 @@
 import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../state/app_state.dart';
 import '../design/design_system.dart';
-import 'editorial_hero.dart';
-
-const _ink = CraftPalette.ink;
-const _muted = CraftPalette.quiet;
+import 'product_artwork.dart';
 
 class CatalogFilters extends StatefulWidget {
   const CatalogFilters({super.key, this.onResultsChanged});
   final VoidCallback? onResultsChanged;
-
   @override
   State<CatalogFilters> createState() => _CatalogFiltersState();
 }
 
 class _CatalogFiltersState extends State<CatalogFilters> {
-  final TextEditingController _query = TextEditingController();
+  final _query = TextEditingController();
   Timer? _debounce;
-
   @override
-  void dispose() {
-    _debounce?.cancel();
-    _query.dispose();
-    super.dispose();
-  }
-
-  void _searchLater(String text) {
+  void dispose() { _debounce?.cancel(); _query.dispose(); super.dispose(); }
+  void search(String text) {
     _debounce?.cancel();
     _debounce = Timer(const Duration(milliseconds: 320), () {
-      if (mounted) {
-        widget.onResultsChanged?.call();
-        context.read<AppState>().searchProducts(text);
-      }
+      if (mounted) context.read<AppState>().searchProducts(text);
     });
   }
-
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
-    return LayoutBuilder(builder: (context, bounds) {
-      final mobile = bounds.maxWidth < 700;
-      final edge = bounds.maxWidth > 1500
-          ? (bounds.maxWidth - 1440) / 2 : (mobile ? 16.0 : 30.0);
-      return ColoredBox(
-        color: CraftPalette.bone,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: EdgeInsets.fromLTRB(edge, 13, edge, 0),
-              child: EditorialHero(width: bounds.maxWidth - edge * 2),
-            ),
-            Padding(
-              padding: EdgeInsets.fromLTRB(edge, 13, edge, 7),
-              child: Wrap(
-                spacing: 10, runSpacing: 10,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  SizedBox(
-                    width: mobile
-                        ? bounds.maxWidth - edge * 2
-                        : bounds.maxWidth < 1100 ? 460 : 620,
-                    child: TextField(
-                      controller: _query,
-                      textInputAction: TextInputAction.search,
-                      onChanged: (value) {
-                        setState(() {});
-                        _searchLater(value);
-                      },
-                      decoration: InputDecoration(
-                        hintText: 'Busca productos, marcas o SKU',
-                        hintStyle: const TextStyle(
-                          color: _muted, fontSize: 14),
-                        prefixIcon: const Icon(Icons.search_rounded,
-                          color: _ink, size: 24),
-                        suffixIcon: _query.text.isEmpty ? null : IconButton(
-                          tooltip: 'Limpiar búsqueda',
-                          onPressed: () {
-                            _query.clear();
-                            setState(() {});
-                            _searchLater('');
-                          },
-                          icon: const Icon(Icons.close, size: 18)),
-                        filled: true, fillColor: CraftPalette.cream,
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(13),
-                          borderSide: BorderSide.none),
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 16, vertical: 17),
-                      ),
-                    ),
-                  ),
-                  Container(
-                    height: 54,
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    decoration: BoxDecoration(
-                      color: CraftPalette.parchment,
-                      borderRadius: BorderRadius.circular(13)),
-                    child: Row(mainAxisSize: MainAxisSize.min, children: [
-                      const Icon(Icons.location_on_outlined,
-                        color: _ink, size: 21),
-                      const SizedBox(width: 6),
-                      const Text('Zona', style: TextStyle(
-                        fontSize: 12, color: _muted)),
-                      const SizedBox(width: 9),
-                      DropdownButton<String>(
-                        value: app.zone,
-                        underline: const SizedBox.shrink(),
-                        style: const TextStyle(
-                          color: _ink, fontWeight: FontWeight.w800),
-                        items: const [
-                          DropdownMenuItem(value: 'norte',
-                            child: Text('Norte')),
-                          DropdownMenuItem(value: 'centro',
-                            child: Text('Centro')),
-                          DropdownMenuItem(value: 'sur',
-                            child: Text('Sur')),
-                        ],
-                        onChanged: app.loading ? null : (value) {
-                          if (value == null) return;
-                          _debounce?.cancel();
-                          _query.clear();
-                          setState(() {});
-                          widget.onResultsChanged?.call();
-                          app.setZone(value);
-                        },
-                      ),
-                    ]),
-                  ),
-                ],
-              ),
-            ),
-            Padding(
-              padding: EdgeInsets.fromLTRB(edge, 5, edge, 5),
-              child: Row(children: [
-                const Text('Categorías',
-                  style: TextStyle(color: _ink,
-                    fontSize: 14, fontWeight: FontWeight.w900)),
-                const Spacer(),
-                Text('${app.totalProducts} resultados',
-                  style: const TextStyle(
-                    color: _muted, fontSize: 12)),
-              ]),
-            ),
-            SizedBox(height: 46, child: ListView(
-              padding: EdgeInsets.symmetric(horizontal: edge),
-              scrollDirection: Axis.horizontal,
-              children: [
-                _category(app, null, 'Todos'),
-                for (final name in app.categories)
-                  _category(app, name, name),
-              ],
-            )),
-            const SizedBox(height: 5),
-          ],
-        ),
-      );
+    return LayoutBuilder(builder: (context, constraints) {
+      final mobile = constraints.maxWidth < 700;
+      final edge = constraints.maxWidth > 1530 ? (constraints.maxWidth - 1460) / 2 : mobile ? 16.0 : 30.0;
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Container(color: CraftPalette.cream, padding: EdgeInsets.fromLTRB(edge, 10, edge, 10), child: Row(children: [
+          Expanded(child: TextField(controller: _query, onChanged: (value) { setState(() {}); search(value); }, textInputAction: TextInputAction.search,
+            decoration: InputDecoration(hintText: 'Buscar producto o SKU', prefixIcon: const Icon(Icons.search),
+              suffixIcon: _query.text.isEmpty ? null : IconButton(tooltip: 'Limpiar búsqueda', onPressed: () { _query.clear(); setState(() {}); search(''); }, icon: const Icon(Icons.close)),
+              filled: true, fillColor: Colors.white, isDense: true, contentPadding: const EdgeInsets.symmetric(vertical: 14),
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(6), borderSide: const BorderSide(color: CraftPalette.line))))),
+          const SizedBox(width: 8),
+          Container(padding: const EdgeInsets.symmetric(horizontal: 8), decoration: BoxDecoration(border: Border.all(color: CraftPalette.line), borderRadius: BorderRadius.circular(6)),
+            child: DropdownButtonHideUnderline(child: DropdownButton<String>(value: app.zone, icon: const Icon(Icons.expand_more),
+              items: const [DropdownMenuItem(value: 'norte', child: Text('Norte')), DropdownMenuItem(value: 'centro', child: Text('Centro')), DropdownMenuItem(value: 'sur', child: Text('Sur'))],
+              onChanged: app.loading ? null : (value) { if (value == null) return; _debounce?.cancel(); _query.clear(); setState(() {}); app.setZone(value); }))),
+        ])),
+        Padding(padding: EdgeInsets.fromLTRB(edge, 18, edge, 10), child: Row(children: [
+          const Expanded(child: Text('COMPRA POR CATEGORÍA', style: TextStyle(color: CraftPalette.petroleum, fontSize: 12, letterSpacing: 1, fontWeight: FontWeight.w900))),
+          Text('${app.totalProducts} productos', style: const TextStyle(fontSize: 12, color: CraftPalette.quiet)),
+        ])),
+        SizedBox(height: mobile ? 78 : 82, child: ListView(scrollDirection: Axis.horizontal, padding: EdgeInsets.symmetric(horizontal: edge), children: [
+          _category(app, null, 'Todos'), for (final name in app.categories) _category(app, name, name),
+        ])),
+      ]);
     });
   }
-
   Widget _category(AppState app, String? value, String title) {
-    final chosen = app.selectedCategory == value;
-    return Padding(
-      padding: const EdgeInsets.only(right: 8),
-      child: ChoiceChip(
-        selected: chosen,
-        showCheckmark: false,
-        side: BorderSide(color: chosen ? CraftPalette.petroleum : CraftPalette.line),
-        backgroundColor: CraftPalette.cream,
-        selectedColor: CraftPalette.petroleum,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12)),
-        label: Text(title, style: TextStyle(
-          fontSize: 12,
-          fontWeight: chosen ? FontWeight.w800 : FontWeight.w600,
-          color: chosen ? CraftPalette.bone : _ink)),
-        onSelected: app.loading ? null : (_) {
-          widget.onResultsChanged?.call();
-          app.selectCategory(value);
-        },
-      ),
-    );
+    final selected = app.selectedCategory == value;
+    return Padding(padding: const EdgeInsets.only(right: 10), child: Material(color: selected ? CraftPalette.petroleum : CraftPalette.cream, borderRadius: BorderRadius.circular(6), child: InkWell(
+      borderRadius: BorderRadius.circular(6), onTap: app.loading ? null : () { app.selectCategory(value); },
+      child: Container(width: 160, padding: const EdgeInsets.all(7), decoration: BoxDecoration(borderRadius: BorderRadius.circular(6), border: Border.all(color: selected ? CraftPalette.petroleum : CraftPalette.line)),
+        child: Row(children: [SizedBox(width: 54, height: 60, child: value == null ? const ColoredBox(color: CraftPalette.parchment, child: Icon(Icons.grid_view_rounded, color: CraftPalette.petroleum)) : ProductArtwork(category: value)),
+          const SizedBox(width: 9), Expanded(child: Text(title, maxLines: 3, overflow: TextOverflow.ellipsis, style: TextStyle(color: selected ? CraftPalette.cream : CraftPalette.ink, fontWeight: FontWeight.w800, fontSize: 12))),
+        ])))));
   }
 }

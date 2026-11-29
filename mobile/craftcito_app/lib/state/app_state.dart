@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -7,11 +8,20 @@ import '../services/cache.dart' as cache;
 
 class AppState extends ChangeNotifier {
   final ApiClient api;
-  AppState({ApiClient? api}) : api = api ?? ApiClient();
+  AppState({ApiClient? api}) : api = api ?? ApiClient() {
+    this.api.onUnauthorized = (failedToken) {
+      if (token == failedToken) signOut(expired: true);
+    };
+  }
 
   String zone = 'centro';
   String? token;
   String? role;
+  String? userName;
+  String? expiredRole;
+  bool restoringSession = false;
+  String? sessionRestoreError;
+  Timer? _sessionExpiry;
   int? lastOrderId;
   String? lastOrderZone;
   bool loading = false;
@@ -43,15 +53,92 @@ class AppState extends ChangeNotifier {
   ];
 
   Future<void> initialize() async {
+    restoringSession = true;
     final prefs = await SharedPreferences.getInstance();
-    token = prefs.getString('token');
-    role = prefs.getString('role');
     zone = prefs.getString('zone') ?? 'centro';
     lastOrderId = prefs.getInt('lastOrderId');
     lastOrderZone = prefs.getString('lastOrderZone');
+    await restoreSession();
     notifyListeners();
     await loadCategories();
     await loadCatalog();
+  }
+
+  /// La identidad restaurada siempre se consulta al servidor, no al rol local.
+  Future<void> restoreSession() async {
+    restoringSession = true;
+    sessionRestoreError = null;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    final savedToken = prefs.getString('token');
+    final savedRole = prefs.getString('role');
+    token = null;
+    role = null;
+    userName = null;
+    if (savedToken == null || savedToken.isEmpty) {
+      lastOrderId = null;
+      lastOrderZone = null;
+      await prefs.remove('lastOrderId');
+      await prefs.remove('lastOrderZone');
+    }
+    if (savedToken != null && savedToken.isNotEmpty) {
+      try {
+        final profile = await api.request('/v1/auth/me', token: savedToken) as Map;
+        final verifiedRole = profile['role']?.toString();
+        if (!const ['cliente', 'repartidor', 'admin'].contains(verifiedRole)) {
+          throw ApiFailure('La cuenta no tiene acceso a este portal.', statusCode: 403);
+        }
+        token = savedToken;
+        role = verifiedRole;
+        userName = profile['nombre']?.toString();
+        _scheduleExpiry(savedToken);
+        await prefs.setString('role', verifiedRole!);
+      } on ApiFailure catch (failure) {
+        if (failure.statusCode == 401 || failure.statusCode == 403) {
+          expiredRole = const ['cliente', 'repartidor', 'admin'].contains(savedRole)
+              ? savedRole : 'cliente';
+          await prefs.remove('token');
+          await prefs.remove('role');
+          await prefs.remove('lastOrderId');
+          await prefs.remove('lastOrderZone');
+          lastOrderId = null;
+          lastOrderZone = null;
+        } else {
+          sessionRestoreError = 'No se pudo verificar la sesión. Revisa tu conexión e inténtalo de nuevo.';
+        }
+      } catch (_) {
+        sessionRestoreError = 'No se pudo verificar la sesión. Revisa tu conexión e inténtalo de nuevo.';
+      }
+    }
+    restoringSession = false;
+    notifyListeners();
+  }
+
+  void _scheduleExpiry(String value) {
+    _sessionExpiry?.cancel();
+    try {
+      final parts = value.split('.');
+      if (parts.length != 3) return;
+      final payload = jsonDecode(utf8.decode(base64Url.decode(base64Url.normalize(parts[1])))) as Map;
+      final exp = payload['exp'];
+      if (exp is! num) return;
+      final remaining = DateTime.fromMillisecondsSinceEpoch(exp.toInt() * 1000, isUtc: true)
+          .difference(DateTime.now().toUtc());
+      if (remaining <= Duration.zero) {
+        scheduleMicrotask(() { if (token == value) signOut(expired: true); });
+      } else {
+        _sessionExpiry = Timer(remaining, () { if (token == value) signOut(expired: true); });
+      }
+    } catch (_) {
+      // La autorización siempre la valida el backend, incluso sin temporizador.
+    }
+  }
+
+  @override
+  void dispose() {
+    _sessionExpiry?.cancel();
+    api.onUnauthorized = null;
+    super.dispose();
   }
 
   Future<void> setZone(String selected) async {
@@ -136,13 +223,22 @@ class AppState extends ChangeNotifier {
       if (requestedPage == 1 &&
           requestedSearch.isEmpty &&
           requestedCategory == null) {
-        await cache.saveProductCache(
-            requestedZone, jsonEncode(response['products']));
+        try {
+          await cache.saveProductCache(
+              requestedZone, jsonEncode(response['products']));
+        } catch (_) {
+          // Un fallo de almacenamiento local no invalida la respuesta de la API.
+        }
       }
       offlineCache = false;
     } catch (e) {
       if (requestId != _catalogRequestId) return;
-      final saved = await cache.readProductCache(requestedZone);
+      String? saved;
+      try {
+        saved = await cache.readProductCache(requestedZone);
+      } catch (_) {
+        // El almacenamiento no disponible debe mostrar el error de conexión.
+      }
       if (requestId != _catalogRequestId) return;
       if (saved != null) {
         products = (jsonDecode(saved) as List)
@@ -217,6 +313,8 @@ class AppState extends ChangeNotifier {
       }
       token = data['token'] as String;
       role = signedRole;
+      expiredRole = null;
+      _scheduleExpiry(token!);
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString('token', token!);
       await prefs.setString('role', role!);
@@ -229,19 +327,28 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  Future<void> signOut() async {
+  void dismissExpiredSession() {
+    expiredRole = null;
+    notifyListeners();
+  }
+
+  Future<void> signOut({bool expired = false}) async {
+    _sessionExpiry?.cancel();
+    expiredRole = expired ? (role ?? 'cliente') : null;
     token = null;
     role = null;
+    userName = null;
+    sessionRestoreError = null;
     cart.clear();
     _cartProducts.clear();
     lastOrderId = null;
     lastOrderZone = null;
+    notifyListeners();
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove('token');
     await prefs.remove('role');
     await prefs.remove('lastOrderId');
     await prefs.remove('lastOrderZone');
-    notifyListeners();
   }
 
   Future<int> checkout() async {

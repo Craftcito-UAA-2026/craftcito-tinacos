@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../design/design_system.dart';
+import '../design/money.dart';
 import '../design/reveal_on_scroll.dart';
 import '../state/app_state.dart';
 import 'login_dialog.dart';
@@ -17,6 +18,18 @@ class _OrdersScreenState extends State<OrdersScreen> {
   List<Map<String, dynamic>> orders = [];
   bool loading = false;
   String? failure;
+  String? _lastToken;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final currentToken = context.watch<AppState>().token;
+    if (currentToken != _lastToken) {
+      _lastToken = currentToken;
+      orders = [];
+      failure = null;
+    }
+  }
 
   Future<void> refresh() async {
     final app = context.read<AppState>();
@@ -25,21 +38,31 @@ class _OrdersScreenState extends State<OrdersScreen> {
       if (!mounted || context.read<AppState>().token == null) return;
     }
     setState(() { loading = true; failure = null; });
+    final requestedToken = app.token;
     try {
       final list = await app.api.request(
         '/v1/orders/me', token: app.token) as List;
-      if (!mounted) return;
+      if (!mounted || app.token != requestedToken) return;
       setState(() => orders = list
         .map((e) => Map<String, dynamic>.from(e as Map)).toList());
     } catch (e) {
-      if (mounted) setState(() => failure = e.toString());
+      if (mounted && app.token == requestedToken) setState(() => failure = e.toString());
     } finally {
       if (mounted) setState(() => loading = false);
     }
   }
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
+  Widget build(BuildContext context) {
+    final session = context.watch<AppState>();
+    if (session.token == null || session.role != 'cliente') {
+      return Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
+        const Text('Inicia sesión para consultar tus pedidos.'),
+        const SizedBox(height: 12),
+        FilledButton(onPressed: () => showLoginDialog(context), child: const Text('Iniciar sesión')),
+      ]));
+    }
+    return LayoutBuilder(
     builder: (context, limits) {
       final narrow = limits.maxWidth < 620;
       return Column(children: [
@@ -134,7 +157,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
                         )),
                         if (!narrow) const SizedBox(width: 18),
                         Text(
-                          'MXN ${(x['total'] as num).toStringAsFixed(2)}',
+                          formatMxn(x['total'] as num),
                           style: const TextStyle(
                             fontFamily: 'Barlow Condensed',
                             color: CraftPalette.petroleum,
@@ -147,5 +170,6 @@ class _OrdersScreenState extends State<OrdersScreen> {
         ),
       ]);
     },
-  );
+    );
+  }
 }

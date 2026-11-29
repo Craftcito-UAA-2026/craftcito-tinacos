@@ -4,9 +4,10 @@ import 'package:provider/provider.dart';
 import '../models/product.dart';
 import '../state/app_state.dart';
 import '../design/design_system.dart';
+import '../design/money.dart';
 import '../design/reduced_motion.dart';
 import 'login_dialog.dart';
-import 'product_artwork.dart';
+import 'product_identity.dart';
 
 const _ink = CraftPalette.ink;
 const _mint = CraftPalette.lime;
@@ -24,8 +25,22 @@ Future<void> showProductDetails(BuildContext context, Product product) =>
       builder: (_) => _ProductDetails(product: product),
     );
 
-Future<void> showCartDetails(BuildContext context, VoidCallback onOrdered) =>
-    showModalBottomSheet<void>(
+Future<void> showCartDetails(BuildContext context, VoidCallback onOrdered) {
+  if (MediaQuery.sizeOf(context).width >= 900) {
+    return showGeneralDialog<void>(
+      context: context,
+      barrierDismissible: true,
+      barrierLabel: 'Cerrar carrito',
+      barrierColor: Colors.black54,
+      transitionDuration: reduceCraftMotion(context)
+          ? Duration.zero : const Duration(milliseconds: 180),
+      pageBuilder: (_, __, ___) => Align(alignment: Alignment.centerRight,
+        child: SizedBox(width: 480, height: double.infinity,
+          child: Material(color: CraftPalette.cream,
+            child: SafeArea(child: _CartDetails(onOrdered: onOrdered))))),
+    );
+  }
+  return showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
@@ -35,6 +50,7 @@ Future<void> showCartDetails(BuildContext context, VoidCallback onOrdered) =>
       showDragHandle: true,
       builder: (_) => _CartDetails(onOrdered: onOrdered),
     );
+}
 
 class _ProductDetails extends StatelessWidget {
   const _ProductDetails({required this.product});
@@ -58,7 +74,7 @@ class _ProductDetails extends StatelessWidget {
             ClipRRect(
               borderRadius: BorderRadius.circular(19),
               child: SizedBox(height: 195,
-                child: ProductArtwork(category: product.category)),
+                child: ProductIdentity(product: product)),
             ),
             const SizedBox(height: 19),
             Text(product.category.toUpperCase(),
@@ -73,11 +89,11 @@ class _ProductDetails extends StatelessWidget {
             Text('SKU: ${product.sku}  •  ${product.stock} unidades disponibles',
               style: const TextStyle(color: _muted)),
             const SizedBox(height: 14),
-            Text('MXN ${product.price.toStringAsFixed(2)}',
+            Text(formatMxn(product.price),
               style: const TextStyle(fontFamily: 'Barlow Condensed',
                 color: _ink, fontSize: 36, fontWeight: FontWeight.w800)),
             const SizedBox(height: 10),
-            const Text('Ilustración de categoría. Producto e inventario del catálogo de demostración.',
+            const Text('Presentación de referencia; la fotografía del producto no está disponible.',
               style: TextStyle(color: _muted, fontSize: 12)),
             const SizedBox(height: 22),
             if (!readonly)
@@ -156,6 +172,9 @@ class _CartDetailsState extends State<_CartDetails> {
             const Text('Revisa los artículos antes de confirmar el pedido.',
               style: TextStyle(color: _muted, fontSize: 13)),
             const SizedBox(height: 16),
+            if (items.isEmpty)
+              const Padding(padding: EdgeInsets.symmetric(vertical: 18),
+                child: Text('Tu carrito está vacío. Explora el catálogo para añadir productos.')),
             for (final item in items)
               Padding(
                 padding: const EdgeInsets.only(bottom: 13),
@@ -163,8 +182,7 @@ class _CartDetailsState extends State<_CartDetails> {
                   ClipRRect(
                     borderRadius: BorderRadius.circular(12),
                     child: SizedBox(width: 66, height: 66,
-                      child: ProductArtwork(
-                        category: item.product.category))),
+                      child: ProductIdentity(product: item.product, compact: true))),
                   const SizedBox(width: 12),
                   Expanded(child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -174,7 +192,7 @@ class _CartDetailsState extends State<_CartDetails> {
                         style: const TextStyle(
                           color: _ink, fontWeight: FontWeight.w800)),
                       const SizedBox(height: 4),
-                      Text('MXN ${item.product.price.toStringAsFixed(2)} c/u',
+                      Text('${formatMxn(item.product.price)} c/u',
                         style: const TextStyle(
                           color: _muted, fontSize: 12)),
                     ],
@@ -200,7 +218,7 @@ class _CartDetailsState extends State<_CartDetails> {
               children: [
                 const Text('Subtotal', style: TextStyle(
                   fontSize: 17, fontWeight: FontWeight.w800)),
-                Text('MXN ${app.cartTotal.toStringAsFixed(2)}',
+                Text(formatMxn(app.cartTotal),
                   style: const TextStyle(
                     fontSize: 21, fontWeight: FontWeight.w900)),
               ]),
