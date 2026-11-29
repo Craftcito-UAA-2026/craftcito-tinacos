@@ -26,6 +26,19 @@ def migrate() -> None:
                    ON entregas(repartidor_usuario_id)
                    WHERE repartidor_usuario_id IS NOT NULL"""
             )
+            # Simulador de entregas: esquina destino del mapa y código para entregar.
+            cur.execute(
+                """ALTER TABLE entregas ADD COLUMN IF NOT EXISTS destino_nodo SMALLINT
+                   CHECK (destino_nodo BETWEEN 0 AND 48)"""
+            )
+            cur.execute(
+                """ALTER TABLE entregas ADD COLUMN IF NOT EXISTS codigo_entrega TEXT
+                   CHECK (codigo_entrega ~ '^[0-9]{4}$')"""
+            )
+            cur.execute(
+                """CREATE INDEX IF NOT EXISTS idx_entregas_activas
+                   ON entregas(estado) WHERE estado IN ('sin_asignar','aceptado','recogido','en_ruta')"""
+            )
         print(f"Migración de roles terminada: {zone}")
 
 

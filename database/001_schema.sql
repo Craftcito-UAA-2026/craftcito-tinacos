@@ -68,6 +68,8 @@ CREATE TABLE IF NOT EXISTS entregas (
  repartidor_usuario_id BIGINT, -- FK lógica hacia usuario de Centro
  estado TEXT NOT NULL DEFAULT 'sin_asignar',
  evidencia_archivo TEXT,
+ destino_nodo SMALLINT CHECK (destino_nodo BETWEEN 0 AND 48), -- esquina del mapa simulado
+ codigo_entrega TEXT CHECK (codigo_entrega ~ '^[0-9]{4}$'),   -- el cliente lo dicta al entregar
  actualizado_en TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE TABLE IF NOT EXISTS pagos_simulados (
