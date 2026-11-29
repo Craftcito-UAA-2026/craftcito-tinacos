@@ -22,6 +22,9 @@ CLIENTE_SINTETICO = 0
 # Demanda relativa por zona: el centro concentra más pedidos (patrón de acceso).
 PESO_ZONA = {"norte": 0.30, "centro": 0.45, "sur": 0.25}
 ESTADOS = ["entregado"] * 6 + ["confirmado"] * 3 + ["cancelado"]
+# Minutos simulados entre compra y entrega (mín., máx.) por zona: rutas ficticias
+# más largas en la periferia. No proviene de GPS ni de entregas reales.
+MINUTOS_ENTREGA = {"norte": (35, 120), "centro": (25, 90), "sur": (40, 150)}
 
 
 class CargaError(Exception):
@@ -36,16 +39,21 @@ def repartir(total: int) -> dict[str, int]:
 
 
 def generar_pedidos(n: int, productos: list[tuple[int, float]], rng: random.Random,
-                    inicio: datetime) -> list[dict]:
+                    inicio: datetime, minutos: tuple[int, int] = (30, 120)) -> list[dict]:
     pedidos = []
     for _ in range(n):
         lineas = rng.sample(productos, k=min(len(productos), rng.choice([1, 1, 2, 3])))
         detalle = [(pid, rng.randint(1, 4), precio) for pid, precio in lineas]
+        creado = inicio + timedelta(minutes=rng.randrange(330 * 24 * 60))
+        estado = rng.choice(ESTADOS)
         pedidos.append({
-            "creado_en": inicio + timedelta(minutes=rng.randrange(330 * 24 * 60)),
-            "estado": rng.choice(ESTADOS),
+            "creado_en": creado,
+            "estado": estado,
             "detalle": detalle,
             "total": round(sum(c * p for _, c, p in detalle), 2),
+            # Solo los pedidos entregados tienen hora de entrega (simulada).
+            "entregado_en": (creado + timedelta(minutes=rng.randint(*minutos))
+                             if estado == "entregado" else None),
         })
     return pedidos
 
@@ -63,7 +71,8 @@ def cargar_zona(zona: str, n: int, semilla: int, lote: int = 2000) -> int:
             if not productos:
                 raise CargaError(f"{zona}: sin productos activos")
             for desde in range(0, n, lote):
-                pedidos = generar_pedidos(min(lote, n - desde), productos, rng, inicio)
+                pedidos = generar_pedidos(min(lote, n - desde), productos, rng, inicio,
+                                          MINUTOS_ENTREGA[zona])
                 for p in pedidos:
                     cur.execute("""INSERT INTO pedidos(cliente_usuario_id,sucursal_id,zona,estado,total,creado_en)
                                    VALUES (%s,%s,%s,%s,%s,%s) RETURNING id""",
@@ -72,9 +81,10 @@ def cargar_zona(zona: str, n: int, semilla: int, lote: int = 2000) -> int:
                 cur.executemany("""INSERT INTO detalle_pedido(pedido_id,producto_id,cantidad,precio_unitario)
                                    VALUES (%s,%s,%s,%s)""",
                                 [(p["id"], pid, c, pr) for p in pedidos for pid, c, pr in p["detalle"]])
-                cur.executemany("INSERT INTO entregas(pedido_id,estado) VALUES (%s,%s)",
-                                [(p["id"], "entregado" if p["estado"] == "entregado" else "sin_asignar")
-                                 for p in pedidos])
+                cur.executemany("""INSERT INTO entregas(pedido_id,estado,actualizado_en)
+                                   VALUES (%s,%s,%s)""",
+                                [(p["id"], "entregado" if p["entregado_en"] else "sin_asignar",
+                                  p["entregado_en"] or p["creado_en"]) for p in pedidos])
     except Exception as exc:  # la transacción de la zona ya se revirtió
         raise CargaError(f"{zona}: {exc}") from exc
     return n

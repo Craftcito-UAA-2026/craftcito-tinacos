@@ -22,3 +22,15 @@ def test_pedidos_coherentes_y_reproducibles():
         assert pedido["total"] == round(sum(c * p for _, c, p in pedido["detalle"]), 2)
         assert len({pid for pid, _, _ in pedido["detalle"]}) == len(pedido["detalle"])
         assert pedido["creado_en"] >= inicio
+
+
+def test_solo_los_entregados_tienen_hora_de_entrega_en_rango():
+    inicio = datetime(2026, 1, 1, tzinfo=timezone.utc)
+    pedidos = generar_pedidos(300, [(1, 100.0), (2, 50.0)], random.Random(3), inicio, (25, 90))
+    for pedido in pedidos:
+        if pedido["estado"] == "entregado":
+            minutos = (pedido["entregado_en"] - pedido["creado_en"]).total_seconds() / 60
+            assert 25 <= minutos <= 90
+        else:
+            assert pedido["entregado_en"] is None
+    assert any(p["entregado_en"] for p in pedidos)

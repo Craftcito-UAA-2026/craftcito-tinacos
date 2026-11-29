@@ -26,7 +26,7 @@ Equipo 05 · UAA · Ingeniería en Sistemas Computacionales. Integrantes y compo
   (`StockInsuficienteError`, `CifradoError`, `ArbitroError`, `FirmaInvalidaError`, `CargaError`),
   `try/except/else/finally` (`arbitro_failover.sondear`, `analyze_system.guardar_en_mongo`),
   JSON/CSV con `with`, pandas, POO/SOLID, DB-API 2.0 con transacciones, pymongo,
-  tres gráficas y proceso de análisis (`docs/evidencias/analisis/`), 57 pruebas con 93 % de cobertura.
+  cuatro gráficas (incluido el tiempo medio de entrega simulado) y proceso de análisis (`docs/evidencias/analisis/`), 59 pruebas con 93 % de cobertura.
 - Conclusiones **[EQUIPO]** · Bibliografía **[EQUIPO]**
 
 ## 3. Programación de Dispositivos Móviles

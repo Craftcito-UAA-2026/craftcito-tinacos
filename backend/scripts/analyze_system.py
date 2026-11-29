@@ -23,8 +23,8 @@ from app.db import connect  # noqa: E402
 UMBRAL_ESCASEZ = 5
 
 
-def get_data() -> tuple[pd.DataFrame, pd.DataFrame]:
-    ventas, stock = [], []
+def get_data() -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+    ventas, stock, entregas = [], [], []
     for zone in ZONES:
         with connect(zone) as conn, conn.cursor() as cur:
             cur.execute("""SELECT p.nombre AS producto, d.cantidad, d.precio_unitario,
@@ -36,9 +36,24 @@ def get_data() -> tuple[pd.DataFrame, pd.DataFrame]:
             cur.execute("""SELECT p.nombre AS producto, i.existencias
                            FROM inventario_sucursal i JOIN productos p ON p.id = i.producto_id""")
             stock.extend({"zona": zone, **row} for row in cur.fetchall())
+            cur.execute("""SELECT pe.creado_en, e.actualizado_en AS entregado_en
+                           FROM entregas e JOIN pedidos pe ON pe.id = e.pedido_id
+                           WHERE e.estado = 'entregado'""")
+            entregas.extend({"zona": zone, **row} for row in cur.fetchall())
     columnas = ["zona", "producto", "cantidad", "precio_unitario", "creado_en", "estado"]
-    return pd.DataFrame(ventas, columns=columnas), pd.DataFrame(
-        stock, columns=["zona", "producto", "existencias"])
+    return (pd.DataFrame(ventas, columns=columnas),
+            pd.DataFrame(stock, columns=["zona", "producto", "existencias"]),
+            pd.DataFrame(entregas, columns=["zona", "creado_en", "entregado_en"]))
+
+
+def minutos_entrega(entregas: pd.DataFrame) -> pd.Series:
+    """Tiempo medio (min) de compra a entrega simulada por zona; descarta tiempos <= 0."""
+    if entregas.empty:
+        return pd.Series(dtype=float)
+    minutos = (pd.to_datetime(entregas["entregado_en"], utc=True)
+               - pd.to_datetime(entregas["creado_en"], utc=True)).dt.total_seconds() / 60
+    validos = entregas.assign(minutos=minutos)[minutos > 0]
+    return validos.groupby("zona")["minutos"].mean().round(1)
 
 
 def limpiar(ventas: pd.DataFrame) -> pd.DataFrame:
@@ -53,12 +68,15 @@ def limpiar(ventas: pd.DataFrame) -> pd.DataFrame:
     return datos
 
 
-def indicadores(ventas: pd.DataFrame, stock: pd.DataFrame) -> dict:
+def indicadores(ventas: pd.DataFrame, stock: pd.DataFrame,
+                entregas: pd.DataFrame | None = None) -> dict:
     escasez = stock[stock["existencias"] <= UMBRAL_ESCASEZ] if not stock.empty else stock
+    tiempos = minutos_entrega(entregas if entregas is not None else pd.DataFrame()).to_dict()
     if ventas.empty:
         return {"lineas_vendidas": 0, "importe_total": 0.0, "top_productos": {},
                 "ventas_por_zona": {}, "ventas_por_mes": {},
-                "productos_en_escasez": int(len(escasez))}
+                "productos_en_escasez": int(len(escasez)),
+                "minutos_entrega_por_zona": tiempos}
     return {
         "lineas_vendidas": int(len(ventas)),
         "importe_total": round(float(ventas["importe"].sum()), 2),
@@ -67,10 +85,12 @@ def indicadores(ventas: pd.DataFrame, stock: pd.DataFrame) -> dict:
         "ventas_por_zona": ventas.groupby("zona")["importe"].sum().round(2).to_dict(),
         "ventas_por_mes": ventas.groupby("mes")["importe"].sum().round(2).to_dict(),
         "productos_en_escasez": int(len(escasez)),
+        "minutos_entrega_por_zona": tiempos,
     }
 
 
-def chart(values: pd.Series, title: str, path: Path, kind: str = "barh") -> None:
+def chart(values: pd.Series, title: str, path: Path, kind: str = "barh",
+          xlabel: str | None = None) -> None:
     fig, ax = plt.subplots(figsize=(9, 4.5))
     if values.empty:
         ax.text(0.5, 0.5, "Sin pedidos registrados todavía", ha="center", va="center")
@@ -79,6 +99,8 @@ def chart(values: pd.Series, title: str, path: Path, kind: str = "barh") -> None
         ax.set_ylabel("Importe (MXN)")
     else:
         values.sort_values().plot.barh(ax=ax)
+        if xlabel:
+            ax.set_xlabel(xlabel)
     ax.set_title(title)
     fig.tight_layout()
     fig.savefig(path, dpi=150)
@@ -102,7 +124,17 @@ def conclusion(datos: dict) -> str:
         f"- Mes con mayor importe: {pico}.\n"
         f"- Registros de inventario con {UMBRAL_ESCASEZ} unidades o menos: "
         f"{datos['productos_en_escasez']}.\n"
+        + _linea_entregas(datos.get("minutos_entrega_por_zona", {})) +
         "Datos sintéticos: las cifras ilustran el proceso, no ventas reales.\n")
+
+
+def _linea_entregas(tiempos: dict) -> str:
+    if not tiempos:
+        return "- Sin entregas registradas para medir tiempos.\n"
+    lenta = max(tiempos, key=tiempos.get)
+    rapida = min(tiempos, key=tiempos.get)
+    return (f"- Tiempo medio de entrega simulado: más lento en {lenta} "
+            f"({tiempos[lenta]:.0f} min), más rápido en {rapida} ({tiempos[rapida]:.0f} min).\n")
 
 
 def guardar_en_mongo(resumen: dict) -> str | None:
@@ -126,9 +158,9 @@ def guardar_en_mongo(resumen: dict) -> str | None:
 
 def report(output: Path, mongo: bool = False) -> dict:
     output.mkdir(parents=True, exist_ok=True)
-    crudas, stock = get_data()
+    crudas, stock, entregas = get_data()
     ventas = limpiar(crudas)
-    datos = indicadores(ventas, stock)
+    datos = indicadores(ventas, stock, entregas)
     vacia = pd.Series(dtype=float)
     chart(ventas.groupby("producto")["cantidad"].sum().nlargest(15) if not ventas.empty else vacia,
           "Top 15 productos por unidades vendidas", output / "ventas_por_producto.png")
@@ -136,6 +168,9 @@ def report(output: Path, mongo: bool = False) -> dict:
           "Importe vendido por zona (MXN)", output / "ventas_por_zona.png")
     chart(ventas.groupby("mes")["importe"].sum() if not ventas.empty else vacia,
           "Importe vendido por mes", output / "ventas_por_mes.png", kind="line")
+    chart(pd.Series(datos["minutos_entrega_por_zona"], dtype=float),
+          "Tiempo medio de entrega simulado por zona", output / "tiempo_entrega_por_zona.png",
+          xlabel="Minutos de la compra a la entrega simulada")
     with (output / "conclusion.txt").open("w", encoding="utf-8") as handle:
         handle.write(conclusion(datos))
     resumen = {"generado_en": datetime.now(timezone.utc).isoformat(), **datos}
@@ -143,7 +178,7 @@ def report(output: Path, mongo: bool = False) -> dict:
         json.dump(resumen, handle, ensure_ascii=False, indent=2)
     if mongo:
         resumen["mongo_id"] = guardar_en_mongo(resumen)
-    print("Tres gráficas, conclusión y resumen guardados en", output)
+    print("Cuatro gráficas, conclusión y resumen guardados en", output)
     return resumen
 
 
