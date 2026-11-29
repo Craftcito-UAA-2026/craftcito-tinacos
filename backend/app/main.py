@@ -1,13 +1,12 @@
 """Craftcito API MVP: una API, tres fragmentos físicos, eventos para analítica."""
 import os
 import uuid
-from decimal import Decimal
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 import psycopg
 from fastapi import Depends, FastAPI, File, HTTPException, Query, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from psycopg.types.json import Jsonb
 
 from app.auth import (
     current_user, hash_password, issue_token, require_staff, verify_password,
@@ -16,20 +15,32 @@ from app.bitacora import registrar, seudonimo_correo
 from app.cifrado import CifradoError, cifrar
 from app.config import ZONES
 from app.db import connect
-from app.domain import PedidoInvalidoError, calcular_total
+from app.domain import PedidoInvalidoError
+from app.pedidos import PedidoError, cancelar_pedido, registrar_pedido
 from app.schemas import LoginInput, OrderInput, RegisterInput, StockAdjustment, Zone
 from app.tracking import PATH, tracking_since
 from app.roles import router as roles_router
+from app.simulacion import rutas as simulador
+
+
+@asynccontextmanager
+async def ciclo_de_vida(_app):
+    simulador.iniciar()   # solo si SIM_ACTIVO=1
+    yield
+    simulador.detener()
+
 
 app = FastAPI(
     title="Craftcito — tienda de materiales hidráulicos",
     description="MVP académico con inventario transaccional y entregas SIMULADAS.",
-    version="0.1.0",
+    version="0.2.0",
+    lifespan=ciclo_de_vida,
 )
 origins = [x.strip() for x in os.environ.get("CORS_ORIGINS", "http://localhost:8085").split(",") if x.strip()]
 app.add_middleware(CORSMiddleware, allow_origins=origins, allow_credentials=False,
                    allow_methods=["GET", "POST"], allow_headers=["Authorization", "Content-Type"])
 app.include_router(roles_router)
+app.include_router(simulador.router)
 
 @app.get("/health")
 def health():
@@ -142,46 +153,30 @@ def create_order(body: OrderInput, user: dict = Depends(current_user)):
     if user["rol"] != "cliente":
         raise HTTPException(403, "Solo las cuentas cliente pueden comprar")
     # Zona y sucursal se validan en la BD: los datos enviados por el cliente no son autoridad.
-    unique_ids = [x.producto_id for x in body.items]
-    if len(unique_ids) != len(set(unique_ids)):
-        raise HTTPException(422, "No repitas productos; agrupa cantidades")
     try:
-        with connect(body.zona) as conn, conn.cursor() as cur:
-            cur.execute("SELECT id FROM sucursales WHERE id=%s AND zona=%s", (body.sucursal_id, body.zona))
-            if not cur.fetchone():
-                raise HTTPException(404, "Sucursal inexistente para la zona")
-            lineas = []
-            for item in body.items:
-                cur.execute("SELECT precio FROM productos WHERE id=%s AND activo=TRUE", (item.producto_id,))
-                p = cur.fetchone()
-                if not p:
-                    raise HTTPException(404, f"Producto {item.producto_id} inexistente")
-                lineas.append((Decimal(p["precio"]), item.cantidad))
-            total = calcular_total(lineas)
-            cur.execute("""INSERT INTO pedidos(cliente_usuario_id,sucursal_id,zona,total)
-                           VALUES (%s,%s,%s,%s) RETURNING id,creado_en""",
-                        (user["id"], body.sucursal_id, body.zona, total))
-            pedido = cur.fetchone()
-            for item, (precio, _) in zip(body.items, lineas, strict=True):
-                # TRIGGER controla concurrencia y descuento. Si falla, se revierte TODO.
-                cur.execute("""INSERT INTO detalle_pedido(pedido_id,producto_id,cantidad,precio_unitario)
-                               VALUES (%s,%s,%s,%s)""",
-                            (pedido["id"], item.producto_id, item.cantidad, precio))
-            cur.execute("INSERT INTO entregas(pedido_id) VALUES (%s)", (pedido["id"],))
-            cur.execute("INSERT INTO pagos_simulados(pedido_id) VALUES (%s)", (pedido["id"],))
-            event = {"event_id": str(uuid.uuid4()), "order_id": pedido["id"],
-                     "zone": body.zona, "total": float(total), "simulated": True,
-                     "created_at": pedido["creado_en"].isoformat()}
-            cur.execute("INSERT INTO eventos_outbox(tipo,payload) VALUES (%s,%s)",
-                        ("pedido_confirmado", Jsonb(event)))
-    except psycopg.Error as exc:
-        if exc.sqlstate in ("P0001", "23514"):
-            raise HTTPException(409, "Stock insuficiente; no se registró ningún pedido") from None
-        raise
+        pedido = registrar_pedido(body.zona, body.sucursal_id,
+                                  [(x.producto_id, x.cantidad) for x in body.items],
+                                  user["id"], body.destino_nodo)
+    except PedidoError as exc:
+        raise HTTPException(exc.status, str(exc)) from None
     except PedidoInvalidoError as exc:
         raise HTTPException(422, str(exc)) from None
+    total = pedido["total"]
     return {"id": pedido["id"], "zona": body.zona, "total": float(total),
             "estado": "confirmado", "pagado": "simulado", "simulation": True}
+
+
+@app.post("/v1/orders/{zona}/{order_id}/cancel")
+def cancel_order(zona: Zone, order_id: int, user: dict = Depends(current_user)):
+    """El cliente cancela mientras ningún repartidor haya aceptado; se reponen existencias."""
+    try:
+        cancelar_pedido(zona, order_id, user["id"])
+    except PedidoError as exc:
+        raise HTTPException(exc.status, str(exc)) from None
+    motor = simulador.motor_actual()
+    if motor:
+        motor.cancelar(zona, order_id)
+    return {"zona": zona, "pedido_id": order_id, "estado": "cancelado"}
 
 @app.get("/v1/orders/me")
 def my_orders(user: dict = Depends(current_user)):
@@ -256,6 +251,10 @@ def tracking(zona: Zone, order_id: int, user: dict = Depends(current_user)):
             latitude=PATH[0][0], longitude=PATH[0][1],
             driver_assigned=False, real_gps=False, simulation=True,
         )
+    # Datos vivos del simulador (repartidor, ruta, llegada estimada). El código de
+    # entrega solo se muestra al dueño del pedido.
+    motor = simulador.motor_actual()
+    state["sim"] = motor.seguimiento(zona, order_id, con_codigo=order["cliente_usuario_id"] == user["id"])         if motor else None
     return {"order_id": order_id, "zona": zona, **state}
 
 @app.post("/v1/orders/{zona}/{order_id}/evidence")

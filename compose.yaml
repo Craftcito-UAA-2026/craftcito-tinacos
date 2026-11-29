@@ -69,6 +69,10 @@ services:
       DB_SUR_HOST: pg_sur
       DB_PORT: "5432"
       MONGO_HOST: mongo
+      # Simulador de entregas (repartidores ficticios). Una sola réplica de la API:
+      # el motor vive en memoria de este proceso.
+      SIM_ACTIVO: ${SIM_ACTIVO:-1}
+      TZ: America/Mexico_City   # hora del simulador y bitácoras en hora local
     depends_on:
       pg_norte: {condition: service_healthy}
       pg_centro: {condition: service_healthy}
