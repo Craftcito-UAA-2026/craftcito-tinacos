@@ -1,11 +1,11 @@
 {
-    "name": "craftcito_app",
-    "short_name": "craftcito_app",
+    "name": "Craftcito · Materiales hidráulicos",
+    "short_name": "Craftcito",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",
     "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "description": "Materiales hidráulicos con entrega por zona.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

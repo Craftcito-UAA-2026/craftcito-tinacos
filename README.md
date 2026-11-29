@@ -4,7 +4,7 @@
 
 **Integrantes:** Luis Noé Carreto Gómez, Salvador Amézquita Aguiñaga, Omar Ali Hernández Montes y Uriel Octavio Rodea Esquivel. **Luis y Salvador supervisan todas las áreas y son los responsables de Seguridad**. Las contribuciones técnicas individuales se documentan con commits y Pull Requests; no asumir que los demás integrantes ya aceptaron tareas.
 
-> **ESTADO: CÓDIGO BASE NO DESPLEGADO NI VALIDADO EN DOCKER/FLUTTER.** El código fuente, las pruebas puras y el generador de datos se han preparado; falta ejecutar y probar los contenedores y Flutter en una computadora con Docker Desktop y Flutter SDK. Los servidores Norte/Centro/Sur aún **no se replican**.
+> **ESTADO (29-nov-2026):** contenedores, API, gateway HTTPS y Flutter validados en un equipo Windows con Docker Desktop y Flutter 3.47. Python: pruebas de integración contra 3 nodos PostgreSQL con **93 % de cobertura**. Flutter: `flutter analyze` limpio y pruebas de widget en verde; APK, `.exe` de Windows y web compilados. Replicación primario-secundario con conmutación probada en `infra/replicacion` (laboratorio de un fragmento). **Pendiente:** nodos remotos reales con VPN/hardening, evidencias en dispositivo Android físico, revisión humana de PR y defensa individual.
 
 ## 1. Qué contiene
 
@@ -33,9 +33,10 @@ CRAFTCITO_tinacos/
 ```text
                    Flutter (Android / web / escritorio)
                                      |
-                    HTTP local, HTTPS requerido en remoto
-                                     |
-                             FastAPI :8000
+             HTTPS (TLS 1.2/1.3) · gateway nginx :8443  ── sirve la app web
+             CSP, HSTS, límite de intentos, bitácora JSON de accesos
+                                     |  red Docker privada
+                             FastAPI :8000 (cuenta de servicio sin DDL)
                          /         |          \
                 PostgreSQL N  PostgreSQL C  PostgreSQL S
                  (fragmento)  (usuarios)   (fragmento)
@@ -47,7 +48,22 @@ CRAFTCITO_tinacos/
                              MongoDB analítico
 ```
 
-La API valida la identidad del usuario en el nodo central y dirige el pedido a la zona. El trigger SQL de **cada nodo** hace el descuento de inventario dentro de la transacción. MongoDB recibe eventos de forma eventual desde una outbox idempotente. **No hay replicación física, sharding ni conmutación por error automática todavía.**
+La API valida la identidad del usuario en el nodo central y dirige el pedido a la zona. El trigger SQL de **cada nodo** hace el descuento de inventario dentro de la transacción. MongoDB recibe eventos de forma eventual desde una outbox idempotente.
+
+**Replicación y conmutación:** `infra/replicacion` levanta un primario con dos réplicas en streaming (quórum síncrono `ANY 1`) y un árbitro que elige al nuevo primario y aísla al anterior. Ver [REPLICACION_Y_FAILOVER.md](docs/data/REPLICACION_Y_FAILOVER.md). La pila principal (`compose.yaml`) todavía usa un nodo por fragmento sin réplica.
+
+### Puesta en marcha rápida (Windows, PowerShell)
+
+```powershell
+Copy-Item .env.example .env        # y reemplaza todos los valores CAMBIAR_*
+bash infra/tls/generar_certificados.sh
+docker compose up -d pg_norte pg_centro pg_sur mongo --wait
+bash scripts/aplicar_seguridad_bd.sh
+cd mobile/craftcito_app; $env:MSYS_NO_PATHCONV=1; flutter build web --release --dart-define=API_BASE_URL=/api; cd ../..
+docker compose up -d --build
+```
+
+Abrir `https://localhost:8443` (instalar `infra/tls/certs/ca.crt` como CA de confianza para evitar la advertencia).
 
 ## 2. Requisitos
 
@@ -184,14 +200,24 @@ bandit -r app
 pip-audit -r requirements.txt
 ```
 
-Cobertura objetivo oficial de servicios: **>=60 %**. Los tests iniciales son principalmente unitarios; aún faltan pruebas HTTP, integraciones con PostgreSQL, seguridad y concurrencia. No afirmar cumplimiento de 60% hasta medirlo.
+Pruebas de integración contra tres nodos PostgreSQL efímeros (no tocan la base de desarrollo):
+
+```powershell
+docker compose -f compose.test.yaml up -d --wait
+cd backend; $env:CRAFTCITO_TEST_DB="1"; .venv\Scripts\python -m pytest --cov=app --cov-fail-under=60
+```
+
+Cobertura medida el 29-nov-2026: **93 %** (CI exige ≥60 % con `--cov-fail-under=60`).
 
 ## 7. Materias, evidencias y pendientes
 
 - [Ingeniería de Datos](docs/data/DECISIONES.md) — esquema, trigger, fragmentación, outbox, pendientes de réplicas, fallos y cifrado.
 - [Python](backend/README.md) — FastAPI, POO, JSON/CSV, pytest, pandas, Matplotlib.
 - [Móviles](docs/mobile/RUBRICA_Y_AVANCE.md) — 11 criterios/100 puntos, Flutter, API, SQLite y cámara.
-- [Seguridad](docs/security/PLAN.md) — CIA, activos, riesgos, controles y fases no implementadas.
+- [Replicación y conmutación](docs/data/REPLICACION_Y_FAILOVER.md) — primario/secundarios, elección, partición de red y evidencia.
+- [Seguridad](docs/security/PLAN.md) — CIA, activos, riesgos.
+- [Controles y evidencias de seguridad](docs/security/CONTROLES_Y_EVIDENCIAS.md) — TLS, bitácoras, criptografía, nmap/ZAP, tcpdump, hardening.
+- [Bitácora de IA](docs/BITACORA_IA.md) — usos registrados con verificación y commit.
 - [Plan de entregas](docs/ENTREGAS.md) — 27 de noviembre y 4 de diciembre.
 
 **Supervisión:** Luis Noé y Salvador en todos los puntos, responsables principales de Seguridad. Omar y Uriel deben conservar aportaciones técnicas verificables y poder defender al menos un componente, según lineamientos universitarios.
