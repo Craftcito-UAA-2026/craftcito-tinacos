@@ -59,6 +59,7 @@ class AppState extends ChangeNotifier {
     lastOrderId = prefs.getInt('lastOrderId');
     lastOrderZone = prefs.getString('lastOrderZone');
     await restoreSession();
+    await _restoreCart();
     notifyListeners();
     await loadCategories();
     await loadCatalog();
@@ -146,6 +147,7 @@ class AppState extends ChangeNotifier {
     zone = selected;
     cart.clear();
     _cartProducts.clear();
+    await _persistCart();
     searchQuery = '';
     selectedCategory = null;
     currentPage = 1;
@@ -267,6 +269,49 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  /// Recupera el carrito guardado en el dispositivo tras cerrar la app.
+  Future<void> _restoreCart() async {
+    try {
+      final saved = await cache.readCart();
+      if (saved == null || saved.zone != zone) return;
+      for (final line in (jsonDecode(saved.lines) as List)) {
+        final entry = Map<String, dynamic>.from(line as Map);
+        final product =
+            Product.fromJson(Map<String, dynamic>.from(entry['product'] as Map));
+        cart[product.id] = (entry['quantity'] as num).toInt();
+        _cartProducts[product.id] = product;
+      }
+    } catch (_) {
+      // Un carrito local dañado no debe impedir el arranque.
+      cart.clear();
+      _cartProducts.clear();
+    }
+  }
+
+  Future<void> _persistCart() async {
+    try {
+      if (cart.isEmpty) {
+        await cache.clearCart();
+      } else {
+        await cache.saveCart(zone, jsonEncode([
+          for (final line in cartLines)
+            {'product': line.product.toJson(), 'quantity': line.quantity},
+        ]));
+      }
+    } catch (_) {
+      // El carrito sigue en memoria aunque falle el almacenamiento local.
+    }
+  }
+
+  /// Ciclo de vida: al volver al primer plano se revalida sesión y catálogo.
+  Future<void> onAppResumed() async {
+    if (token != null) await restoreSession();
+    if (offlineCache) await loadCatalog();
+  }
+
+  /// Ciclo de vida: antes de pasar a segundo plano se asegura el carrito.
+  Future<void> onAppPaused() => _persistCart();
+
   void addToCart(Product p) {
     final current = cart[p.id] ?? 0;
     if (current >= p.stock || current >= 20) {
@@ -277,6 +322,7 @@ class AppState extends ChangeNotifier {
       cart[p.id] = current + 1;
       _cartProducts[p.id] = p;
       error = null;
+      _persistCart();
     }
     notifyListeners();
   }
@@ -289,6 +335,7 @@ class AppState extends ChangeNotifier {
     } else {
       cart[productId] = qty - 1;
     }
+    _persistCart();
     notifyListeners();
   }
 
@@ -341,6 +388,7 @@ class AppState extends ChangeNotifier {
     sessionRestoreError = null;
     cart.clear();
     _cartProducts.clear();
+    _persistCart();
     lastOrderId = null;
     lastOrderZone = null;
     notifyListeners();
@@ -370,6 +418,7 @@ class AppState extends ChangeNotifier {
       await prefs.setString('lastOrderZone', zone);
       cart.clear();
       _cartProducts.clear();
+      await _persistCart();
       await loadCatalog();
       return lastOrderId!;
     } catch (e) {

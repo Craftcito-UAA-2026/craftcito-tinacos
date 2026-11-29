@@ -3,6 +3,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
 import '../design/money.dart';
+import '../services/device_media.dart';
 import '../state/app_state.dart';
 import 'driver_route_screen.dart';
 
@@ -20,6 +21,7 @@ class DriverPanel extends StatefulWidget {
 }
 
 class _DriverPanelState extends State<DriverPanel> {
+  final _media = DeviceMedia();
   static const _steps = [
     'asignado',
     'aceptado',
@@ -119,26 +121,48 @@ class _DriverPanelState extends State<DriverPanel> {
 
   Future<void> _evidence(Map<String, dynamic> order) async {
     if (_busyOrder != null) return;
+    final media = _media;
     final source = await showModalBottomSheet<ImageSource>(
       context: context,
       builder: (sheetContext) => SafeArea(
           child: Column(mainAxisSize: MainAxisSize.min, children: [
         const ListTile(title: Text('Adjuntar evidencia')),
-        ListTile(
-            leading: const Icon(Icons.camera_alt_outlined),
-            title: const Text('Tomar foto'),
-            onTap: () => Navigator.pop(sheetContext, ImageSource.camera)),
+        if (media.cameraAvailable)
+          ListTile(
+              leading: const Icon(Icons.camera_alt_outlined),
+              title: const Text('Tomar foto'),
+              onTap: () => Navigator.pop(sheetContext, ImageSource.camera))
+        else
+          const ListTile(
+              enabled: false,
+              leading: Icon(Icons.no_photography_outlined),
+              title: Text('Cámara no disponible en esta plataforma'),
+              subtitle: Text('Adjunta una imagen guardada en el equipo.')),
         ListTile(
             leading: const Icon(Icons.photo_outlined),
-            title: const Text('Elegir de la galería'),
+            title: Text(media.galleryLabel),
             onTap: () => Navigator.pop(sheetContext, ImageSource.gallery)),
       ])),
     );
     if (source == null || !mounted) return;
+    if (source == ImageSource.camera) {
+      final access = await media.requestCamera();
+      if (!mounted) return;
+      if (access == CameraAccess.denied) {
+        _message('Permiso de cámara rechazado. Puedes elegir una foto de la galería.');
+        return;
+      }
+      if (access == CameraAccess.permanentlyDenied) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: const Text('La cámara está bloqueada para Craftcito.'),
+          action: SnackBarAction(label: 'Ajustes', onPressed: media.openSettings),
+        ));
+        return;
+      }
+    }
     setState(() => _busyOrder = _key(order));
     try {
-      final photo = await ImagePicker()
-          .pickImage(source: source, imageQuality: 40, maxWidth: 850);
+      final photo = await media.pick(source);
       if (photo == null || !mounted) return;
       final bytes = await photo.readAsBytes();
       if (bytes.length > 2000000) {

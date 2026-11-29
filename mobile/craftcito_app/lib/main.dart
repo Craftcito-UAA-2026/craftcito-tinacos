@@ -47,9 +47,35 @@ class CraftcitoHome extends StatefulWidget {
   State<CraftcitoHome> createState() => _CraftcitoHomeState();
 }
 
-class _CraftcitoHomeState extends State<CraftcitoHome> {
+class _CraftcitoHomeState extends State<CraftcitoHome>
+    with WidgetsBindingObserver {
   int index = 0;
   bool browsing = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  /// Ciclo de vida en Android, escritorio y web: guarda al salir y
+  /// revalida sesión/catálogo al volver.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState lifecycle) {
+    final state = context.read<AppState>();
+    if (lifecycle == AppLifecycleState.resumed) {
+      state.onAppResumed();
+    } else if (lifecycle == AppLifecycleState.paused ||
+        lifecycle == AppLifecycleState.hidden) {
+      state.onAppPaused();
+    }
+  }
 
   Future<void> signOut(AppState state) async {
     await state.signOut();
