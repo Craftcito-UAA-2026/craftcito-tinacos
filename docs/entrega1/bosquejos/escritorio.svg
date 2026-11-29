@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 560" font-family="Segoe UI, Arial, sans-serif" font-size="12">
+  <rect width="900" height="560" fill="#F4F8F8"/>
+  <text x="20" y="30" font-size="18" font-weight="bold" fill="#102F3F">Craftcito · Escritorio nativo (Windows / Linux)</text>
+  <text x="20" y="48" fill="#555">Ventana redimensionable · menú lateral fijo · atajos de teclado · tablas densas para operación</text>
+
+  <g transform="translate(20,62)">
+    <rect width="860" height="480" rx="6" fill="#fff" stroke="#102F3F" stroke-width="2"/>
+    <rect width="860" height="28" rx="6" fill="#E4EAEA"/>
+    <text x="12" y="19" font-size="11">Craftcito</text><text x="790" y="19" font-size="12">—  ☐  ✕</text>
+
+    <!-- menú lateral -->
+    <rect x="0" y="28" width="170" height="452" fill="#102F3F"/>
+    <text x="18" y="60" fill="#fff" font-size="15" font-weight="bold">Operaciones</text>
+    <rect x="10" y="76" width="150" height="30" rx="6" fill="#008F8B"/><text x="22" y="96" fill="#fff">📊 Panel de zonas</text>
+    <text x="22" y="130" fill="#cfe">📦 Inventario</text><text x="22" y="160" fill="#cfe">🧾 Pedidos</text><text x="22" y="190" fill="#cfe">🛵 Repartidores</text><text x="22" y="220" fill="#cfe">🛒 Tienda</text>
+    <text x="18" y="440" fill="#78ECD4" font-size="10">Ctrl+K buscar · / filtrar · Esc limpiar</text>
+
+    <!-- KPI -->
+    <g>
+      <rect x="190" y="44" width="200" height="74" rx="8" fill="#F7FAFA" stroke="#ddd"/><text x="202" y="66" fill="#555">Norte</text><text x="202" y="96" font-size="20" font-weight="bold">$80.2 M</text><text x="300" y="96" fill="#008F8B">● en línea</text>
+      <rect x="402" y="44" width="200" height="74" rx="8" fill="#F7FAFA" stroke="#ddd"/><text x="414" y="66" fill="#555">Centro</text><text x="414" y="96" font-size="20" font-weight="bold">$119.6 M</text><text x="520" y="96" fill="#008F8B">● en línea</text>
+      <rect x="614" y="44" width="230" height="74" rx="8" fill="#F7FAFA" stroke="#ddd"/><text x="626" y="66" fill="#555">Sur</text><text x="626" y="96" font-size="20" font-weight="bold">$65.9 M</text><text x="730" y="96" fill="#008F8B">● en línea</text>
+    </g>
+
+    <!-- tabla de pedidos -->
+    <text x="190" y="146" font-size="14" font-weight="bold">Pedidos sin asignar</text>
+    <rect x="190" y="156" width="420" height="26" fill="#EEF3F3"/>
+    <text x="200" y="174" font-weight="bold">Pedido</text><text x="280" y="174" font-weight="bold">Zona</text><text x="350" y="174" font-weight="bold">Total</text><text x="430" y="174" font-weight="bold">Estado</text><text x="530" y="174" font-weight="bold">Acción</text>
+    <g>
+      <text x="200" y="204">centro-15</text><text x="280" y="204">centro</text><text x="350" y="204">$2,828</text><text x="430" y="204">sin_asignar</text><rect x="526" y="190" width="70" height="20" rx="5" fill="#008F8B"/><text x="534" y="204" fill="#fff">Asignar ▾</text>
+      <text x="200" y="232">norte-9</text><text x="280" y="232">norte</text><text x="350" y="232">$1,390</text><text x="430" y="232">sin_asignar</text><rect x="526" y="218" width="70" height="20" rx="5" fill="#008F8B"/><text x="534" y="232" fill="#fff">Asignar ▾</text>
+      <text x="200" y="260">sur-4</text><text x="280" y="260">sur</text><text x="350" y="260">$5,980</text><text x="430" y="260">en_ruta</text><text x="530" y="260" fill="#008F8B">Ver ruta →</text>
+    </g>
+    <line x1="190" y1="270" x2="610" y2="270" stroke="#ddd"/>
+
+    <!-- seguimiento -->
+    <rect x="626" y="136" width="218" height="250" rx="8" fill="#fff" stroke="#008F8B" stroke-width="2"/>
+    <text x="638" y="158" font-weight="bold">Ruta sur-4 (simulada)</text>
+    <rect x="638" y="168" width="194" height="120" rx="6" fill="#DCEFEA"/>
+    <path d="M650 276 L690 240 L730 246 L770 200 L816 180" fill="none" stroke="#008F8B" stroke-width="3" stroke-dasharray="5 3"/>
+    <circle cx="730" cy="246" r="7" fill="#F2A900"/>
+    <text x="638" y="310" font-size="11" font-weight="bold">En camino al cliente</text>
+    <text x="638" y="330" font-size="11">Semáforo 1 superado · 1 restante</text>
+    <text x="638" y="350" font-size="11" fill="#555">Sin GPS real: ruta fija de demo</text>
+
+    <!-- inventario -->
+    <text x="190" y="304" font-size="14" font-weight="bold">Ajuste rápido de inventario</text>
+    <rect x="190" y="314" width="200" height="28" rx="6" fill="#fff" stroke="#bbb"/><text x="200" y="333" fill="#777">SKU o nombre…</text>
+    <rect x="400" y="314" width="80" height="28" rx="6" fill="#fff" stroke="#bbb"/><text x="410" y="333" fill="#777">± cantidad</text>
+    <rect x="490" y="314" width="120" height="28" rx="6" fill="#102F3F"/><text x="508" y="333" fill="#fff">Aplicar (Enter)</text>
+    <text x="190" y="366" fill="#B85C00">El ajuste usa sp_ajustar_inventario: nunca deja existencias negativas.</text>
+
+    <text x="190" y="440" fill="#555">Adaptaciones: ratón y teclado; menú lateral expandido desde 1180 px y compacto desde 900 px; más angosto usa la distribución móvil.</text>
+  </g>
+</svg>

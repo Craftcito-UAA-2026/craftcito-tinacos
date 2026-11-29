@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 560" font-family="Segoe UI, Arial, sans-serif" font-size="12">
+  <rect width="900" height="560" fill="#F4F8F8"/>
+  <text x="20" y="30" font-size="18" font-weight="bold" fill="#102F3F">Craftcito · Navegador web (escritorio y tablet)</text>
+  <text x="20" y="48" fill="#555">Cuadrícula adaptable · rutas con URL (/, /repartidores, /administracion) · selector de archivo en vez de cámara</text>
+
+  <g transform="translate(20,62)">
+    <rect width="860" height="480" rx="10" fill="#fff" stroke="#102F3F" stroke-width="2"/>
+    <rect width="860" height="30" rx="10" fill="#E4EAEA"/>
+    <circle cx="16" cy="15" r="5" fill="#E06C5A"/><circle cx="32" cy="15" r="5" fill="#E8B84A"/><circle cx="48" cy="15" r="5" fill="#5BBF6A"/>
+    <rect x="80" y="7" width="420" height="16" rx="8" fill="#fff"/><text x="92" y="19" font-size="10" fill="#555">🔒 https://craftcito…/  (HTTPS)</text>
+
+    <rect x="0" y="30" width="860" height="52" fill="#102F3F"/>
+    <text x="20" y="62" font-size="16" fill="#fff" font-weight="bold">Craftcito</text>
+    <rect x="170" y="44" width="330" height="28" rx="14" fill="#fff"/><text x="184" y="62" fill="#777">🔍 Buscar…   (Ctrl+K)</text>
+    <text x="530" y="62" fill="#78ECD4">Zona: Norte ▾</text><text x="650" y="62" fill="#fff">Mis pedidos</text><text x="750" y="62" fill="#fff">🛒 2 · Entrar</text>
+
+    <!-- filtros laterales -->
+    <rect x="16" y="98" width="170" height="300" rx="8" fill="#F7FAFA" stroke="#ddd"/>
+    <text x="28" y="120" font-weight="bold">Categorías</text>
+    <text x="28" y="144">☑ Tinacos (14)</text><text x="28" y="166">☐ Tuberías (40)</text><text x="28" y="188">☐ Conexiones (52)</text><text x="28" y="210">☐ Riego (18)</text>
+    <text x="28" y="244" font-weight="bold">Precio</text><rect x="28" y="254" width="140" height="6" rx="3" fill="#008F8B"/>
+    <text x="28" y="290" font-weight="bold">Solo con existencias</text><rect x="28" y="298" width="34" height="18" rx="9" fill="#008F8B"/>
+
+    <!-- cuadrícula -->
+    <g fill="#fff" stroke="#ccc">
+      <rect x="200" y="98" width="150" height="150" rx="10"/><rect x="362" y="98" width="150" height="150" rx="10"/><rect x="524" y="98" width="150" height="150" rx="10"/>
+      <rect x="200" y="260" width="150" height="150" rx="10"/><rect x="362" y="260" width="150" height="150" rx="10"/><rect x="524" y="260" width="150" height="150" rx="10"/>
+    </g>
+    <g fill="#DCE6E6"><rect x="210" y="108" width="130" height="70" rx="6"/><rect x="372" y="108" width="130" height="70" rx="6"/><rect x="534" y="108" width="130" height="70" rx="6"/><rect x="210" y="270" width="130" height="70" rx="6"/><rect x="372" y="270" width="130" height="70" rx="6"/><rect x="534" y="270" width="130" height="70" rx="6"/></g>
+    <text x="210" y="198" font-weight="bold">Tinaco 450 L</text><text x="210" y="216">$1,390</text><text x="372" y="198" font-weight="bold">Tinaco 1100 L</text><text x="372" y="216">$2,450</text><text x="534" y="198" font-weight="bold">Tinaco 2500 L</text><text x="534" y="216">$5,980</text>
+    <text x="210" y="360" font-weight="bold">Flotador 3/4</text><text x="372" y="360" font-weight="bold">Filtro sedimentos</text><text x="534" y="360" font-weight="bold">Bomba 1/2 HP</text>
+    <text x="200" y="432" fill="#555">1 · Catálogo: 2 a 4 columnas según el ancho; en tablet la barra lateral pasa a chips</text>
+
+    <!-- seguimiento en panel lateral -->
+    <rect x="688" y="98" width="156" height="312" rx="10" fill="#fff" stroke="#008F8B" stroke-width="2"/>
+    <text x="698" y="118" font-weight="bold">Seguimiento norte-15</text>
+    <rect x="698" y="126" width="136" height="110" rx="6" fill="#DCEFEA"/>
+    <path d="M708 222 L740 190 L770 196 L800 150 L824 136" fill="none" stroke="#008F8B" stroke-width="3" stroke-dasharray="5 3"/>
+    <circle cx="770" cy="196" r="7" fill="#F2A900"/><text x="702" y="140" font-size="9" fill="#555">Mapa simulado</text>
+    <text x="698" y="256" font-size="11" font-weight="bold">Detenido en semáforo</text>
+    <text x="698" y="276" font-size="11">✔ Asignado</text><text x="698" y="294" font-size="11">✔ Recogido</text><text x="698" y="312" font-size="11" font-weight="bold">● En ruta</text><text x="698" y="330" font-size="11" fill="#999">○ Entregado</text>
+    <text x="698" y="358" font-size="10" fill="#555">Actualiza cada 3 s</text>
+    <text x="688" y="432" fill="#555">2 · Seguimiento ficticio</text>
+
+    <text x="16" y="462" fill="#B85C00">El navegador guarda carrito y caché en shared_preferences (no hay SQLite en web).</text>
+  </g>
+</svg>
