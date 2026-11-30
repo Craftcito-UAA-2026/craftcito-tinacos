@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
+import '../sim/driver_sim.dart';
 
 import '../design/money.dart';
 import '../services/device_media.dart';
@@ -226,6 +227,9 @@ class _DriverPanelState extends State<DriverPanel> {
                   icon: const Icon(Icons.refresh_rounded, color: _ink)),
             ]),
             const SizedBox(height: 22),
+            // Simulador: conexión, ofertas, navegación y entrega con código.
+            DriverSimPanel(onDelivered: _refresh),
+            const SizedBox(height: 18),
             Container(
                 padding:
                     const EdgeInsets.symmetric(horizontal: 20, vertical: 18),

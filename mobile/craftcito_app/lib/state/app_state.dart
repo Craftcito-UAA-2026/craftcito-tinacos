@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import '../sim/sim_map.dart';
 import '../models/product.dart';
 import '../services/api_client.dart';
 import '../services/cache.dart' as cache;
@@ -15,6 +17,12 @@ class AppState extends ChangeNotifier {
   }
 
   String zone = 'centro';
+
+  /// Esquina de entrega elegida en el mapa del simulador (0–48) y su nombre.
+  int? deliveryNode;
+  String? deliveryLabel;
+  SimMapData? simMap;
+  Future<SimMapData?>? _simMapLoad;
   String? token;
   String? role;
   String? userName;
@@ -56,6 +64,8 @@ class AppState extends ChangeNotifier {
     restoringSession = true;
     final prefs = await SharedPreferences.getInstance();
     zone = prefs.getString('zone') ?? 'centro';
+    deliveryNode = prefs.getInt('deliveryNode');
+    deliveryLabel = prefs.getString('deliveryLabel');
     lastOrderId = prefs.getInt('lastOrderId');
     lastOrderZone = prefs.getString('lastOrderZone');
     await restoreSession();
@@ -399,6 +409,31 @@ class AppState extends ChangeNotifier {
     await prefs.remove('lastOrderZone');
   }
 
+  /// Geometría del mapa del simulador (se descarga una sola vez).
+  Future<SimMapData?> ensureSimMap() {
+    if (simMap != null) return Future.value(simMap);
+    return _simMapLoad ??= () async {
+      try {
+        final data = await api.request('/v1/sim/mapa') as Map;
+        simMap = SimMapData.fromJson(Map<String, dynamic>.from(data));
+        notifyListeners();
+        return simMap;
+      } catch (_) {
+        _simMapLoad = null;   // se reintenta la próxima vez
+        return null;
+      }
+    }();
+  }
+
+  Future<void> setDelivery(int node, String label) async {
+    deliveryNode = node;
+    deliveryLabel = label;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt('deliveryNode', node);
+    await prefs.setString('deliveryLabel', label);
+  }
+
   Future<int> checkout() async {
     if (token == null) throw ApiFailure('Inicia sesión para comprar.');
     if (cart.isEmpty) throw ApiFailure('Carrito vacío.');
@@ -409,6 +444,7 @@ class AppState extends ChangeNotifier {
     try {
       final data = await api.request('/v1/orders', method: 'POST', token: token,
         body: {'zona': zone, 'sucursal_id': 1,
+          if (deliveryNode != null) 'destino_nodo': deliveryNode,
           'items': cart.entries.map((e) => {'producto_id': e.key,'cantidad': e.value}).toList()})
         as Map<String, dynamic>;
       lastOrderId = (data['id'] as num).toInt();
