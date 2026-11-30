@@ -1,0 +1,53 @@
+name: Python CI - Craftcito
+on:
+  push:
+    branches: [main, 'feature/**', 'fix/**', 'docs/**', 'test/**']
+  pull_request:
+    branches: [main]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    env:
+      CRAFTCITO_TEST_DB: "1"
+      TEST_DB_USER: craftcito_test
+      TEST_DB_PASSWORD: solo_pruebas_ci
+      PGPASSWORD: solo_pruebas_ci
+    # Tres nodos PostgreSQL efímeros (mismos puertos que compose.test.yaml).
+    services:
+      pg_norte:
+        image: postgres:16-alpine
+        env: {POSTGRES_DB: tinacos_db, POSTGRES_USER: craftcito_test, POSTGRES_PASSWORD: solo_pruebas_ci}
+        ports: ["55433:5432"]
+        options: --health-cmd "pg_isready -U craftcito_test" --health-interval 2s --health-retries 30
+      pg_centro:
+        image: postgres:16-alpine
+        env: {POSTGRES_DB: tinacos_db, POSTGRES_USER: craftcito_test, POSTGRES_PASSWORD: solo_pruebas_ci}
+        ports: ["55434:5432"]
+        options: --health-cmd "pg_isready -U craftcito_test" --health-interval 2s --health-retries 30
+      pg_sur:
+        image: postgres:16-alpine
+        env: {POSTGRES_DB: tinacos_db, POSTGRES_USER: craftcito_test, POSTGRES_PASSWORD: solo_pruebas_ci}
+        ports: ["55435:5432"]
+        options: --health-cmd "pg_isready -U craftcito_test" --health-interval 2s --health-retries 30
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - name: Cargar esquema en los tres nodos
+        run: |
+          for port in 55433 55434 55435; do
+            psql -h 127.0.0.1 -p $port -U craftcito_test -d tinacos_db -v ON_ERROR_STOP=1 -f ../database/001_schema.sql
+          done
+      - name: Instalar dependencias
+        run: pip install -r requirements-dev.txt
+      - name: Pruebas unitarias e integración con cobertura mínima 60 %
+        run: python -m pytest --cov=app --cov-report=term-missing --cov-fail-under=60
+      - name: Estilo (Ruff)
+        run: ruff check app tests scripts
+      - name: Seguridad (Bandit)
+        run: bandit -r app -q
+      - name: Vulnerabilidades de dependencias (pip-audit)
+        run: pip-audit -r requirements.txt

@@ -1,0 +1,29 @@
+# Entorno EFÍMERO solo para pruebas de integración (pytest). No contiene datos reales.
+# Uso:  docker compose -f compose.test.yaml -p craftcito-test up -d --wait
+#       docker compose -f compose.test.yaml -p craftcito-test down -v
+# Credenciales de prueba desechables: los datos viven en tmpfs y se borran al detenerse.
+name: craftcito-test
+x-pg: &pg
+  image: postgres:16-alpine
+  environment:
+    POSTGRES_DB: tinacos_db
+    POSTGRES_USER: ${TEST_DB_USER:-craftcito_test}
+    POSTGRES_PASSWORD: ${TEST_DB_PASSWORD:-solo_pruebas_locales}
+  volumes:
+    - ./database/001_schema.sql:/docker-entrypoint-initdb.d/001_schema.sql:ro
+  tmpfs: [/var/lib/postgresql/data]
+  healthcheck:
+    test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+    interval: 2s
+    timeout: 3s
+    retries: 30
+services:
+  pg_norte_test:
+    <<: *pg
+    ports: ["127.0.0.1:55433:5432"]
+  pg_centro_test:
+    <<: *pg
+    ports: ["127.0.0.1:55434:5432"]
+  pg_sur_test:
+    <<: *pg
+    ports: ["127.0.0.1:55435:5432"]

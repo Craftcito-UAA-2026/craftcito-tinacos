@@ -1,0 +1,8 @@
+Pregunta: ¿qué productos y zonas venden más y qué productos escasean?
+- Se analizaron 157701 líneas vendidas por $266,492,991.80 MXN (pedidos cancelados excluidos).
+- Zona con mayor venta: centro ($120,455,436.90); menor: sur ($66,303,542.20).
+- Producto más vendido en unidades: Medidor de agua 2 pulg.
+- Mes con mayor importe: 2026-09.
+- Registros de inventario con 5 unidades o menos: 31.
+- Tiempo medio de entrega simulado: más lento en sur (95 min), más rápido en centro (58 min).
+Datos sintéticos: las cifras ilustran el proceso, no ventas reales.

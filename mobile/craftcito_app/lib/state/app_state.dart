@@ -1,0 +1,432 @@
+import 'dart:async';
+import 'dart:convert';
+import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import '../models/product.dart';
+import '../services/api_client.dart';
+import '../services/cache.dart' as cache;
+
+class AppState extends ChangeNotifier {
+  final ApiClient api;
+  AppState({ApiClient? api}) : api = api ?? ApiClient() {
+    this.api.onUnauthorized = (failedToken) {
+      if (token == failedToken) signOut(expired: true);
+    };
+  }
+
+  String zone = 'centro';
+  String? token;
+  String? role;
+  String? userName;
+  String? expiredRole;
+  bool restoringSession = false;
+  String? sessionRestoreError;
+  Timer? _sessionExpiry;
+  int? lastOrderId;
+  String? lastOrderZone;
+  bool loading = false;
+  String? error;
+  bool offlineCache = false;
+  List<Product> products = [];
+  List<String> categories = [];
+  String searchQuery = '';
+  String? selectedCategory;
+  int currentPage = 1;
+  final int pageSize = 24;
+  int totalProducts = 0;
+  int totalPages = 1;
+  int _catalogRequestId = 0;
+
+  final Map<int, int> cart = {};
+  final Map<int, Product> _cartProducts = {};
+
+  int get cartCount => cart.values.fold(0, (a, b) => a + b);
+  double get cartTotal => cart.entries.fold<double>(
+    0, (sum, item) => sum + (_cartProducts[item.key]?.price ?? 0) * item.value,
+  );
+
+  /// Detalle del carrito conservado al cambiar de página del catálogo.
+  List<({Product product, int quantity})> get cartLines => [
+    for (final item in cart.entries)
+      if (_cartProducts[item.key] != null)
+        (product: _cartProducts[item.key]!, quantity: item.value),
+  ];
+
+  Future<void> initialize() async {
+    restoringSession = true;
+    final prefs = await SharedPreferences.getInstance();
+    zone = prefs.getString('zone') ?? 'centro';
+    lastOrderId = prefs.getInt('lastOrderId');
+    lastOrderZone = prefs.getString('lastOrderZone');
+    await restoreSession();
+    await _restoreCart();
+    notifyListeners();
+    await loadCategories();
+    await loadCatalog();
+  }
+
+  /// La identidad restaurada siempre se consulta al servidor, no al rol local.
+  Future<void> restoreSession() async {
+    restoringSession = true;
+    sessionRestoreError = null;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    final savedToken = prefs.getString('token');
+    final savedRole = prefs.getString('role');
+    token = null;
+    role = null;
+    userName = null;
+    if (savedToken == null || savedToken.isEmpty) {
+      lastOrderId = null;
+      lastOrderZone = null;
+      await prefs.remove('lastOrderId');
+      await prefs.remove('lastOrderZone');
+    }
+    if (savedToken != null && savedToken.isNotEmpty) {
+      try {
+        final profile = await api.request('/v1/auth/me', token: savedToken) as Map;
+        final verifiedRole = profile['role']?.toString();
+        if (!const ['cliente', 'repartidor', 'admin'].contains(verifiedRole)) {
+          throw ApiFailure('La cuenta no tiene acceso a este portal.', statusCode: 403);
+        }
+        token = savedToken;
+        role = verifiedRole;
+        userName = profile['nombre']?.toString();
+        _scheduleExpiry(savedToken);
+        await prefs.setString('role', verifiedRole!);
+      } on ApiFailure catch (failure) {
+        if (failure.statusCode == 401 || failure.statusCode == 403) {
+          expiredRole = const ['cliente', 'repartidor', 'admin'].contains(savedRole)
+              ? savedRole : 'cliente';
+          await prefs.remove('token');
+          await prefs.remove('role');
+          await prefs.remove('lastOrderId');
+          await prefs.remove('lastOrderZone');
+          lastOrderId = null;
+          lastOrderZone = null;
+        } else {
+          sessionRestoreError = 'No se pudo verificar la sesión. Revisa tu conexión e inténtalo de nuevo.';
+        }
+      } catch (_) {
+        sessionRestoreError = 'No se pudo verificar la sesión. Revisa tu conexión e inténtalo de nuevo.';
+      }
+    }
+    restoringSession = false;
+    notifyListeners();
+  }
+
+  void _scheduleExpiry(String value) {
+    _sessionExpiry?.cancel();
+    try {
+      final parts = value.split('.');
+      if (parts.length != 3) return;
+      final payload = jsonDecode(utf8.decode(base64Url.decode(base64Url.normalize(parts[1])))) as Map;
+      final exp = payload['exp'];
+      if (exp is! num) return;
+      final remaining = DateTime.fromMillisecondsSinceEpoch(exp.toInt() * 1000, isUtc: true)
+          .difference(DateTime.now().toUtc());
+      if (remaining <= Duration.zero) {
+        scheduleMicrotask(() { if (token == value) signOut(expired: true); });
+      } else {
+        _sessionExpiry = Timer(remaining, () { if (token == value) signOut(expired: true); });
+      }
+    } catch (_) {
+      // La autorización siempre la valida el backend, incluso sin temporizador.
+    }
+  }
+
+  @override
+  void dispose() {
+    _sessionExpiry?.cancel();
+    api.onUnauthorized = null;
+    super.dispose();
+  }
+
+  Future<void> setZone(String selected) async {
+    if (!['norte','centro','sur'].contains(selected)) return;
+    zone = selected;
+    cart.clear();
+    _cartProducts.clear();
+    await _persistCart();
+    searchQuery = '';
+    selectedCategory = null;
+    currentPage = 1;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('zone', zone);
+    notifyListeners();
+    await loadCategories();
+    await loadCatalog();
+  }
+
+  Future<void> loadCategories() async {
+    try {
+      final response = await api.request('/v1/categories?zona=$zone')
+          as Map<String, dynamic>;
+      categories = (response['categories'] as List)
+          .map((entry) => (entry as Map)['nombre'].toString()).toList();
+      notifyListeners();
+    } catch (_) {
+      // El catálogo sigue disponible aunque falle la consulta de categorías.
+      categories = [];
+      notifyListeners();
+    }
+  }
+
+  Future<void> searchProducts(String term) async {
+    searchQuery = term.trim();
+    currentPage = 1;
+    await loadCatalog();
+  }
+
+  Future<void> selectCategory(String? category) async {
+    selectedCategory = category;
+    currentPage = 1;
+    await loadCatalog();
+  }
+
+  Future<void> goToPage(int page) async {
+    if (page < 1 || page > totalPages || page == currentPage) return;
+    currentPage = page;
+    await loadCatalog();
+  }
+
+  Future<void> loadCatalog() async {
+    final requestId = ++_catalogRequestId;
+    final requestedZone = zone;
+    final requestedSearch = searchQuery;
+    final requestedCategory = selectedCategory;
+    final requestedPage = currentPage;
+    loading = true;
+    error = null;
+    notifyListeners();
+    final parameters = <String, String>{
+      'zona': requestedZone,
+      'page': requestedPage.toString(),
+      'page_size': pageSize.toString(),
+      if (requestedSearch.isNotEmpty) 'q': requestedSearch,
+      if (requestedCategory != null) 'categoria': requestedCategory,
+    };
+    final query = Uri(queryParameters: parameters).query;
+    try {
+      final response = await api.request('/v1/products?$query')
+          as Map<String, dynamic>;
+      if (requestId != _catalogRequestId) return;
+      products = (response['products'] as List)
+          .map((entry) =>
+              Product.fromJson(Map<String, dynamic>.from(entry as Map)))
+          .toList();
+      final pagination = response['pagination'] as Map;
+      totalProducts = (pagination['total'] as num).toInt();
+      totalPages = (pagination['total_pages'] as num).toInt();
+      for (final product in products) {
+        if (cart.containsKey(product.id)) _cartProducts[product.id] = product;
+      }
+      // Solo la primera página, sin filtros, se conserva para uso sin red.
+      if (requestedPage == 1 &&
+          requestedSearch.isEmpty &&
+          requestedCategory == null) {
+        try {
+          await cache.saveProductCache(
+              requestedZone, jsonEncode(response['products']));
+        } catch (_) {
+          // Un fallo de almacenamiento local no invalida la respuesta de la API.
+        }
+      }
+      offlineCache = false;
+    } catch (e) {
+      if (requestId != _catalogRequestId) return;
+      String? saved;
+      try {
+        saved = await cache.readProductCache(requestedZone);
+      } catch (_) {
+        // El almacenamiento no disponible debe mostrar el error de conexión.
+      }
+      if (requestId != _catalogRequestId) return;
+      if (saved != null) {
+        products = (jsonDecode(saved) as List)
+            .map((entry) =>
+                Product.fromJson(Map<String, dynamic>.from(entry as Map)))
+            .toList();
+        searchQuery = '';
+        selectedCategory = null;
+        currentPage = 1;
+        totalProducts = products.length;
+        totalPages = 1;
+        offlineCache = true;
+        error = 'Sin conexión: catálogo guardado. Compras deshabilitadas.';
+      } else {
+        products = [];
+        totalProducts = 0;
+        totalPages = 1;
+        offlineCache = true;
+        error = e.toString();
+      }
+    } finally {
+      if (requestId == _catalogRequestId) {
+        loading = false;
+        notifyListeners();
+      }
+    }
+  }
+
+  /// Recupera el carrito guardado en el dispositivo tras cerrar la app.
+  Future<void> _restoreCart() async {
+    try {
+      final saved = await cache.readCart();
+      if (saved == null || saved.zone != zone) return;
+      for (final line in (jsonDecode(saved.lines) as List)) {
+        final entry = Map<String, dynamic>.from(line as Map);
+        final product =
+            Product.fromJson(Map<String, dynamic>.from(entry['product'] as Map));
+        cart[product.id] = (entry['quantity'] as num).toInt();
+        _cartProducts[product.id] = product;
+      }
+    } catch (_) {
+      // Un carrito local dañado no debe impedir el arranque.
+      cart.clear();
+      _cartProducts.clear();
+    }
+  }
+
+  Future<void> _persistCart() async {
+    try {
+      if (cart.isEmpty) {
+        await cache.clearCart();
+      } else {
+        await cache.saveCart(zone, jsonEncode([
+          for (final line in cartLines)
+            {'product': line.product.toJson(), 'quantity': line.quantity},
+        ]));
+      }
+    } catch (_) {
+      // El carrito sigue en memoria aunque falle el almacenamiento local.
+    }
+  }
+
+  /// Ciclo de vida: al volver al primer plano se revalida sesión y catálogo.
+  Future<void> onAppResumed() async {
+    if (token != null) await restoreSession();
+    if (offlineCache) await loadCatalog();
+  }
+
+  /// Ciclo de vida: antes de pasar a segundo plano se asegura el carrito.
+  Future<void> onAppPaused() => _persistCart();
+
+  void addToCart(Product p) {
+    final current = cart[p.id] ?? 0;
+    if (current >= p.stock || current >= 20) {
+      error = current >= 20
+        ? 'Máximo 20 unidades por producto en un pedido.'
+        : 'No hay más unidades disponibles en el catálogo.';
+    } else {
+      cart[p.id] = current + 1;
+      _cartProducts[p.id] = p;
+      error = null;
+      _persistCart();
+    }
+    notifyListeners();
+  }
+
+  void removeFromCart(int productId) {
+    final qty = cart[productId] ?? 0;
+    if (qty <= 1) {
+      cart.remove(productId);
+      _cartProducts.remove(productId);
+    } else {
+      cart[productId] = qty - 1;
+    }
+    _persistCart();
+    notifyListeners();
+  }
+
+  Future<void> signIn(String email, String password,
+      {String? name, String expectedRole = 'cliente'}) async {
+    loading = true;
+    error = null;
+    notifyListeners();
+    try {
+      final data = await api.request(name == null ? '/v1/auth/login' : '/v1/auth/register',
+        method: 'POST', body: {if (name != null) 'nombre': name,
+          'email': email, 'password': password}) as Map<String, dynamic>;
+      final signedRole = data['role'] as String;
+      if (signedRole != expectedRole) {
+        throw ApiFailure(expectedRole == 'repartidor'
+          ? 'Esta cuenta no está habilitada como repartidor. '
+            'Ingresa con una cuenta de reparto asignada por administración.'
+          : expectedRole == 'admin'
+            ? 'Esta cuenta no tiene permisos de administrador.'
+            : 'Esta cuenta pertenece al personal. '
+              'Ingresa desde el acceso de tu función.');
+      }
+      token = data['token'] as String;
+      role = signedRole;
+      expiredRole = null;
+      _scheduleExpiry(token!);
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('token', token!);
+      await prefs.setString('role', role!);
+    } catch (e) {
+      error = e.toString();
+      rethrow;
+    } finally {
+      loading = false;
+      notifyListeners();
+    }
+  }
+
+  void dismissExpiredSession() {
+    expiredRole = null;
+    notifyListeners();
+  }
+
+  Future<void> signOut({bool expired = false}) async {
+    _sessionExpiry?.cancel();
+    expiredRole = expired ? (role ?? 'cliente') : null;
+    token = null;
+    role = null;
+    userName = null;
+    sessionRestoreError = null;
+    cart.clear();
+    _cartProducts.clear();
+    _persistCart();
+    lastOrderId = null;
+    lastOrderZone = null;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove('token');
+    await prefs.remove('role');
+    await prefs.remove('lastOrderId');
+    await prefs.remove('lastOrderZone');
+  }
+
+  Future<int> checkout() async {
+    if (token == null) throw ApiFailure('Inicia sesión para comprar.');
+    if (cart.isEmpty) throw ApiFailure('Carrito vacío.');
+    if (offlineCache) throw ApiFailure('Necesitas conexión para confirmar.');
+    loading = true;
+    error = null;
+    notifyListeners();
+    try {
+      final data = await api.request('/v1/orders', method: 'POST', token: token,
+        body: {'zona': zone, 'sucursal_id': 1,
+          'items': cart.entries.map((e) => {'producto_id': e.key,'cantidad': e.value}).toList()})
+        as Map<String, dynamic>;
+      lastOrderId = (data['id'] as num).toInt();
+      lastOrderZone = zone;
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setInt('lastOrderId', lastOrderId!);
+      await prefs.setString('lastOrderZone', zone);
+      cart.clear();
+      _cartProducts.clear();
+      await _persistCart();
+      await loadCatalog();
+      return lastOrderId!;
+    } catch (e) {
+      error = e.toString();
+      rethrow;
+    } finally {
+      loading = false;
+      notifyListeners();
+    }
+  }
+}

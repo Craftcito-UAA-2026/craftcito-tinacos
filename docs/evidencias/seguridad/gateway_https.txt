@@ -1,0 +1,27 @@
+# Verificación del gateway HTTPS — 2026-11-29T10:43:21-06:00
+--- GET https://localhost:8443/api/health
+{"service":"craftcito-api","postgres":{"norte":true,"centro":true,"sur":true},"ready":true}
+--- HTTP 8080 redirige a HTTPS
+301 -> https://localhost:8443/
+--- Cabeceras de seguridad
+HTTP/1.1 200 OK
+Server: nginx
+Strict-Transport-Security: max-age=31536000
+X-Content-Type-Options: nosniff
+X-Frame-Options: DENY
+Referrer-Policy: no-referrer
+Permissions-Policy: camera=(self), geolocation=()
+--- App web servida (mismo origen)
+<title>craftcito_app
+--- OpenAPI
+docs: 200
+{"openapi":"3.1.0","info":{"title":"Craftcito — tienda de materiales hidráulicos","description":"
+--- Certificado presentado
+--- TLS 1.1 forzado (debe fallar)
+000
+rechazado (exit 35)
+--- Certificado sin CA de confianza (debe fallar)
+000
+rechazado (exit 60)
+--- 12 intentos de login seguidos (límite 5/min + ráfaga 5)
+401 401 401 401 401 401 429 429 429 429 429 429 

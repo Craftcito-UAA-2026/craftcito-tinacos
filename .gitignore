@@ -1,0 +1,34 @@
+.env
+.env.*
+!.env.example
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+htmlcov/
+.venv/
+.idea/
+.vscode/
+.DS_Store
+.dart_tool/
+.flutter-plugins*
+build/
+**/android/local.properties
+**/windows/flutter/ephemeral/
+**/linux/flutter/ephemeral/
+**/web/.last_build_id
+*.pem
+*.key
+*.p12
+*.pfx
+*.log
+runtime/
+outputs/
+backups/
+
+# Certificados y llaves TLS locales
+infra/tls/certs/
+# Evidencias generadas por scripts pueden incluir datos de prueba: revisar antes de versionar
+
+# Entregables compilados (APK, Windows, web)
+dist/

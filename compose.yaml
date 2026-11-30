@@ -1,0 +1,104 @@
+name: craftcito
+x-pg-env: &pg-env
+  POSTGRES_DB: tinacos_db
+  POSTGRES_USER: ${DB_USER:?Define DB_USER en .env}
+  POSTGRES_PASSWORD: ${DB_PASSWORD:?Define DB_PASSWORD en .env}
+x-pg-health: &pg-health
+  test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+  interval: 5s
+  timeout: 5s
+  retries: 20
+services:
+  pg_norte:
+    image: postgres:16-alpine
+    environment: *pg-env
+    volumes:
+      - db_norte:/var/lib/postgresql/data
+      - ./database/001_schema.sql:/docker-entrypoint-initdb.d/001_schema.sql:ro
+    ports: ["127.0.0.1:5433:5432"]
+    healthcheck: *pg-health
+    networks: [datos]
+  pg_centro:
+    image: postgres:16-alpine
+    environment: *pg-env
+    volumes:
+      - db_centro:/var/lib/postgresql/data
+      - ./database/001_schema.sql:/docker-entrypoint-initdb.d/001_schema.sql:ro
+    ports: ["127.0.0.1:5434:5432"]
+    healthcheck: *pg-health
+    networks: [datos]
+  pg_sur:
+    image: postgres:16-alpine
+    environment: *pg-env
+    volumes:
+      - db_sur:/var/lib/postgresql/data
+      - ./database/001_schema.sql:/docker-entrypoint-initdb.d/001_schema.sql:ro
+    ports: ["127.0.0.1:5435:5432"]
+    healthcheck: *pg-health
+    networks: [datos]
+  mongo:
+    image: mongo:7
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_USER:?Define MONGO_USER en .env}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_PASSWORD:?Define MONGO_PASSWORD en .env}
+    volumes: [mongo_data:/data/db]
+    ports: ["127.0.0.1:27018:27017"]
+    networks: [datos]
+  mongo_worker:
+    build: ./backend
+    env_file: [.env]
+    environment:
+      DB_NORTE_HOST: pg_norte
+      DB_CENTRO_HOST: pg_centro
+      DB_SUR_HOST: pg_sur
+      DB_PORT: "5432"
+      MONGO_HOST: mongo
+    depends_on:
+      pg_norte: {condition: service_healthy}
+      pg_centro: {condition: service_healthy}
+      pg_sur: {condition: service_healthy}
+      mongo: {condition: service_started}
+    command: ["python", "-m", "scripts.dispatch_outbox"]
+    networks: [datos]
+  api:
+    build: ./backend
+    env_file: [.env]
+    environment:
+      DB_NORTE_HOST: pg_norte
+      DB_CENTRO_HOST: pg_centro
+      DB_SUR_HOST: pg_sur
+      DB_PORT: "5432"
+      MONGO_HOST: mongo
+    depends_on:
+      pg_norte: {condition: service_healthy}
+      pg_centro: {condition: service_healthy}
+      pg_sur: {condition: service_healthy}
+    # Migraciones y semilla con la cuenta administrativa; la API atiende con la
+    # cuenta de servicio sin DDL (requiere scripts/aplicar_seguridad_bd.sh una vez).
+    command: ["sh", "-c", "python -m scripts.migrate_roles && python -m app.seed && DB_USER=$${DB_APP_USER:-$$DB_USER} DB_PASSWORD=$${DB_APP_PASSWORD:-$$DB_PASSWORD} exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --root-path /api --proxy-headers --forwarded-allow-ips=*"]
+    ports: ["127.0.0.1:8000:8000"]
+    volumes: [evidence_data:/app/runtime/evidence]
+    networks: [datos]
+  gateway:
+    image: nginx:1.27-alpine
+    depends_on: [api]
+    volumes:
+      - ./infra/gateway/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./infra/gateway/proxy_comun.conf:/etc/nginx/proxy_comun.conf:ro
+      - ./infra/tls/certs/servidor.crt:/etc/nginx/certs/servidor.crt:ro
+      - ./infra/tls/certs/servidor.key:/etc/nginx/certs/servidor.key:ro
+      - ./mobile/craftcito_app/build/web:/usr/share/nginx/html:ro
+      - bitacoras_gateway:/var/log/nginx
+    # Único servicio publicado hacia la red local (HTTPS). La API queda en loopback.
+    ports: ["8443:443", "8080:80"]
+    networks: [datos]
+volumes:
+  bitacoras_gateway:
+  db_norte:
+  db_centro:
+  db_sur:
+  mongo_data:
+  evidence_data:
+networks:
+  datos:
+    driver: bridge

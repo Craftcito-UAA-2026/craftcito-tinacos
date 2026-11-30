@@ -1,0 +1,36 @@
+{
+  "generado_en": "2026-11-29T22:14:18.946810+00:00",
+  "lineas_vendidas": 157701,
+  "importe_total": 266492991.8,
+  "top_productos": {
+    "Medidor de agua 2 pulg": 669,
+    "Manguera de succión 3/4 pulg rollo 50 m": 659,
+    "Tapón PPR 32 mm termofusión": 652,
+    "Conector flexible 1/2 pulg": 651,
+    "Tubo PVC hidráulico 1 1/4 pulg cédula 40, 6 m": 647
+  },
+  "ventas_por_zona": {
+    "centro": 120455436.9,
+    "norte": 79734012.7,
+    "sur": 66303542.2
+  },
+  "ventas_por_mes": {
+    "2026-01": 24813134.7,
+    "2026-02": 22383700.05,
+    "2026-03": 25134051.85,
+    "2026-04": 24253845.7,
+    "2026-05": 24860175.75,
+    "2026-06": 24543166.1,
+    "2026-07": 24745011.15,
+    "2026-08": 25058319.9,
+    "2026-09": 25312941.5,
+    "2026-10": 24941070.15,
+    "2026-11": 20447574.95
+  },
+  "productos_en_escasez": 31,
+  "minutos_entrega_por_zona": {
+    "centro": 57.7,
+    "norte": 77.4,
+    "sur": 94.8
+  }
+}

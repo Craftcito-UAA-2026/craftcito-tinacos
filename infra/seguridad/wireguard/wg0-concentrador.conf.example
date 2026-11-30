@@ -1,0 +1,22 @@
+# Concentrador WireGuard (equipo local). NAT: solo este equipo publica el
+# puerto UDP 51820 en el router; los nodos de BD no exponen puertos a Internet.
+[Interface]
+Address = 10.8.0.1/24
+PrivateKey = <LLAVE_PRIVADA_DEL_CONCENTRADOR>
+ListenPort = 51820
+
+[Peer]  # pg_norte
+PublicKey = <LLAVE_PUBLICA_PG_NORTE>
+AllowedIPs = 10.8.0.11/32
+
+[Peer]  # pg_centro
+PublicKey = <LLAVE_PUBLICA_PG_CENTRO>
+AllowedIPs = 10.8.0.12/32
+
+[Peer]  # pg_sur
+PublicKey = <LLAVE_PUBLICA_PG_SUR>
+AllowedIPs = 10.8.0.13/32
+
+[Peer]  # laptop de administración (SSH solo por aquí)
+PublicKey = <LLAVE_PUBLICA_ADMIN>
+AllowedIPs = 10.8.0.50/32

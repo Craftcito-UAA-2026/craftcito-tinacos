@@ -1,0 +1,14 @@
+flowchart TB
+    A[Flutter Android, web y escritorio] -->|API HTTP local / HTTPS futuro| B[FastAPI + autenticación]
+    B -->|zona norte| N[(PostgreSQL Norte)]
+    B -->|zona centro + usuarios| C[(PostgreSQL Centro)]
+    B -->|zona sur| S[(PostgreSQL Sur)]
+    N --> O[Outbox de eventos por zona]
+    C --> O
+    S --> O
+    O --> W[Worker PyMongo con reintentos]
+    W --> M[(MongoDB analítico)]
+    SEC[Firewall / SSH / VPN / TLS / IDS pendientes] -.protege.- B
+    SEC -.protege.- N
+    SEC -.protege.- C
+    SEC -.protege.- S

@@ -1,0 +1,6 @@
+sku,nombre,precio,existencias
+TIN-1100,Tinaco de 1100 litros,"$2,899.00",5
+TIN-750,Tinaco 750 litros,"$2,199.00",7
+ACC-001,Flotador universal,$179.00,12
+TIN-1100,Tinaco duplicado,"$2,899.00",5
+INV-01,Producto incorrecto,ERROR,-2
