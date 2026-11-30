@@ -90,7 +90,8 @@ def control(body: ControlInput, _: dict = Depends(require_admin)):
         creado = motor.generar_pedido()
         if creado is None:
             raise HTTPException(409, "No se pudo generar el pedido (sin existencias)")
-        return {"pedido": creado}
+        # El código de entrega es del cliente: administración no lo recibe.
+        return {"pedido": {k: v for k, v in creado.items() if k != "codigo_entrega"}}
     if body.accion == "cerrar_calle":
         return {"cerrada": motor.cerrar_calle()}
     if body.accion == "abrir_calles":

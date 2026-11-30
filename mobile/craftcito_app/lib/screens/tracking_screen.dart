@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 
 import '../design/design_system.dart';
 import '../design/reduced_motion.dart';
+import '../sim/order_tracking_sim.dart';
 import '../state/app_state.dart';
 
 /// Minutos estimados de entrega con el pedido recién asignado (dato ilustrativo).
@@ -69,7 +70,8 @@ class _TrackingScreenState extends State<TrackingScreen> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) => fetch());
-    timer = Timer.periodic(const Duration(seconds: 3), (_) => fetch());
+    // Cada 1.5 s: el mapa interpola entre lecturas para que el movimiento sea continuo.
+    timer = Timer.periodic(const Duration(milliseconds: 1500), (_) => fetch());
   }
 
   Future<void> fetch() async {
@@ -95,6 +97,35 @@ class _TrackingScreenState extends State<TrackingScreen> {
     }
   }
 
+  bool _cancelling = false;
+
+  Future<void> _cancel() async {
+    final state = context.read<AppState>();
+    final ok = await showDialog<bool>(context: context, builder: (dialog) => AlertDialog(
+      title: const Text('¿Cancelar el pedido?'),
+      content: const Text('Solo es posible mientras ningún repartidor lo haya aceptado. '
+        'Las existencias regresan a la sucursal.'),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(dialog, false), child: const Text('No')),
+        FilledButton(onPressed: () => Navigator.pop(dialog, true), child: const Text('Sí, cancelar')),
+      ],
+    ));
+    if (ok != true || !mounted) return;
+    setState(() => _cancelling = true);
+    try {
+      await state.api.request('/v1/orders/${state.lastOrderZone}/${state.lastOrderId}/cancel',
+        method: 'POST', token: state.token);
+      await state.loadCatalog();
+      await fetch();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
+      }
+    } finally {
+      if (mounted) setState(() => _cancelling = false);
+    }
+  }
+
   static LatLng? _driverOf(Map<String, dynamic>? data) {
     final latitude = (data?['latitude'] as num?)?.toDouble();
     final longitude = (data?['longitude'] as num?)?.toDouble();
@@ -116,6 +147,16 @@ class _TrackingScreenState extends State<TrackingScreen> {
     }
     if (state.token == null) {
       return const _EmptyTracking(icon: Icons.lock_outline_rounded, text: 'Inicia sesión para seguir tu pedido.');
+    }
+    final sim = tracking?['sim'];
+    if (sim is Map) {
+      final map = state.simMap;
+      if (map == null) {
+        state.ensureSimMap();
+      } else {
+        return SimOrderTracking(sim: Map<String, dynamic>.from(sim), map: map, onRefresh: fetch,
+          onCancel: _cancel, cancelling: _cancelling);
+      }
     }
     final route = (tracking?['route'] as List?)?.map((e) {
       final point = Map<String, dynamic>.from(e as Map);

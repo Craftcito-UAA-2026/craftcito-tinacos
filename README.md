@@ -211,6 +211,7 @@ Cobertura medida el 29-nov-2026: **93 %** (CI exige ≥60 % con `--cov-fail-unde
 
 ## 7. Materias, evidencias y pendientes
 
+- [Simulador de entregas](docs/SIMULADOR_ENTREGAS.md) — repartidores ficticios sobre pedidos reales: motor, endpoints, datos y límites.
 - [Entrega 1: documentos técnicos (Issues #1–#7)](docs/entrega1/README.md) — propuesta, modelo ER, fragmentación, CAP, MongoDB, bosquejos Flutter y riesgos CIA.
 - [Ingeniería de Datos](docs/data/DECISIONES.md) — esquema, trigger, fragmentación, outbox, pendientes de réplicas, fallos y cifrado.
 - [Python](backend/README.md) — FastAPI, POO, JSON/CSV, pytest, pandas, Matplotlib.

@@ -6,6 +6,7 @@ import '../state/app_state.dart';
 import '../design/design_system.dart';
 import '../design/money.dart';
 import '../design/reduced_motion.dart';
+import '../sim/delivery_picker.dart';
 import 'login_dialog.dart';
 import 'product_identity.dart';
 
@@ -213,6 +214,10 @@ class _CartDetailsState extends State<_CartDetails> {
                     icon: const Icon(Icons.add_circle_outline)),
                 ]),
               ),
+            if (items.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              const DeliveryPicker(),
+            ],
             const Divider(height: 25),
             Row(mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [

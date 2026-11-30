@@ -175,8 +175,9 @@ def test_flujo_completo_con_motor_y_repositorio_real(client):
 
         flota = client.get("/v1/sim/flota", headers=_auth(admin)).json()
         assert flota["indicadores"]["entregados"] >= 1
-        assert client.post("/v1/sim/control", headers=_auth(admin),
-                           json={"accion": "generar_pedido"}).status_code == 200
+        generado = client.post("/v1/sim/control", headers=_auth(admin), json={"accion": "generar_pedido"})
+        assert generado.status_code == 200
+        assert "codigo_entrega" not in generado.json()["pedido"]   # el código es solo del cliente
         assert client.post("/v1/sim/control", headers=_auth(admin),
                            json={"accion": "velocidad", "valor": 45}).status_code == 422
         assert client.post("/v1/sim/control", headers=_auth(admin),
