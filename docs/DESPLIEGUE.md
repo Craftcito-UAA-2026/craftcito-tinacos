@@ -92,11 +92,16 @@ reiniciar la API.
 - Captura de `ufw status verbose`, `wg show`, `fail2ban-client status sshd` y del certificado válido en el navegador.
 - Guardar todo en `docs/evidencias/seguridad/produccion/` con fecha.
 
+## Pendiente de verificar
+
+- **El despliegue real no se ha probado**: esta guía y `compose.produccion.yaml` se validaron con `docker compose config`, no en una VM con dominio y certificado reales.
+- **TLS de PostgreSQL**: los contenedores aún no tienen certificado de servidor. Dentro de una sola VM el tráfico va por la red privada de Docker; hacia la réplica remota viaja por WireGuard. Para exigir TLS verificado falta emitir certificados, activar `ssl=on` en PostgreSQL y usar `DB_SSLMODE=verify-full`.
+
 ## Variables nuevas de configuración
 
 | Variable | Para qué |
 |---|---|
 | `ENTORNO=produccion` | Sin `/docs`, CORS estricto (lo pone `compose.produccion.yaml`) |
-| `DB_SSLMODE=require` | Obliga TLS hacia PostgreSQL cuando la base está en otra máquina o es un servicio administrado |
+| `DB_SSLMODE=require` | Obliga TLS hacia PostgreSQL cuando la base está en otra máquina o es un servicio administrado. **Cifra, pero no verifica la identidad del servidor**: para eso hace falta `verify-full` con el certificado de la CA (`sslrootcert`), pendiente de configurar y probar |
 | `DB_<ZONA>_URL` / `MONGO_URL` | Cadena completa si alguna base se mueve a un servicio administrado |
 | `LIMITE_LOGIN_POR_MINUTO`, `LIMITE_FALLOS_CUENTA` | Ajustar los límites de intentos (por defecto 5 y 10) |
