@@ -13,4 +13,5 @@ paths = [
 ]
 regexes = [
   '''ContrasenaDePrueba123''',
+  '''token\.falso\.x''',   # token inválido a propósito en scripts/verificar_cabeceras.sh
 ]
