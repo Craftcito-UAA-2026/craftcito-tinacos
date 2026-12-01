@@ -7,6 +7,7 @@ import '../sim/sim_map.dart';
 import '../models/product.dart';
 import '../services/api_client.dart';
 import '../services/cache.dart' as cache;
+import '../services/token_store.dart';
 
 class AppState extends ChangeNotifier {
   final ApiClient api;
@@ -81,7 +82,7 @@ class AppState extends ChangeNotifier {
     sessionRestoreError = null;
     notifyListeners();
     final prefs = await SharedPreferences.getInstance();
-    final savedToken = prefs.getString('token');
+    final savedToken = await TokenStore.read();
     final savedRole = prefs.getString('role');
     token = null;
     role = null;
@@ -108,7 +109,7 @@ class AppState extends ChangeNotifier {
         if (failure.statusCode == 401 || failure.statusCode == 403) {
           expiredRole = const ['cliente', 'repartidor', 'admin'].contains(savedRole)
               ? savedRole : 'cliente';
-          await prefs.remove('token');
+          await TokenStore.delete();
           await prefs.remove('role');
           await prefs.remove('lastOrderId');
           await prefs.remove('lastOrderZone');
@@ -373,7 +374,7 @@ class AppState extends ChangeNotifier {
       expiredRole = null;
       _scheduleExpiry(token!);
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setString('token', token!);
+      await TokenStore.write(token!);
       await prefs.setString('role', role!);
     } catch (e) {
       error = e.toString();
@@ -403,7 +404,7 @@ class AppState extends ChangeNotifier {
     lastOrderZone = null;
     notifyListeners();
     final prefs = await SharedPreferences.getInstance();
-    await prefs.remove('token');
+    await TokenStore.delete();
     await prefs.remove('role');
     await prefs.remove('lastOrderId');
     await prefs.remove('lastOrderZone');

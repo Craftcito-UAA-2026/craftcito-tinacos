@@ -7,6 +7,11 @@ import os
 
 import pytest
 
+# Las pruebas hacen muchos inicios de sesión desde la misma IP ("testclient"):
+# el límite real se prueba aparte en test_seguridad_internet.py.
+os.environ.setdefault("LIMITE_LOGIN_POR_MINUTO", "100000")
+os.environ.setdefault("LIMITE_FALLOS_CUENTA", "100000")
+
 TEST_ENV = {
     "DB_USER": os.getenv("TEST_DB_USER", "craftcito_test"),
     "DB_PASSWORD": os.getenv("TEST_DB_PASSWORD", "solo_pruebas_locales"),

@@ -1,0 +1,31 @@
+# Producción en la VM pública. Se combina con compose.yaml:
+#   docker compose -f compose.yaml -f compose.produccion.yaml --env-file .env up -d --build
+#
+# - Solo el gateway escucha en internet (80 → redirige a 443; 443 con certificado
+#   de Let's Encrypt). API, PostgreSQL y MongoDB quedan sin puertos publicados.
+# - La API corre en modo producción: sin /docs, CORS solo HTTPS y límite de intentos.
+# Requiere: DOMINIO y CORS_ORIGINS en .env (ver docs/DESPLIEGUE.md).
+services:
+  api:
+    ports: !reset []
+    environment:
+      ENTORNO: produccion
+      CORS_ORIGINS: ${CORS_ORIGINS:?Define CORS_ORIGINS=https://tu-app.vercel.app en .env}
+  pg_norte:
+    ports: !reset []
+  pg_centro:
+    ports: !reset []
+  pg_sur:
+    ports: !reset []
+  mongo:
+    ports: !reset []
+  gateway:
+    ports: !override ["80:80", "443:443"]
+    volumes: !override
+      - ./infra/gateway/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./infra/gateway/proxy_comun.conf:/etc/nginx/proxy_comun.conf:ro
+      - /etc/letsencrypt/live/${DOMINIO:?Define DOMINIO en .env}/fullchain.pem:/etc/nginx/certs/servidor.crt:ro
+      - /etc/letsencrypt/live/${DOMINIO}/privkey.pem:/etc/nginx/certs/servidor.key:ro
+      - ./mobile/craftcito_app/build/web:/usr/share/nginx/html:ro
+      - bitacoras_gateway:/var/log/nginx
+    restart: unless-stopped
