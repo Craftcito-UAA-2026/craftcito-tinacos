@@ -32,3 +32,4 @@ infra/tls/certs/
 
 # Entregables compilados (APK, Windows, web)
 dist/
+.validar_gateway_tmp/
