@@ -15,6 +15,11 @@ No se usaron credenciales ni pruebas activas de explotación. ZAP corrió en mod
 | `nmap_control_scanme.txt` | nmap 7.95, mismos puertos dudosos | `scanme.nmap.org` (control) |
 | `zap_api.html` / `zap_api.md` | OWASP ZAP baseline | `https://craftcito.duckdns.org/api/health` |
 | `zap_web.html` / `zap_web.md` | OWASP ZAP baseline | `https://craftcito.vercel.app/` |
+| `cabeceras_antes_de_corregir.txt` | `scripts/verificar_cabeceras.sh` (GET/HEAD/OPTIONS) | API y web: cabeceras, CORS, 401 sin token |
+| `main_dart_js_marcas_tiempo.txt` | Análisis de las «marcas de tiempo» (ZAP 10096) | `main.dart.js` publicado |
+
+La matriz completa de hallazgos (incluida la sesión ZAP GUI y el nmap de 14 puertos que hizo el equipo)
+está en [`docs/security/AUDITORIA_PRODUCCION_2026-12-01.md`](../../../../security/AUDITORIA_PRODUCCION_2026-12-01.md).
 
 ## 1. Puertos expuestos (nmap)
 
@@ -43,6 +48,11 @@ Azure, que esos cuatro puertos no están publicados. También falta escanear 518
 Sin hallazgos de riesgo **alto**.
 
 ## 3. Pendiente
+
+> **Actualización (misma fecha, más tarde):** la diferencia de `nginx.conf` ya está resuelta en la
+> rama `feature/auditoria-produccion-entrega-final`. Cada entorno monta su propio archivo de
+> redirección (`infra/gateway/redireccion_local.conf` o `redireccion_produccion.conf`); ver
+> `docs/infra/OPERACION_PRODUCCION.md` §5.1 antes del `git pull` en el servidor.
 
 - **Aplicar la corrección en el servidor y repetir ZAP** contra la API. La evidencia corregida
   debe quedar con nueva fecha.

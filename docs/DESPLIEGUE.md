@@ -99,6 +99,13 @@ reconstruir solo la API, migraciones aditivas y carga idempotente del catálogo)
 [`CATALOGO_INVENTARIO.md`, sección 7](CATALOGO_INVENTARIO.md#7-actualizar-producción-sin-perder-información).
 No uses `docker compose down -v` ni reemplaces el `.env` de producción.
 
+Desde el 2026-12-01 la guía de operación es [`infra/OPERACION_PRODUCCION.md`](infra/OPERACION_PRODUCCION.md):
+arquitectura actual, recuperación automática, certificado, respaldos con prueba de restauración,
+actualización controlada (`scripts/actualizar_produccion.sh`) y rollback. La auditoría de seguridad está
+en [`security/AUDITORIA_PRODUCCION_2026-12-01.md`](security/AUDITORIA_PRODUCCION_2026-12-01.md), la
+réplica remota en [`infra/REPLICACION_REMOTA.md`](infra/REPLICACION_REMOTA.md) y el CI/CD en
+[`infra/CI_CD.md`](infra/CI_CD.md).
+
 ## Pendiente de verificar
 
 - **El despliegue real no se ha probado**: esta guía y `compose.produccion.yaml` se validaron con `docker compose config`, no en una VM con dominio y certificado reales.
