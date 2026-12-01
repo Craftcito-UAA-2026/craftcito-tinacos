@@ -49,4 +49,5 @@ jobs:
             infra/certbot/*.sh infra/replicacion_remota/primario.sh
       - name: Búsqueda de secretos (gitleaks, historial completo)
         run: |
-          docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:v8.21.2 detect --source /repo --config /repo/.gitleaks.toml --redact --no-banner
+          # Mismo UID que el checkout: si no, git rechaza el repo ("dubious ownership").
+          docker run --rm -u "$(id -u):$(id -g)" -v "$PWD:/repo" zricethezav/gitleaks:v8.21.2 detect --source /repo --config /repo/.gitleaks.toml --redact --no-banner
