@@ -1,0 +1,16 @@
+# Reglas por defecto de gitleaks + excepciones revisadas a mano (2026-12-01).
+# Solo se exceptúan valores de PRUEBA; cualquier otro hallazgo debe investigarse.
+title = "Craftcito"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Contraseñas de fixtures, marcador de .env.example y demo de tcpdump"
+paths = [
+  '''^backend/tests/''',
+  '''^\.env\.example$''',
+]
+regexes = [
+  '''ContrasenaDePrueba123''',
+]
