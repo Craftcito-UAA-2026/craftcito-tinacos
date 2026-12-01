@@ -1,0 +1,20 @@
+# La imagen solo necesita app/, scripts/, samples/ y requirements.txt.
+# Nunca copiar secretos, entornos virtuales ni datos de ejecución (evidencias,
+# llaves, bitácoras) que existan en la máquina donde se construye.
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+.venv/
+venv/
+runtime/
+tests/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+__pycache__/
+*.py[cod]
+*.log
