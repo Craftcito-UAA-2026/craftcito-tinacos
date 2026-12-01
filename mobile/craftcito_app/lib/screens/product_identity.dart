@@ -1,14 +1,19 @@
 import 'package:flutter/material.dart';
 import '../models/product.dart';
+import 'product_image.dart';
 
-/// Representación tipográfica hasta disponer de fotos verificadas por SKU.
+/// Ilustración del SKU; si no hay, representación tipográfica de respaldo.
 class ProductIdentity extends StatelessWidget {
   const ProductIdentity({super.key, required this.product, this.compact = false});
   final Product product;
   final bool compact;
 
   @override
-  Widget build(BuildContext context) => Container(
+  Widget build(BuildContext context) => product.assetImage != null
+      ? ProductImage(product: product, fallback: _typographic())
+      : _typographic();
+
+  Widget _typographic() => Container(
     color: const Color(0xFFE3F6F3),
     padding: EdgeInsets.all(compact ? 6 : 14),
     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
