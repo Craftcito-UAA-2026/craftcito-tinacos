@@ -142,11 +142,11 @@ def guardar_en_mongo(resumen: dict) -> str | None:
     from pymongo import MongoClient
     from pymongo.errors import PyMongoError
 
-    from app.config import mongo_uri
+    from app.config import mongo_db, mongo_uri
 
     client = MongoClient(mongo_uri(), serverSelectionTimeoutMS=3000)
     try:
-        resultado = client["craftcito_analitica"]["reportes_ventas"].insert_one(dict(resumen))
+        resultado = client[mongo_db()]["reportes_ventas"].insert_one(dict(resumen))
     except PyMongoError as exc:
         print("MongoDB no disponible; el resumen queda solo en JSON:", exc)
         return None
