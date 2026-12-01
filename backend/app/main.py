@@ -117,8 +117,11 @@ def products(
     condiciones = ["p.activo", "s.zona=%s"]
     parametros: list[str] = [zona]
     if termino:
-        condiciones.append("(p.nombre ILIKE %s OR p.sku ILIKE %s)")
-        parametros.extend([f"%{termino}%", f"%{termino}%"])
+        # Busca en nombre, SKU, marca y categoría. Los comodines del usuario se
+        # escapan para que "%" o "_" se busquen como texto literal.
+        patron = "%" + termino.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+        condiciones.append("(p.nombre ILIKE %s OR p.sku ILIKE %s OR p.marca ILIKE %s OR c.nombre ILIKE %s)")
+        parametros.extend([patron] * 4)
     if categoria:
         condiciones.append("c.nombre=%s")
         parametros.append(categoria)
@@ -132,8 +135,10 @@ def products(
             cur.execute("SELECT COUNT(*) AS total " + origen, parametros)
             total = cur.fetchone()["total"]
         consulta = ("""SELECT p.id,p.sku,p.nombre,p.precio, i.existencias,
-                              s.id AS sucursal_id, c.nombre AS categoria """
-                    + origen + " ORDER BY p.id")
+                              s.id AS sucursal_id, c.nombre AS categoria,
+                              p.descripcion, p.marca, p.imagen, p.especificaciones """
+                    # Primero los productos con ficha e ilustración (catálogo curado).
+                    + origen + " ORDER BY (p.imagen IS NULL), p.id")
         if paginar:
             consulta += " LIMIT %s OFFSET %s"
             cur.execute(consulta, [*parametros, page_size, (pagina - 1) * page_size])

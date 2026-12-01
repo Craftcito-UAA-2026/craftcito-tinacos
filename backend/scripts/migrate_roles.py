@@ -4,6 +4,7 @@ Se ejecuta al iniciar el contenedor API. No elimina datos ni pedidos.
 """
 from app.config import ZONES
 from app.db import connect
+from scripts.catalogo_demo import migrar_ficha
 
 
 def migrate() -> None:
@@ -39,6 +40,8 @@ def migrate() -> None:
                 """CREATE INDEX IF NOT EXISTS idx_entregas_activas
                    ON entregas(estado) WHERE estado IN ('sin_asignar','aceptado','recogido','en_ruta')"""
             )
+            # Ficha de producto (descripción, marca, imagen, especificaciones): solo ADD COLUMN.
+            migrar_ficha(cur)
         print(f"Migración de roles terminada: {zone}")
 
 
