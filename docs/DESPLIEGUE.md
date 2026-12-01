@@ -92,6 +92,13 @@ reiniciar la API.
 - Captura de `ufw status verbose`, `wg show`, `fail2ban-client status sshd` y del certificado válido en el navegador.
 - Guardar todo en `docs/evidencias/seguridad/produccion/` con fecha.
 
+## 6. Actualizaciones posteriores
+
+Para actualizar un despliegue que ya está en marcha (respaldo con `pg_dump`, `git pull`,
+reconstruir solo la API, migraciones aditivas y carga idempotente del catálogo) sigue
+[`CATALOGO_INVENTARIO.md`, sección 7](CATALOGO_INVENTARIO.md#7-actualizar-producción-sin-perder-información).
+No uses `docker compose down -v` ni reemplaces el `.env` de producción.
+
 ## Pendiente de verificar
 
 - **El despliegue real no se ha probado**: esta guía y `compose.produccion.yaml` se validaron con `docker compose config`, no en una VM con dominio y certificado reales.
