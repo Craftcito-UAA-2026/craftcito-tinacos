@@ -53,3 +53,12 @@ def jwt_secret() -> str:
     if len(secret) < 32 or secret.startswith("CAMBIAR_"):
         raise RuntimeError("Configura JWT_SECRET aleatorio >=32 caracteres en .env")
     return secret
+
+
+# Única base analítica de MongoDB (Issue #18). Se conserva el nombre que ya usaba el
+# worker de outbox para no dejar huérfanos los eventos ya copiados.
+MONGO_DB_PREDETERMINADA = "craftcito_analytics"
+
+
+def mongo_db() -> str:
+    return os.environ.get("MONGO_DB", MONGO_DB_PREDETERMINADA)
