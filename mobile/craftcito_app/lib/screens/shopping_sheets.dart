@@ -6,6 +6,7 @@ import '../state/app_state.dart';
 import '../design/design_system.dart';
 import '../design/money.dart';
 import '../design/reduced_motion.dart';
+import '../sim/delivery_picker.dart';
 import 'login_dialog.dart';
 import 'product_identity.dart';
 
@@ -71,11 +72,19 @@ class _ProductDetails extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(19),
-              child: SizedBox(height: 195,
-                child: ProductIdentity(product: product)),
-            ),
+            if (product.assetImage != null)
+              // La ilustración es 4:3; se muestra completa sin recortes.
+              Center(child: ConstrainedBox(
+                constraints: const BoxConstraints(maxHeight: 280),
+                child: AspectRatio(aspectRatio: 4 / 3, child: ClipRRect(
+                  borderRadius: BorderRadius.circular(19),
+                  child: ProductIdentity(product: product)))))
+            else
+              ClipRRect(
+                borderRadius: BorderRadius.circular(19),
+                child: SizedBox(height: 195,
+                  child: ProductIdentity(product: product)),
+              ),
             const SizedBox(height: 19),
             Text(product.category.toUpperCase(),
               style: const TextStyle(
@@ -86,15 +95,36 @@ class _ProductDetails extends StatelessWidget {
               style: const TextStyle(fontFamily: 'Barlow Condensed',
                 color: _ink, fontSize: 39, fontWeight: FontWeight.w800)),
             const SizedBox(height: 10),
-            Text('SKU: ${product.sku}  •  ${product.stock} unidades disponibles',
-              style: const TextStyle(color: _muted)),
+            Text([
+              if (product.brand != null) 'Marca: ${product.brand}',
+              'SKU: ${product.sku}',
+            ].join('  •  '), style: const TextStyle(color: _muted)),
+            const SizedBox(height: 8),
+            _StockLine(stock: product.stock, zone: app.zone),
             const SizedBox(height: 14),
             Text(formatMxn(product.price),
               style: const TextStyle(fontFamily: 'Barlow Condensed',
                 color: _ink, fontSize: 36, fontWeight: FontWeight.w800)),
-            const SizedBox(height: 10),
-            const Text('Presentación de referencia; la fotografía del producto no está disponible.',
+            const SizedBox(height: 6),
+            const Text('Precio de referencia para la demostración; no es una cotización oficial.',
               style: TextStyle(color: _muted, fontSize: 12)),
+            if (product.description != null) ...[
+              const SizedBox(height: 16),
+              Text(product.description!,
+                style: const TextStyle(color: _ink, fontSize: 15, height: 1.4)),
+            ],
+            if (product.specs.isNotEmpty) ...[
+              const SizedBox(height: 18),
+              const Text('CARACTERÍSTICAS TÉCNICAS', style: TextStyle(
+                fontSize: 11, fontWeight: FontWeight.w900, color: Color(0xFF07846E))),
+              const SizedBox(height: 8),
+              _SpecsTable(specs: product.specs),
+            ],
+            const SizedBox(height: 12),
+            Text(product.assetImage != null
+                ? 'Ilustración de referencia; no es una fotografía del producto.'
+                : 'Presentación de referencia; la fotografía del producto no está disponible.',
+              style: const TextStyle(color: _muted, fontSize: 12)),
             const SizedBox(height: 22),
             if (!readonly)
               SizedBox(width: double.infinity,
@@ -116,6 +146,53 @@ class _ProductDetails extends StatelessWidget {
       ),
     ));
   }
+}
+
+/// Disponibilidad en la sucursal de la zona elegida.
+class _StockLine extends StatelessWidget {
+  const _StockLine({required this.stock, required this.zone});
+  final int stock;
+  final String zone;
+
+  @override
+  Widget build(BuildContext context) {
+    final sucursal = 'sucursal ${zone[0].toUpperCase()}${zone.substring(1)}';
+    final (texto, color, icono) = stock == 0
+        ? ('Agotado en $sucursal', CraftPalette.coral, Icons.remove_shopping_cart_outlined)
+        : stock <= 5
+            ? ('Últimas $stock unidades en $sucursal', const Color(0xFFB26A00), Icons.warning_amber_rounded)
+            : ('$stock unidades disponibles en $sucursal', const Color(0xFF07846E), Icons.check_circle_outline);
+    return Row(children: [
+      Icon(icono, size: 18, color: color),
+      const SizedBox(width: 6),
+      Flexible(child: Text(texto, style: TextStyle(color: color, fontWeight: FontWeight.w700))),
+    ]);
+  }
+}
+
+class _SpecsTable extends StatelessWidget {
+  const _SpecsTable({required this.specs});
+  final Map<String, String> specs;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    decoration: BoxDecoration(
+      border: Border.all(color: CraftPalette.line),
+      borderRadius: BorderRadius.circular(10)),
+    child: Column(children: [
+      for (final (i, entry) in specs.entries.indexed)
+        Container(
+          color: i.isEven ? CraftPalette.bone : Colors.transparent,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            SizedBox(width: 150, child: Text(entry.key,
+              style: const TextStyle(color: _muted, fontWeight: FontWeight.w600))),
+            Expanded(child: Text(entry.value,
+              style: const TextStyle(color: _ink, fontWeight: FontWeight.w700))),
+          ]),
+        ),
+    ]),
+  );
 }
 
 class _CartDetails extends StatefulWidget {
@@ -213,6 +290,10 @@ class _CartDetailsState extends State<_CartDetails> {
                     icon: const Icon(Icons.add_circle_outline)),
                 ]),
               ),
+            if (items.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              const DeliveryPicker(),
+            ],
             const Divider(height: 25),
             Row(mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [

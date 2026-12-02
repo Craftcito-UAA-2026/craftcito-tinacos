@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../sim/admin_fleet.dart';
 import 'admin_inventory.dart';
 import 'role_panel.dart';
 
@@ -11,21 +12,22 @@ class AdminWorkspace extends StatefulWidget {
 
 class _AdminWorkspaceState extends State<AdminWorkspace> {
   int selected = 0;
-  static const labels = ['Resumen', 'Pedidos', 'Repartidores', 'Zonas', 'Inventario'];
-  static const icons = [Icons.dashboard_outlined, Icons.receipt_long_outlined,
+  static const labels = ['Resumen', 'Flota en vivo', 'Pedidos', 'Repartidores', 'Zonas', 'Inventario'];
+  static const icons = [Icons.dashboard_outlined, Icons.two_wheeler_rounded, Icons.receipt_long_outlined,
     Icons.local_shipping_outlined, Icons.public_outlined, Icons.inventory_2_outlined];
-  static const sections = ['resumen', 'pedidos', 'repartidores', 'zonas'];
+  static const sections = ['resumen', '', 'pedidos', 'repartidores', 'zonas'];
 
   @override
   Widget build(BuildContext context) {
     final desktop = MediaQuery.sizeOf(context).width >= 900;
-    final page = selected == 4 ? const AdminInventory()
+    final page = selected == 5 ? const AdminInventory()
+      : selected == 1 ? const AdminFleet()
       : RolePanel(key: ValueKey(sections[selected]), admin: true, section: sections[selected]);
     if (desktop) {
       return Row(children: [
         NavigationRail(extended: MediaQuery.sizeOf(context).width >= 1180,
           selectedIndex: selected, onDestinationSelected: (value) => setState(() => selected = value),
-          backgroundColor: const Color(0xFFEAF4FF),
+          backgroundColor: const Color(0xFFE3F6F3),
           destinations: [for (var i = 0; i < labels.length; i++)
             NavigationRailDestination(icon: Icon(icons[i]), label: Text(labels[i]))]),
         const VerticalDivider(width: 1), Expanded(child: page),
@@ -37,7 +39,7 @@ class _AdminWorkspaceState extends State<AdminWorkspace> {
           padding: const EdgeInsets.symmetric(horizontal: 3),
           child: TextButton.icon(onPressed: () => setState(() => selected = i),
             icon: Icon(icons[i], size: 18), label: Text(labels[i]),
-            style: TextButton.styleFrom(foregroundColor: selected == i ? const Color(0xFF0066CC) : const Color(0xFF526B7C))),
+            style: TextButton.styleFrom(foregroundColor: selected == i ? const Color(0xFF00A99D) : const Color(0xFF526B7C))),
         ),
       ])),
       Expanded(child: page),

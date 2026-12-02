@@ -1,0 +1,54 @@
+name: Infra CI - Craftcito
+# Solo VALIDA configuración; no despliega nada ni usa secretos.
+on:
+  push:
+    branches: [main, 'feature/**', 'fix/**', 'docs/**', 'test/**']
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  configuracion:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 0}
+      - name: Compose local y de producción (valores ficticios)
+        run: |
+          printf 'DB_USER=u\nDB_PASSWORD=p\nMONGO_USER=m\nMONGO_PASSWORD=mp\nDOMINIO=ejemplo.test\nCORS_ORIGINS=https://ejemplo.vercel.app\n' > /tmp/env.ficticio
+          touch .env   # env_file: [.env] debe existir; queda vacío
+          docker compose --env-file /tmp/env.ficticio -f compose.yaml config -q
+          docker compose --env-file /tmp/env.ficticio -f compose.yaml -f compose.produccion.yaml config > /tmp/efectivo.yaml
+          n=$(grep -c 'restart: unless-stopped' /tmp/efectivo.yaml)
+          echo "Servicios con restart: unless-stopped = $n"; test "$n" = 7
+          # En producción solo el gateway publica puertos (80 y 443).
+          python3 - <<'PY'
+          import yaml
+          d = yaml.safe_load(open('/tmp/efectivo.yaml'))
+          pub = {n: [p.get('published') for p in s.get('ports', [])] for n, s in d['services'].items() if s.get('ports')}
+          print(pub); assert pub == {'gateway': ['80', '443']}, pub
+          PY
+      - name: Gateway nginx (configuración, redirección y cabeceras)
+        run: bash scripts/validar_gateway.sh
+      - name: Plantilla de Vercel (JSON y CSP)
+        run: |
+          python3 - <<'PY'
+          import json
+          d = json.load(open('infra/vercel/vercel.template.json'))
+          csp = next(h['value'] for h in d['headers'][0]['headers'] if h['key'] == 'Content-Security-Policy')
+          directivas = dict((p.split()[0], p.split()[1:]) for p in csp.split('; '))
+          assert "'unsafe-inline'" not in directivas['script-src'], 'script-src no debe permitir inline'
+          assert 'https://tile.openstreetmap.org' in directivas['connect-src'], 'el mapa necesita connect-src'
+          assert directivas['frame-ancestors'] == ["'none'"] and directivas['object-src'] == ["'none'"]
+          print('CSP de Vercel OK')
+          PY
+      - name: ShellCheck de scripts de operación
+        run: |
+          shellcheck -x -S warning scripts/lib_docker.sh scripts/respaldo_produccion.sh scripts/probar_restauracion.sh             scripts/actualizar_produccion.sh scripts/validar_gateway.sh             infra/certbot/*.sh infra/replicacion_remota/primario.sh             tests/infra/docker_falso.sh tests/infra/test_scripts_operacion.sh
+      - name: Pruebas de éxito y fallo de respaldo, restauración y actualización
+        # Docker simulado para el respaldo; PostgreSQL 16 y MongoDB 7 reales (sin red) para la restauración.
+        run: bash tests/infra/test_scripts_operacion.sh
+      - name: Búsqueda de secretos (gitleaks, historial completo)
+        run: |
+          # Mismo UID que el checkout: si no, git rechaza el repo ("dubious ownership").
+          docker run --rm -u "$(id -u):$(id -g)" -v "$PWD:/repo" zricethezav/gitleaks:v8.21.2 detect --source /repo --config /repo/.gitleaks.toml --redact --no-banner

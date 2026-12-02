@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import 'design/craft_logo.dart';
 import 'design/design_system.dart';
 import 'design/reduced_motion.dart';
 import 'screens/catalog_screen.dart';
@@ -29,12 +31,17 @@ class CraftcitoApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => MaterialApp(
-    title: 'Craftcito · Materiales hidráulicos a domicilio',
+    title: 'Craftcito · Todo para el agua',
     debugShowCheckedModeBanner: false,
     theme: craftcitoTheme(),
+    darkTheme: craftcitoDarkTheme(),
+    themeMode: ThemeMode.system,
+    // Los portales de trabajo se mantienen en tema claro (tablas densas).
     routes: {
-      '/repartidores': (_) => const StaffAccessScreen(role: 'repartidor'),
-      '/administracion': (_) => const StaffAccessScreen(role: 'admin'),
+      '/repartidores': (_) => Theme(data: craftcitoTheme(),
+          child: const StaffAccessScreen(role: 'repartidor')),
+      '/administracion': (_) => Theme(data: craftcitoTheme(),
+          child: const StaffAccessScreen(role: 'admin')),
     },
     home: const CraftcitoHome(),
   );
@@ -51,15 +58,21 @@ class _CraftcitoHomeState extends State<CraftcitoHome>
     with WidgetsBindingObserver {
   int index = 0;
   bool browsing = false;
+  Timer? _stockRefresh;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    // Existencias casi en tiempo real: otros clientes compran en la misma sucursal.
+    _stockRefresh = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (mounted) context.read<AppState>().refreshStock();
+    });
   }
 
   @override
   void dispose() {
+    _stockRefresh?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -86,7 +99,7 @@ class _CraftcitoHomeState extends State<CraftcitoHome>
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
     if (state.restoringSession) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+      return const _BrandSplash();
     }
     if (state.sessionRestoreError != null) {
       return Scaffold(body: Center(child: Padding(padding: const EdgeInsets.all(24),
@@ -121,7 +134,7 @@ class _CraftcitoHomeState extends State<CraftcitoHome>
     final reduced = reduceCraftMotion(context);
     final pages = admin
         ? [
-            const AdminWorkspace(),
+            Theme(data: craftcitoTheme(), child: const AdminWorkspace()),
           ]
         : [
             CustomerHome(onCatalog: () => setState(() => index = 1),
@@ -133,13 +146,15 @@ class _CraftcitoHomeState extends State<CraftcitoHome>
           ];
     final selected = index < pages.length ? index : 0;
 
+    final barColor = (driver || admin) ? CraftPalette.petroleum : context.craftSurface;
+    final barText = (driver || admin) ? Colors.white : context.craftText;
     return Scaffold(
       appBar: AppBar(
-        backgroundColor: (driver || admin) ? const Color(0xFF001933) : Colors.white,
-        foregroundColor: (driver || admin) ? Colors.white : const Color(0xFF001933),
+        backgroundColor: barColor,
+        foregroundColor: barText,
         toolbarHeight: desktop ? 72 : 67,
         titleSpacing: mobile ? 13 : 25,
-        title: _BrandLockup(compact: mobile, driver: driver || admin, light: visitor),
+        title: CraftBrand(compact: mobile, onDark: driver || admin),
         actions: [
           if (visitor)
             IconButton(
@@ -176,7 +191,7 @@ class _CraftcitoHomeState extends State<CraftcitoHome>
                 icon: const Icon(Icons.delivery_dining_outlined, size: 20),
                 label: const Text('Soy repartidor'),
                 style: TextButton.styleFrom(
-                  foregroundColor: const Color(0xFF001933),
+                  foregroundColor: barText,
                   textStyle: CraftType.label(
                     size: 12, color: CraftPalette.bone),
                 ),
@@ -187,8 +202,8 @@ class _CraftcitoHomeState extends State<CraftcitoHome>
                 child: FilledButton(
                   onPressed: () => showLoginDialog(context),
                   style: FilledButton.styleFrom(
-                    backgroundColor: CraftPalette.lime,
-                    foregroundColor: CraftPalette.ink,
+                    backgroundColor: CraftPalette.copper,
+                    foregroundColor: Colors.white,
                     minimumSize: const Size(150, 43),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(30)),
@@ -229,7 +244,7 @@ class _CraftcitoHomeState extends State<CraftcitoHome>
                 icon: const Icon(Icons.logout_rounded, size: 20),
                 label: Text(width > 550 ? 'Cerrar sesión' : 'Salir'),
                 style: TextButton.styleFrom(
-                  foregroundColor: visitor ? const Color(0xFF001933) : CraftPalette.bone,
+                  foregroundColor: barText,
                 ),
               ),
             ),
@@ -237,7 +252,7 @@ class _CraftcitoHomeState extends State<CraftcitoHome>
       ),
       body: SafeArea(
         child: driver
-            ? const DriverPanel()
+            ? Theme(data: craftcitoTheme(), child: const DriverPanel())
             : IndexedStack(index: selected, children: pages),
       ),
       bottomNavigationBar: (driver || admin || desktop)
@@ -272,42 +287,27 @@ class _CraftcitoHomeState extends State<CraftcitoHome>
   }
 }
 
-class _BrandLockup extends StatelessWidget {
-  const _BrandLockup({required this.compact, this.driver = false, this.light = false});
-  final bool compact;
-  final bool driver;
-  final bool light;
+/// Pantalla de carga con el logo mientras se valida la sesión.
+class _BrandSplash extends StatelessWidget {
+  const _BrandSplash();
 
   @override
-  Widget build(BuildContext context) => Row(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      Container(
-        width: 42,
-        height: 42,
-        decoration: BoxDecoration(
-          color: light ? const Color(0xFF0066CC) : driver ? const Color(0xFF99CCFF) : CraftPalette.copper,
-          borderRadius: BorderRadius.circular(13),
-        ),
-        child: Icon(
-          Icons.water_drop_rounded,
-          color: light ? Colors.white : driver ? const Color(0xFF001933) : CraftPalette.bone,
-          size: 24,
-        ),
-      ),
-      const SizedBox(width: 11),
-      Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('CRAFTCITO', style: CraftType.display(
-            size: compact ? 24 : 30, color: light ? const Color(0xFF001933) : CraftPalette.bone)),
-          Text('TODO PARA EL AGUA', style: CraftType.label(
-            size: 8, spacing: 2.0,
-            color: light ? const Color(0xFF0066CC) : driver ? const Color(0xFF99CCFF) : CraftPalette.lime)),
-        ],
-      ),
-    ],
+  Widget build(BuildContext context) => Scaffold(
+    backgroundColor: CraftPalette.petroleum,
+    body: Center(child: TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0.6, end: 1),
+      duration: craftMotion(context, 700),
+      curve: Curves.elasticOut,
+      builder: (_, scale, child) => Transform.scale(scale: scale, child: child),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        const CraftLogo(size: 96),
+        const SizedBox(height: 18),
+        Text('craftcito', style: CraftType.body(size: 34, weight: FontWeight.w800, color: Colors.white)),
+        const SizedBox(height: 20),
+        const SizedBox(width: 120, child: LinearProgressIndicator(
+          color: CraftPalette.mint, backgroundColor: Color(0x33FFFFFF))),
+      ]),
+    )),
   );
 }
 
@@ -351,14 +351,15 @@ class _TopNavigationState extends State<_TopNavigation> {
             horizontal: 19, vertical: 14),
           decoration: BoxDecoration(
             color: widget.selected
-                ? (widget.light ? const Color(0xFFEAF4FF) : CraftPalette.lime)
-                : hovered ? (widget.light ? const Color(0xFFF0F6FA) : const Color(0xFF2B5347)) : Colors.transparent,
-            borderRadius: BorderRadius.circular(9),
+                ? (widget.light ? context.craftSoft : CraftPalette.lime)
+                : hovered ? (widget.light ? context.craftSoft.withValues(alpha: 0.6) : const Color(0xFF2B5347)) : Colors.transparent,
+            borderRadius: BorderRadius.circular(20),
           ),
           child: Text(widget.title, style: CraftType.label(
-            size: 12, spacing: 0.1,
-            color: widget.light ? const Color(0xFF001933) : widget.selected
-                ? CraftPalette.ink : CraftPalette.bone,
+            size: 12.5, spacing: 0.1,
+            color: widget.light
+                ? (widget.selected ? CraftPalette.copper : context.craftText)
+                : widget.selected ? CraftPalette.ink : CraftPalette.bone,
           )),
         ),
       ),

@@ -2,75 +2,89 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../state/app_state.dart';
-import '../design/money.dart';
-import 'shopping_sheets.dart';
+import '../design/design_system.dart';
+import 'storefront.dart';
 
 class CustomerHome extends StatelessWidget {
   const CustomerHome({super.key, required this.onCatalog, required this.onOrders,
     required this.onTracking});
   final VoidCallback onCatalog, onOrders, onTracking;
-  static const ink = Color(0xFF001933);
-  static const blue = Color(0xFF0066CC);
+  static const ink = CraftPalette.ink;
+  static const blue = CraftPalette.copper;
 
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
-    final width = MediaQuery.sizeOf(context).width;
-    final edge = width > 1300 ? (width - 1220) / 2 : 20.0;
-    return Material(color: Colors.white, child: ListView(
-      padding: EdgeInsets.fromLTRB(edge, 26, edge, 40), children: [
-        Container(color: const Color(0xFFEAF4FF), padding: const EdgeInsets.all(25),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(app.userName == null ? 'Materiales para tu proyecto' : 'Hola, ${app.userName}',
-              style: const TextStyle(color: ink, fontSize: 30, fontWeight: FontWeight.w800)),
-            const SizedBox(height: 6),
-            Text('Explora materiales disponibles en la zona ${app.zone}.',
-              style: const TextStyle(color: Color(0xFF526B7C))),
-            const SizedBox(height: 18),
-            OutlinedButton.icon(onPressed: onCatalog, icon: const Icon(Icons.search),
-              label: const Text('Buscar en el catálogo'),
-              style: OutlinedButton.styleFrom(foregroundColor: ink, backgroundColor: Colors.white,
-                minimumSize: const Size(230, 48), shape: const RoundedRectangleBorder())),
+    final edge = storeEdge(MediaQuery.sizeOf(context).width);
+    final name = app.userName?.split(' ').first;
+
+    Future<void> search(String term) async {
+      onCatalog();
+      await app.searchProducts(term);
+    }
+
+    Future<void> category(String? value) async {
+      onCatalog();
+      await app.selectCategory(value);
+    }
+
+    return Material(color: context.craftBackground, child: ListView(
+      padding: EdgeInsets.zero, children: [
+        StoreHero(onSearch: search,
+          greeting: name == null ? null : 'Hola, $name.\n¿Qué necesitas hoy?'),
+        Padding(padding: EdgeInsets.fromLTRB(edge, 28, edge, 40), child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            if (app.token != null && app.lastOrderId != null) ...[
+              _ActiveOrderBanner(onTracking: onTracking),
+              const SizedBox(height: 26),
+            ],
+            PromoCarousel(onCategory: category),
+            const SizedBox(height: 32),
+            SectionTitle('Explora por categoría', action: 'Ver tienda', onAction: onCatalog),
+            const SizedBox(height: 14),
+            CategoryRail(onCategory: category),
+            const SizedBox(height: 28),
+            SectionTitle('Populares en tu zona', subtitle: 'Con existencias en tu sucursal',
+              action: 'Ver todo', onAction: () => category(null)),
+            const SizedBox(height: 14),
+            const PopularRail(),
+            if (app.token != null) ...[
+              const SizedBox(height: 30),
+              SectionTitle('Tus pedidos recientes', action: 'Ver todos', onAction: onOrders),
+              const SizedBox(height: 8),
+              _RecentOrders(onOrders: onOrders),
+            ],
           ])),
-        const SizedBox(height: 28),
-        const Text('Explora por categoría', style: TextStyle(color: ink, fontSize: 22, fontWeight: FontWeight.w800)),
-        const SizedBox(height: 12),
-        if (app.categories.isEmpty) TextButton(onPressed: onCatalog, child: const Text('Ver catálogo'))
-        else Wrap(spacing: 8, runSpacing: 8, children: [
-          for (final category in app.categories) OutlinedButton(
-            onPressed: () { app.selectCategory(category); onCatalog(); },
-            child: Text(category)),
-        ]),
-        const SizedBox(height: 24),
-        Row(children: [const Expanded(child: Text('Productos en tu zona',
-          style: TextStyle(color: ink, fontSize: 22, fontWeight: FontWeight.w800))),
-          TextButton(onPressed: onCatalog, child: const Text('Ver todos →'))]),
-        if (app.loading) const LinearProgressIndicator(),
-        if (app.error != null) Padding(padding: const EdgeInsets.symmetric(vertical: 10),
-          child: Text(app.error!, style: const TextStyle(color: Color(0xFF8B3A2B)))),
-        if (app.products.isEmpty && !app.loading)
-          const Padding(padding: EdgeInsets.symmetric(vertical: 18), child: Text('No hay productos para mostrar.')),
-        for (final product in app.products.take(4))
-          Container(decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Color(0xFFD7E5ED)))),
-            child: ListTile(contentPadding: EdgeInsets.zero, onTap: () => showProductDetails(context, product),
-              leading: Container(width: 48, height: 48, alignment: Alignment.center,
-                color: const Color(0xFFEAF4FF), child: const Icon(Icons.inventory_2_outlined, color: blue)),
-              title: Text(product.name, style: const TextStyle(color: ink, fontWeight: FontWeight.w700)),
-              subtitle: Text('${product.sku} · ${product.stock} disponibles'),
-              trailing: Text(formatMxn(product.price),
-                style: const TextStyle(color: ink, fontWeight: FontWeight.w800)))),
-        if (app.token != null) ...[
-          const SizedBox(height: 28),
-          const Text('Tus pedidos', style: TextStyle(color: ink, fontSize: 22, fontWeight: FontWeight.w800)),
-          const SizedBox(height: 10),
-          _RecentOrders(onOrders: onOrders),
-          Wrap(spacing: 10, runSpacing: 10, children: [
-            OutlinedButton.icon(onPressed: onOrders, icon: const Icon(Icons.receipt_long_outlined), label: const Text('Mis pedidos')),
-            if (app.lastOrderId != null) OutlinedButton.icon(onPressed: onTracking,
-              icon: const Icon(Icons.route_outlined), label: const Text('Seguir última entrega')),
-          ]),
-        ],
       ]));
+  }
+}
+
+/// Aviso destacado del último pedido, con acceso directo al seguimiento.
+class _ActiveOrderBanner extends StatelessWidget {
+  const _ActiveOrderBanner({required this.onTracking});
+  final VoidCallback onTracking;
+
+  @override
+  Widget build(BuildContext context) {
+    final app = context.watch<AppState>();
+    return HoverLift(onTap: onTracking, radius: 22, child: Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        gradient: CraftPalette.brandGradient, borderRadius: BorderRadius.circular(22)),
+      child: Row(children: [
+        Container(width: 52, height: 52,
+          decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.2), shape: BoxShape.circle),
+          child: const Icon(Icons.delivery_dining_rounded, color: Colors.white, size: 30)),
+        const SizedBox(width: 14),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('Pedido #${app.lastOrderId} · ${app.lastOrderZone ?? ''}',
+            style: CraftType.body(size: 16, weight: FontWeight.w800, color: Colors.white)),
+          Text('Toca para ver al repartidor en el mapa',
+            style: CraftType.body(size: 13, color: Colors.white.withValues(alpha: 0.85))),
+        ])),
+        const Icon(Icons.arrow_forward_rounded, color: Colors.white),
+      ]),
+    ));
   }
 }
 

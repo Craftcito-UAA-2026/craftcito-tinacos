@@ -1,0 +1,14 @@
+Starting Nmap 7.95 ( https://nmap.org ) at 2026-12-01 19:52 UTC
+Nmap scan report for craftcito.duckdns.org (135.232.179.204)
+Host is up, received user-set (0.16s latency).
+Not shown: 994 filtered tcp ports (no-response)
+PORT     STATE SERVICE  REASON  VERSION
+21/tcp   open  ftp?     syn-ack
+80/tcp   open  http     syn-ack nginx 1.27.5
+443/tcp  open  ssl/http syn-ack nginx
+554/tcp  open  rtsp?    syn-ack
+1723/tcp open  pptp?    syn-ack
+5060/tcp open  sip?     syn-ack
+
+Service detection performed. Please report any incorrect results at https://nmap.org/submit/ .
+Nmap done: 1 IP address (1 host up) scanned in 213.89 seconds
