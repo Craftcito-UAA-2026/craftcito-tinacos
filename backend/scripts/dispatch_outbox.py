@@ -1,14 +1,14 @@
 """Copia idempotente de eventos PostgreSQL -> MongoDB; ejecutar a intervalos."""
 import time
 from pymongo import MongoClient, UpdateOne
-from app.config import ZONES, mongo_uri
+from app.config import ZONES, mongo_db, mongo_uri
 from app.db import connect
 
 
 def once() -> int:
     sent = 0
     client = MongoClient(mongo_uri(), serverSelectionTimeoutMS=5000)
-    coll = client["craftcito_analytics"]["eventos"]
+    coll = client[mongo_db()]["eventos"]
     coll.create_index("event_id", unique=True)
     coll.create_index([("zone", 1), ("created_at", 1)])
     for zone in ZONES:
