@@ -13,7 +13,7 @@
 #      la colección, NO escribe en otras colecciones o bases, NO lista bases.
 #   4. dispatch_outbox.once() con las cuentas restringidas: envía, no duplica al repetir y
 #      reenviar un evento no crea copias ($setOnInsert + índice único).
-#   5. El arranque de la API y del worker (compose.yaml) descarta las credenciales ajenas.
+# La separación de secretos entre contenedores se prueba en test_separacion_credenciales.sh.
 set -uo pipefail
 RAIZ="$(cd "$(dirname "$0")/../.." && pwd)"
 pasaron=0; fallaron=0
@@ -127,37 +127,6 @@ else
   idx=$(contar 'db.eventos.getIndexes().length')
   [ "$idx" = 3 ] && ok "índices _id, event_id (único) y zone+created_at" || mal "índices: $idx"
 fi
-
-echo "== 5. Entorno de arranque de la API y del worker (compose.yaml)"
-cfg=$(mktemp)
-printf 'DB_USER=adm\nDB_PASSWORD=p\nMONGO_USER=m\nMONGO_PASSWORD=mp\n' > "$cfg.env"
-if docker compose --env-file "$cfg.env" -f "$RAIZ/compose.yaml" config --format json > "$cfg" 2>/dev/null; then
-  for servicio in api mongo_worker; do
-    cmd=$("${PY:-python3}" -c 'import json,sys;print(json.load(open(sys.argv[1]))["services"][sys.argv[2]]["command"][2])' "$cfg" "$servicio" \
-      | sed -e 's/\$\$/$/g' -e 's/python -m scripts.migrate_roles && python -m app.seed &&//' \
-            -e 's/uvicorn .*$/env/' -e 's/python -m scripts.dispatch_outbox/env/')
-    entorno=$(docker run --rm -e DB_USER=adm -e DB_PASSWORD=admin-secreto -e MONGO_USER=root -e MONGO_PASSWORD=root-secreto \
-      -e DB_APP_USER=craftcito_api -e DB_APP_PASSWORD=app-secreto -e DB_ANA_PASSWORD=ana-secreto \
-      -e DB_WORKER_USER=craftcito_worker -e DB_WORKER_PASSWORD=worker-secreto \
-      -e MONGO_WORKER_USER=craftcito_worker -e MONGO_WORKER_PASSWORD=mworker-secreto \
-      -e SEUDONIMO_SAL=sal -e JWT_SECRET=jwt -e EVIDENCE_KEY=llave alpine:3.20 sh -c "$cmd")
-    if [ "$servicio" = api ]; then
-      grep -qx 'DB_USER=craftcito_api' <<<"$entorno" && grep -qx 'DB_PASSWORD=app-secreto' <<<"$entorno" \
-        && ! grep -qE 'admin-secreto|root-secreto|mworker-secreto|worker-secreto|ana-secreto|^SEUDONIMO_SAL=|^MONGO_' <<<"$entorno" \
-        && ok "API: atiende como craftcito_api, sin credenciales administrativas ni de MongoDB" \
-        || mal "API: entorno inesperado: $(grep -E 'DB_|MONGO' <<<"$entorno" | tr '\n' ' ')"
-    else
-      grep -qx 'DB_USER=craftcito_worker' <<<"$entorno" && grep -qx 'MONGO_USER=craftcito_worker' <<<"$entorno" \
-        && grep -qx 'MONGO_PASSWORD=mworker-secreto' <<<"$entorno" \
-        && ! grep -qE 'admin-secreto|root-secreto|app-secreto|ana-secreto|^JWT_SECRET=|^EVIDENCE_KEY=' <<<"$entorno" \
-        && ok "worker: cuentas restringidas, sin credenciales administrativas, root, JWT ni llave de evidencias" \
-        || mal "worker: entorno inesperado: $(grep -E 'DB_|MONGO' <<<"$entorno" | tr '\n' ' ')"
-    fi
-  done
-else
-  mal "docker compose config falló"
-fi
-rm -f "$cfg" "$cfg.env"
 
 echo "== Resultado: $pasaron OK, $fallaron FALLA"
 [ "$fallaron" = 0 ]

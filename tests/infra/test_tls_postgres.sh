@@ -25,17 +25,21 @@ bash "$RAIZ/infra/tls/generar_certificados_postgres.sh" "$TMP/otra_ca" >/dev/nul
 CERTS="$(win "$TMP/certs")"; OTRA="$(win "$TMP/otra_ca")"; HBA="$(win "$RAIZ/infra/tls/pg_hba_tls.conf")"
 
 echo "== Configuración de Compose"
-printf 'DB_USER=adm\nDB_PASSWORD=p\nMONGO_USER=m\nMONGO_PASSWORD=mp\n' > "$TMP/env"
+# Con DB_SSLMODE y URL hostiles en .env: no deben llegar a ningún contenedor.
+printf '%s\n' DB_USER=adm DB_PASSWORD=p MONGO_USER=m MONGO_PASSWORD=mp DB_APP_USER=api DB_APP_PASSWORD=a \
+  DB_WORKER_USER=wk DB_WORKER_PASSWORD=w MONGO_WORKER_USER=mw MONGO_WORKER_PASSWORD=mwp JWT_SECRET=j \
+  DB_SSLMODE=disable DB_CENTRO_URL=postgresql://adm:p@pg_centro/tinacos_db?sslmode=disable > "$TMP/env"
 docker compose --env-file "$TMP/env" -f "$RAIZ/compose.yaml" -f "$RAIZ/compose.tls-postgres.yaml" config --format json > "$TMP/f1.json" \
   && ok "compose.tls-postgres.yaml válido" || mal "compose.tls-postgres.yaml inválido"
 docker compose --env-file "$TMP/env" -f "$RAIZ/compose.yaml" -f "$RAIZ/compose.tls-postgres.yaml" -f "$RAIZ/compose.tls-postgres-estricto.yaml" config --format json > "$TMP/f2.json" \
   && ok "compose.tls-postgres-estricto.yaml válido" || mal "compose.tls-postgres-estricto.yaml inválido"
 leer() { "$PY" -c 'import json,sys;d=json.load(open(sys.argv[1]));exec(sys.argv[2])' "$1" "$2"; }
 SCRIPT=$(leer "$TMP/f1.json" 'print(d["services"]["pg_norte"]["command"][2].replace("$$","$"))')
-for s in api mongo_worker; do
+for s in api mongo_worker migraciones; do
   modo=$(leer "$TMP/f1.json" "print(d['services']['$s']['environment'].get('DB_SSLMODE'), d['services']['$s']['environment'].get('DB_SSLROOTCERT'))")
   [ "$modo" = "verify-full /run/craftcito-tls/ca.crt" ] && ok "$s usa verify-full con la CA interna" || mal "$s: $modo"
 done
+grep -q 'sslmode=disable\|_URL"' "$TMP/f1.json" && mal "una URL del .env llegó a la configuración" || ok "DB_SSLMODE=disable y DB_CENTRO_URL del .env se ignoran"
 extra=$(leer "$TMP/f2.json" 'print(d["services"]["pg_sur"]["environment"].get("PG_TLS_EXTRA"))')
 [ "$extra" = "-c hba_file=/etc/craftcito-hba/pg_hba_tls.conf" ] && ok "fase 2 activa el pg_hba solo-TLS" || mal "fase 2: $extra"
 
