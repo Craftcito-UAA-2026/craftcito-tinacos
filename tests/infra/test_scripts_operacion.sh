@@ -155,6 +155,27 @@ contiene "D2 nombra la variable faltante" "DB_WORKER_PASSWORD" "$TMP/salida.txt"
 [ "$(git -C "$servidor" rev-parse HEAD)" = "$desplegado" ] && ok "D2 no cambió el código" || mal "D2 cambió el código"
 echo "DB_WORKER_PASSWORD=w" >> "$servidor/.env"
 
+# Cuentas: distintas entre sí y de la administrativa, con contraseña y sin valores de ejemplo.
+cp "$servidor/.env" "$TMP/env.bueno"
+cuenta_mala() {  # cuenta_mala <nombre> <VARIABLE> <valor> <texto esperado>
+  sed -i "s|^$2=.*|$2=$3|" "$servidor/.env"
+  actualizar; espera_codigo "D2b $1" no0 $?
+  contiene "D2b $1: explica el motivo" "$4" "$TMP/salida.txt"
+  no_contiene "D2b $1: no toca Docker" "." "$TMP/docker.log"
+  cp "$TMP/env.bueno" "$servidor/.env"
+}
+cuenta_mala "la API usa la cuenta administrativa" DB_APP_USER adm "DB_USER y DB_APP_USER deben ser cuentas distintas"
+cuenta_mala "la API y el worker comparten cuenta" DB_WORKER_USER craftcito_api "DB_APP_USER y DB_WORKER_USER deben ser cuentas distintas"
+cuenta_mala "el worker usa root de MongoDB" MONGO_WORKER_USER root "MONGO_USER y MONGO_WORKER_USER deben ser cuentas distintas"
+cuenta_mala "contraseña administrativa reutilizada" DB_APP_PASSWORD p "DB_PASSWORD y DB_APP_PASSWORD deben ser contraseñas distintas"
+cuenta_mala "contraseña vacía entre comillas" MONGO_WORKER_PASSWORD '""' "MONGO_WORKER_PASSWORD falta o está vacía"
+cuenta_mala "contraseña de ejemplo" DB_WORKER_PASSWORD CAMBIAR_PASSWORD_WORKER "DB_WORKER_PASSWORD conserva el valor de ejemplo"
+
+actualizar FALLA_MIGRACIONES=1; espera_codigo "D2c migraciones fallidas detienen el despliegue" no0 $?
+no_contiene "D2c no recrea contenedores" " up " "$TMP/docker.log"
+no_contiene "D2c no declara éxito" "DESPLIEGUE CORRECTO" "$TMP/salida.txt"
+[ "$(git -C "$servidor" rev-parse HEAD)" = "$desplegado" ] && ok "D2c el código regresó al commit desplegado" || mal "D2c el código quedó en otro commit"
+
 actualizar WORKER_SIN_PERMISO=1; espera_codigo "D3 worker sin permisos se detecta" no0 $?
 no_contiene "D3 no declara éxito" "DESPLIEGUE CORRECTO" "$TMP/salida.txt"
 gitc checkout -q --detach "$desplegado"
@@ -168,6 +189,13 @@ contiene "D5 declara éxito solo al final" "DESPLIEGUE CORRECTO" "$TMP/salida.tx
 [ "$(git -C "$servidor" rev-parse HEAD)" = "$nuevo_sha" ] && ok "D5 quedó en el SHA exacto" || mal "D5 SHA distinto"
 contiene "D5 recrea solo api, mongo_worker y gateway" "up -d --build --no-deps api mongo_worker gateway" "$TMP/docker.log"
 no_contiene "D5 nunca usa down ni volúmenes" "compose.* down\|volume " "$TMP/docker.log"
+contiene "D5 migra en un contenedor aparte" "run --rm --no-deps -T migraciones" "$TMP/docker.log"
+orden=$(grep -nE 'run --rm --no-deps -T migraciones| up -d ' "$TMP/docker.log" | sed -n '1s/.*migraciones$/primero/p')
+[ "$orden" = primero ] && ok "D5 migra antes de recrear los servicios" || mal "D5 orden de migraciones incorrecto"
+
+gitc checkout -q --detach "$desplegado"
+actualizar SIN_MIGRACIONES=1; espera_codigo "D6 commit sin servicio de migraciones (rollback) se despliega" 0 $?
+no_contiene "D6 no intenta ejecutar migraciones" " run --rm --no-deps -T migraciones" "$TMP/docker.log"
 
 # ---------------------------------------------------------------------------
 echo "== C. Reglas estáticas de seguridad"

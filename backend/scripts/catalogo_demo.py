@@ -1,10 +1,10 @@
 """Carga segura e idempotente del catálogo de demostración en los tres fragmentos.
 
-Uso (dentro del contenedor de la API con la cuenta ADMINISTRATIVA; la cuenta de servicio
-craftcito_api no tiene permisos de DDL y no debe usarse para esta carga):
-  docker compose exec api python -m scripts.catalogo_demo            # simulacro: no guarda nada
-  docker compose exec api python -m scripts.catalogo_demo --apply    # aplica los cambios
-  docker compose exec api python -m scripts.catalogo_demo --verify   # solo consulta totales
+Uso: en el contenedor desechable `migraciones`, el único con la cuenta administrativa. La
+cuenta de la API (craftcito_api) no tiene permisos de DDL y no se usa para esta carga:
+  docker compose run --rm migraciones python -m scripts.catalogo_demo            # simulacro: no guarda nada
+  docker compose run --rm migraciones python -m scripts.catalogo_demo --apply    # aplica los cambios
+  docker compose run --rm migraciones python -m scripts.catalogo_demo --verify   # solo consulta totales
 
 Garantías:
 - Solo agrega: nunca borra usuarios, pedidos, entregas, movimientos ni productos.

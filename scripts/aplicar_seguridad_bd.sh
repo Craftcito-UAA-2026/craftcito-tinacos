@@ -31,11 +31,9 @@ for v in DB_APP_USER DB_APP_PASSWORD DB_ANA_USER DB_ANA_PASSWORD SEUDONIMO_SAL \
   [ -n "${!v:-}" ] || faltan+=("$v")
 done
 [ ${#faltan[@]} -eq 0 ] || { echo "Faltan en .env: ${faltan[*]}" >&2; exit 1; }
-for v in DB_APP_PASSWORD DB_ANA_PASSWORD DB_WORKER_PASSWORD MONGO_WORKER_PASSWORD; do
-  case "${!v}" in CAMBIAR_*) echo "$v conserva el valor de ejemplo" >&2; exit 1 ;; esac
-done
-[ "$DB_WORKER_USER" != "$DB_USER" ] || { echo "DB_WORKER_USER no puede ser la cuenta administrativa" >&2; exit 1; }
-[ "$MONGO_WORKER_USER" != "$MONGO_USER" ] || { echo "MONGO_WORKER_USER no puede ser la cuenta root" >&2; exit 1; }
+# Antes de tocar las bases: ninguna cuenta de servicio puede ser la administrativa (ALTER
+# ROLE le quitaría el superusuario) ni coincidir con otra.
+validar_cuentas_env .env || { echo "Corrige las cuentas en .env; no se cambió nada" >&2; exit 1; }
 
 for zona in norte centro sur; do
   echo "== pg_${zona}"

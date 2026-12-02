@@ -20,8 +20,12 @@
 #      correcto. Si algo falla, regresa al commit anterior SIN tocar contenedores.
 #   5. Cuentas de servicio (scripts/aplicar_seguridad_bd.sh, idempotente). Si falla,
 #      regresa al commit anterior SIN tocar contenedores.
-#   6. up -d --build --no-deps api mongo_worker gateway (las bases NO se recrean).
-#   7. Verificación: servicios en ejecución, /api/health con ready=true, una sola HSTS
+#   6. Migraciones y semilla en un contenedor aparte (servicio `migraciones`, el único con
+#      la cuenta administrativa; se elimina al terminar). Si falla, regresa al commit
+#      anterior SIN tocar los contenedores en ejecución. Los commits anteriores a este
+#      servicio migran al arrancar la API: se detecta y se omite el paso (--revertir).
+#   7. up -d --build --no-deps api mongo_worker gateway (las bases NO se recrean).
+#   8. Verificación: servicios en ejecución, /api/health con ready=true, una sola HSTS
 #      y el worker enviando eventos con su cuenta restringida.
 #
 # ARCHIVOS_EXTRA="-f compose.tls-postgres.yaml" agrega archivos de Compose (TLS interno).
@@ -62,10 +66,8 @@ validar_env() {
     grep -qE "^${v}=.+" .env || faltan+=("$v")
   done
   [ ${#faltan[@]} -eq 0 ] || { echo "Faltan en .env (o están vacías): ${faltan[*]}" >&2; return 1; }
-  if grep -qE '^(DB_WORKER_PASSWORD|MONGO_WORKER_PASSWORD|DB_APP_PASSWORD)=CAMBIAR_' .env; then
-    echo "Hay contraseñas de servicio con el valor de ejemplo" >&2; return 1
-  fi
-  echo "OK .env con todas las variables obligatorias (valores no mostrados)"
+  validar_cuentas_env .env || return 1
+  echo "OK .env completo, con cuentas y contraseñas distintas (valores no mostrados)"
 }
 
 validar_compose() {
@@ -105,11 +107,22 @@ servicios_activos() {
   echo "OK los 7 servicios están en ejecución"
 }
 
+migrar() {
+  local servicios
+  servicios=$("${DC[@]}" config --services) || return 1
+  if ! grep -qx migraciones <<<"$servicios"; then
+    echo "Este commit no tiene el servicio migraciones: la API migra al arrancar"; return 0
+  fi
+  "${DC[@]}" build migraciones || return 1
+  "${DC[@]}" run --rm --no-deps -T migraciones || return 1
+  echo "OK migraciones y semilla aplicadas en un contenedor aparte"
+}
+
 worker_ok() {
   local n=0 log
   while [ $n -lt "$ESPERA_WORKER" ]; do
     log=$("${DC[@]}" logs --since 3m --no-log-prefix mongo_worker 2>&1 | tail -20 || true)
-    if grep -qE 'permission denied|not authorized|authentication failed|no disponible' <<<"$log"; then
+    if grep -qE 'permission denied|not authorized|authentication failed|no disponible|CUENTA RECHAZADA' <<<"$log"; then
       echo "El worker reporta errores de acceso:" >&2; echo "$log" >&2; return 1
     fi
     grep -q 'Eventos enviados:' <<<"$log" && { echo "OK worker: $(grep 'Eventos enviados:' <<<"$log" | tail -1)"; return 0; }
@@ -148,6 +161,7 @@ case "$accion" in
     }
     validar_compose || regresar "la validación de Compose o de nginx falló"
     PRODUCCION=1 bash scripts/aplicar_seguridad_bd.sh || regresar "no se pudieron aplicar las cuentas de servicio"
+    migrar || regresar "las migraciones fallaron"
     "${DC[@]}" up -d --build --no-deps "${SERVICIOS_APP[@]}" \
       || error "docker compose up falló. Rollback: bash $0 --revertir $anterior"
     sleep 10

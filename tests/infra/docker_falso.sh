@@ -5,6 +5,8 @@
 #   FALLA_PG_RESTORE=<zona>   pg_restore --list sale con error
 #   FALLA_MONGO_DRYRUN=1      mongorestore --dryRun sale con error
 #   MONGODUMP_VACIO=1         mongodump no escribe nada
+#   FALLA_MIGRACIONES=1       el contenedor de migraciones sale con error
+#   SIN_MIGRACIONES=1         commit anterior, sin el servicio migraciones
 # Registra cada llamada en $DOCKER_FALSO_LOG (para comprobar que nunca se usa down/volume).
 set -uo pipefail
 echo "$*" >> "${DOCKER_FALSO_LOG:-/dev/null}"
@@ -17,6 +19,12 @@ zona="${servicio#pg_}"
 todo="$*"
 # Subcomandos de Compose que usa actualizar_produccion.sh
 case "$todo" in
+  *" config --services"*)
+    printf '%s\n' api mongo_worker gateway pg_norte pg_centro pg_sur mongo
+    [ "${SIN_MIGRACIONES:-}" = 1 ] || echo migraciones
+    exit 0 ;;
+  *" build migraciones"*) exit 0 ;;
+  *" run "*" migraciones"*) [ "${FALLA_MIGRACIONES:-}" = 1 ] && { echo "migración simulada con error" >&2; exit 1; }; exit 0 ;;
   *" config --format json"*)
     echo '{"services":{"gateway":{"ports":[{"published":"80"},{"published":"443"}]},"api":{},"mongo_worker":{},"pg_norte":{},"pg_centro":{},"pg_sur":{},"mongo":{}}}'; exit 0 ;;
   *" config"*)

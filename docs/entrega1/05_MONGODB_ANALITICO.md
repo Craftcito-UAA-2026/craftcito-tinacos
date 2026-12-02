@@ -22,7 +22,8 @@
 > nombre que ya usaba el worker porque sus eventos no se pueden regenerar (el outbox ya los
 > marcó como enviados). Los resúmenes que estaban en `craftcito_analitica.reportes_ventas` se
 > conservan donde están y se vuelven a generar en la base nueva con
-> `python -m scripts.analyze_system --mongo`. **[EQUIPO]** ratificar el nombre.
+> `python -m scripts.analyze_system --mongo` (la API no tiene credenciales de MongoDB: se ejecuta en un
+> contenedor desechable, ver `docs/security/SEPARACION_CREDENCIALES.md` §4). **[EQUIPO]** ratificar el nombre.
 
 ### Documento de ejemplo (`eventos`)
 

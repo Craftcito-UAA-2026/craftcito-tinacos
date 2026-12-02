@@ -17,8 +17,10 @@ services:
     environment:
       ENTORNO: produccion
       CORS_ORIGINS: ${CORS_ORIGINS:?Define CORS_ORIGINS=https://tu-app.vercel.app en .env}
-      # Sin respaldo a la cuenta administrativa: si falta, Compose se detiene.
-      DB_APP_USER: ${DB_APP_USER:?Define DB_APP_USER (cuenta de servicio de la API) en .env}
+  # Una sola ejecución: no lleva restart (por eso siguen siendo siete políticas).
+  migraciones:
+    environment:
+      ENTORNO: produccion
   pg_norte:
     restart: unless-stopped
     ports: !reset []
@@ -33,11 +35,8 @@ services:
     ports: !reset []
   mongo_worker:
     restart: unless-stopped
-    # Mínimo privilegio obligatorio en producción: sin estas variables Compose se detiene
-    # y el worker nunca arranca con la cuenta administrativa ni con root de MongoDB.
     environment:
-      DB_WORKER_USER: ${DB_WORKER_USER:?Define DB_WORKER_USER en .env (scripts/aplicar_seguridad_bd.sh)}
-      MONGO_WORKER_USER: ${MONGO_WORKER_USER:?Define MONGO_WORKER_USER en .env (scripts/aplicar_seguridad_bd.sh)}
+      ENTORNO: produccion
   gateway:
     restart: unless-stopped
     ports: !override ["80:80", "443:443"]

@@ -1,6 +1,7 @@
 """Migración idempotente de roles y asignación de repartidores.
 
-Se ejecuta al iniciar el contenedor API. No elimina datos ni pedidos.
+La ejecuta el servicio `migraciones` de Compose (una sola vez por despliegue, con la cuenta
+administrativa). No elimina datos ni pedidos.
 """
 from app.config import ZONES
 from app.db import connect
