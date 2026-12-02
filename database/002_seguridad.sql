@@ -1,6 +1,7 @@
 -- Seguridad de la base (Ingeniería de Datos I, punto 7). Idempotente.
 -- Ejecutar como cuenta ADMINISTRATIVA con:  bash scripts/aplicar_seguridad_bd.sh
 -- Variables psql:  :app_user :app_password :ana_user :ana_password :sal
+--                   :worker_user :worker_password
 --
 -- Cuentas:
 --   POSTGRES_USER (.env DB_USER) -> administración: DDL, migraciones, respaldos.
@@ -8,6 +9,9 @@
 --                 sin DELETE/TRUNCATE, sin acceso a otras bases.
 --   :ana_user  -> ANALÍTICA de solo lectura: no ve correos ni hashes;
 --                 usuarios solo a través de la vista seudonimizada.
+--   :worker_user -> WORKER del outbox (PostgreSQL -> MongoDB): solo lee las columnas
+--                 id, tipo, payload y enviado_en de eventos_outbox y solo puede
+--                 actualizar enviado_en. Sin acceso a usuarios, pedidos ni otras tablas.
 
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
 
@@ -19,6 +23,10 @@ SELECT format('ALTER ROLE %I WITH LOGIN PASSWORD %L NOSUPERUSER NOCREATEDB NOCRE
               :'app_user', :'app_password') \gexec
 SELECT format('ALTER ROLE %I WITH LOGIN PASSWORD %L NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION CONNECTION LIMIT 5',
               :'ana_user', :'ana_password') \gexec
+SELECT format('CREATE ROLE %I LOGIN', :'worker_user')
+WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = :'worker_user') \gexec
+SELECT format('ALTER ROLE %I WITH LOGIN PASSWORD %L NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS NOINHERIT CONNECTION LIMIT 5',
+              :'worker_user', :'worker_password') \gexec
 
 -- Nadie crea objetos en public salvo el dueño (cierra la vía de escalada clásica).
 REVOKE CREATE ON SCHEMA public FROM PUBLIC;
@@ -62,3 +70,15 @@ SELECT format('GRANT SELECT ON productos, categorias, sucursales, inventario_suc
               'entregas, v_usuarios_seudonimizados, v_pedidos_analitica TO %I', :'ana_user') \gexec
 SELECT format('REVOKE ALL ON usuarios, pedidos, config_seudonimo, eventos_outbox FROM %I', :'ana_user') \gexec
 SELECT format('ALTER ROLE %I SET default_transaction_read_only = on', :'ana_user') \gexec
+
+-- Worker del outbox (mínimo privilegio) ---------------------------------------
+-- SELECT ... FOR UPDATE SKIP LOCKED necesita SELECT sobre las columnas que lee y UPDATE
+-- sobre al menos una columna; UPDATE ... SET enviado_en solo necesita esa columna.
+-- Se revoca todo primero para que la migración sea idempotente aunque antes hubiera más.
+SELECT format('REVOKE ALL ON ALL TABLES IN SCHEMA public FROM %I', :'worker_user') \gexec
+SELECT format('REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM %I', :'worker_user') \gexec
+SELECT format('REVOKE ALL ON ALL FUNCTIONS IN SCHEMA public FROM %I', :'worker_user') \gexec
+SELECT format('GRANT CONNECT ON DATABASE %I TO %I', current_database(), :'worker_user') \gexec
+SELECT format('GRANT USAGE ON SCHEMA public TO %I', :'worker_user') \gexec
+SELECT format('GRANT SELECT (id, tipo, payload, enviado_en) ON eventos_outbox TO %I', :'worker_user') \gexec
+SELECT format('GRANT UPDATE (enviado_en) ON eventos_outbox TO %I', :'worker_user') \gexec

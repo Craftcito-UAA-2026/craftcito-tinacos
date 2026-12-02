@@ -58,7 +58,19 @@ services:
       pg_centro: {condition: service_healthy}
       pg_sur: {condition: service_healthy}
       mongo: {condition: service_started}
-    command: ["python", "-m", "scripts.dispatch_outbox"]
+    # Mínimo privilegio: el worker usa sus propias cuentas (DB_WORKER_* en PostgreSQL y
+    # MONGO_WORKER_* en MongoDB, creadas por scripts/aplicar_seguridad_bd.sh) y descarta
+    # del entorno las credenciales que no necesita. En desarrollo, si no existen, usa
+    # las de administración; en producción son obligatorias (compose.produccion.yaml).
+    command:
+      - sh
+      - -c
+      - >-
+        exec env -u DB_APP_PASSWORD -u DB_ANA_PASSWORD -u SEUDONIMO_SAL -u REPL_PASSWORD
+        -u ADMIN_PASSWORD -u JWT_SECRET -u EVIDENCE_KEY -u DB_WORKER_PASSWORD -u MONGO_WORKER_PASSWORD
+        DB_USER="$${DB_WORKER_USER:-$$DB_USER}" DB_PASSWORD="$${DB_WORKER_PASSWORD:-$$DB_PASSWORD}"
+        MONGO_USER="$${MONGO_WORKER_USER:-$$MONGO_USER}" MONGO_PASSWORD="$${MONGO_WORKER_PASSWORD:-$$MONGO_PASSWORD}"
+        python -m scripts.dispatch_outbox
     networks: [datos]
   api:
     build: ./backend
@@ -77,9 +89,19 @@ services:
       pg_norte: {condition: service_healthy}
       pg_centro: {condition: service_healthy}
       pg_sur: {condition: service_healthy}
-    # Migraciones y semilla con la cuenta administrativa; la API atiende con la
-    # cuenta de servicio sin DDL (requiere scripts/aplicar_seguridad_bd.sh una vez).
-    command: ["sh", "-c", "python -m scripts.migrate_roles && python -m app.seed && DB_USER=$${DB_APP_USER:-$$DB_USER} DB_PASSWORD=$${DB_APP_PASSWORD:-$$DB_PASSWORD} exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --root-path /api --proxy-headers --forwarded-allow-ips=*"]
+    # Migraciones y semilla con la cuenta administrativa; después uvicorn atiende con la
+    # cuenta de servicio sin DDL (requiere scripts/aplicar_seguridad_bd.sh una vez) y SIN
+    # las credenciales administrativas ni las de otros servicios en su entorno.
+    command:
+      - sh
+      - -c
+      - >-
+        python -m scripts.migrate_roles && python -m app.seed &&
+        exec env -u MONGO_USER -u MONGO_PASSWORD -u MONGO_WORKER_USER -u MONGO_WORKER_PASSWORD
+        -u DB_ANA_PASSWORD -u DB_WORKER_PASSWORD -u DB_APP_PASSWORD -u SEUDONIMO_SAL -u REPL_PASSWORD
+        -u ADMIN_PASSWORD
+        DB_USER="$${DB_APP_USER:-$$DB_USER}" DB_PASSWORD="$${DB_APP_PASSWORD:-$$DB_PASSWORD}"
+        uvicorn app.main:app --host 0.0.0.0 --port 8000 --root-path /api --proxy-headers --forwarded-allow-ips=*
     ports: ["127.0.0.1:8000:8000"]
     volumes: [evidence_data:/app/runtime/evidence]
     networks: [datos]

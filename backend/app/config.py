@@ -1,6 +1,6 @@
 """Configuración: los secretos se suministran por variables de entorno."""
 import os
-from urllib.parse import quote_plus
+from urllib.parse import quote_plus, urlencode
 
 ZONES = ("norte", "centro", "sur")
 
@@ -20,16 +20,43 @@ def cors_origins() -> list[str]:
     return origenes
 
 
+def _parametros_tls() -> list[tuple[str, str]]:
+    """Parámetros TLS de libpq tomados del entorno.
+
+    DB_SSLMODE: disable | prefer | require | verify-ca | verify-full.
+      - require cifra pero NO comprueba la identidad del servidor.
+      - verify-full cifra, valida la cadena contra DB_SSLROOTCERT y exige que el
+        nombre del host (pg_norte, pg_centro, pg_sur) esté en el certificado.
+    DB_SSLROOTCERT: ruta del certificado de la CA interna (obligatoria con verify-*).
+    """
+    sslmode = os.environ.get("DB_SSLMODE", "").strip()
+    if not sslmode:
+        return []
+    validos = ("disable", "allow", "prefer", "require", "verify-ca", "verify-full")
+    if sslmode not in validos:
+        raise RuntimeError(f"DB_SSLMODE inválido: {sslmode}")
+    params = [("sslmode", sslmode)]
+    raiz = os.environ.get("DB_SSLROOTCERT", "").strip()
+    if sslmode.startswith("verify-"):
+        if not raiz:
+            raise RuntimeError(f"DB_SSLMODE={sslmode} requiere DB_SSLROOTCERT con la CA interna")
+        params.append(("sslrootcert", raiz))
+    elif raiz:
+        params.append(("sslrootcert", raiz))
+    return params
+
+
 def dsn(zone: str) -> str:
     """Cadena de conexión del fragmento. DB_<ZONA>_URL la reemplaza completa (servicios
-    administrados); DB_SSLMODE=require obliga a cifrar con TLS la conexión a PostgreSQL."""
+    administrados). DB_SSLMODE y DB_SSLROOTCERT controlan el TLS hacia PostgreSQL."""
     if zone not in ZONES:
         raise ValueError("Zona desconocida")
+    tls = _parametros_tls()
     completa = os.environ.get(f"DB_{zone.upper()}_URL")
-    sslmode = os.environ.get("DB_SSLMODE")
     if completa:
-        if sslmode and "sslmode=" not in completa:
-            completa += ("&" if "?" in completa else "?") + f"sslmode={sslmode}"
+        faltan = [(k, v) for k, v in tls if f"{k}=" not in completa]
+        if faltan:
+            completa += ("&" if "?" in completa else "?") + urlencode(faltan)
         return completa
     user = quote_plus(os.environ.get("DB_USER", "craftcito"))
     password = quote_plus(os.environ.get("DB_PASSWORD", ""))
@@ -37,7 +64,7 @@ def dsn(zone: str) -> str:
     default_port = {"norte": "5433", "centro": "5434", "sur": "5435"}[zone]
     port = os.environ.get(f"DB_{zone.upper()}_PORT", os.environ.get("DB_PORT", default_port))
     base = f"postgresql://{user}:{password}@{host}:{port}/tinacos_db"
-    return f"{base}?sslmode={sslmode}" if sslmode else base
+    return f"{base}?{urlencode(tls)}" if tls else base
 
 def mongo_uri() -> str:
     if os.environ.get("MONGO_URL"):
