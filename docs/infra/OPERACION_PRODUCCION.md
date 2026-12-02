@@ -134,10 +134,12 @@ Guardar la salida como evidencia de Ingeniería de Datos IV.a.6.
 
 ## 5. Actualizar producción
 
-> **Para el despliegue de los PR #36 y #37, sigue el procedimiento paso a paso
-> [`PROCEDIMIENTO_DESPLIEGUE_PR37.md`](PROCEDIMIENTO_DESPLIEGUE_PR37.md).** Incluye la fotografía previa
-> de datos, volúmenes, `.env` y servicios de seguridad, la comparación final y el rollback. Las
-> subsecciones siguientes describen el procedimiento general.
+> **Para el próximo despliegue sigue [`PROCEDIMIENTO_DESPLIEGUE.md`](PROCEDIMIENTO_DESPLIEGUE.md)**
+> (compara contenido porque el historial de `main` diverge de `4aee330`; agrega las cuentas del worker).
+> El TLS interno de PostgreSQL tiene su propio procedimiento: [`TLS_POSTGRES.md`](TLS_POSTGRES.md).
+> Ese procedimiento incluye la fotografía previa de datos, volúmenes, `.env` y servicios de seguridad,
+> la comparación final y el rollback. El anterior `PROCEDIMIENTO_DESPLIEGUE_PR37.md` queda reemplazado.
+> Las subsecciones siguientes describen el procedimiento general.
 
 ### 5.1 Antes de la primera actualización desde este repositorio
 
@@ -163,8 +165,8 @@ git checkout -- compose.produccion.yaml infra/gateway/nginx.conf
 
 ### 5.2 Backend en Azure (cuando el PR esté aprobado)
 
-Para el PR #37, el procedimiento completo está en
-[`PROCEDIMIENTO_DESPLIEGUE_PR37.md`](PROCEDIMIENTO_DESPLIEGUE_PR37.md). En actualizaciones posteriores
+Para el próximo despliegue, el procedimiento completo está en
+[`PROCEDIMIENTO_DESPLIEGUE.md`](PROCEDIMIENTO_DESPLIEGUE.md). En actualizaciones posteriores
 (cuando el servidor ya tenga estos scripts), se usa siempre un **SHA completo**, nunca una rama:
 
 ```bash
@@ -231,7 +233,7 @@ Se espera:
 
 | Qué | Cómo |
 |---|---|
-| Backend (código) | `bash scripts/actualizar_produccion.sh --revertir <sha anterior>` para commits que ya incluyen estos scripts; para volver a `4aee330`, ver `PROCEDIMIENTO_DESPLIEGUE_PR37.md` §5.1 |
+| Backend (código) | `bash scripts/actualizar_produccion.sh --revertir <sha anterior>` para commits que ya incluyen estos scripts; para volver a `4aee330`, ver `PROCEDIMIENTO_DESPLIEGUE.md` §5.1 |
 | Datos (solo si una migración dañó algo) | Restaurar el `.dump` de la carpeta creada justo antes: primero en un contenedor desechable con `probar_restauracion.sh` y, ya verificado, sobre la zona afectada con `pg_restore --clean --if-exists` **con el servicio `api` detenido**. Requiere aprobación del equipo: es destructivo |
 | Web | Vercel → *Deployments* → despliegue anterior → **Promote to Production** (instantáneo) |
 | Certificado | Los hooks anteriores quedan como `*.respaldo_<fecha>` junto a los nuevos |

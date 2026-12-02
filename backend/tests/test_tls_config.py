@@ -6,7 +6,7 @@ from app import config
 
 @pytest.fixture(autouse=True)
 def entorno_limpio(monkeypatch):
-    for v in ("DB_SSLMODE", "DB_SSLROOTCERT", "DB_NORTE_URL", "DB_CENTRO_URL"):
+    for v in ("DB_SSLMODE", "DB_SSLROOTCERT", "DB_NORTE_URL", "DB_CENTRO_URL", "DB_CENTRO_PORT", "DB_NORTE_PORT"):
         monkeypatch.delenv(v, raising=False)
     monkeypatch.setenv("DB_USER", "u")
     monkeypatch.setenv("DB_PASSWORD", "p")

@@ -305,3 +305,60 @@ Capturas o salidas a agregar, en `docs/evidencias/seguridad/produccion/2026-12-0
 - `postgres_restauracion_aislada.txt` (conteos por zona y los dos pedidos, sin datos personales);
 - `ufw_ss_nsg.png` (reglas de UFW, puertos en escucha y reglas de entrada del NSG);
 - `zap_gui_reporte.html`.
+
+## 10. Pruebas del equipo en Azure del 2026-12-02 y hallazgo de mínimo privilegio
+
+Los resultados de abajo los obtuvo y reportó el equipo directamente en la VM. **Las salidas y
+capturas todavía no están en el repositorio.** Lo que se hizo en local o en la CI se indica aparte.
+
+| # | Prueba en producción | Resultado reportado | Requisito |
+|---|---|---|---|
+| 16 | `tcpdump` del tráfico HTTPS | 20 paquetes capturados, 0 descartados | Seguridad IV.d.6 (análisis de tráfico) |
+| 17 | `tcpdump` de WireGuard | Dos capturas de 15 paquetes, comunicación bidireccional | Seguridad IV.d.2 y IV.d.6 |
+| 18 | `tcpdump` de PostgreSQL interno | 20 paquetes capturados, 0 descartados | Seguridad IV.d.6 |
+| 19 | PCAP de HTTPS | Generado y leído correctamente: 50 paquetes, 4.6 KB | Seguridad IV.d.6 |
+| 20 | `openssl s_client` contra el gateway | TLS 1.3, `TLS_AES_256_GCM_SHA384`, certificado ECDSA, intercambio X25519, `Verification OK` | Seguridad IV.d.2 |
+| 21 | `/api/health` | 10 consultas consecutivas correctas | Disponibilidad |
+| 22 | Monitoreo de los tres nodos PostgreSQL | Correcto | Datos IV.a.6 |
+| 23 | Separación de roles y permisos por tabla | Comprobada | Datos IV.a.7 |
+| 24 | FastAPI con cuenta restringida (`/proc/1/environ`) | `craftcito_api` en las tres zonas, sin superusuario ni permisos para crear bases o roles | Datos IV.a.7 y Seguridad IV.d.3 |
+| 25 | `craftcito_analitica` | Lectura esperada; sin acceso directo a `usuarios` ni `pedidos` | Datos IV.a.7 |
+| 26 | Cifrado del disco administrado de Azure | Activo con claves administradas por la plataforma | Datos IV.a.7 (en reposo) |
+| 27 | `ssl` en los tres nodos PostgreSQL | `off`: la comunicación interna no usa TLS | Datos IV.a.7 (en tránsito) — **pendiente** |
+| 28 | **`mongo_worker`** | **Usa `craftcito` (superusuario) en los tres PostgreSQL y `root` en MongoDB** | **Hallazgo confirmado** |
+
+### Hallazgo 10 — privilegios excesivos del worker del outbox · Clase **V** (confirmado en producción)
+
+| Campo | Detalle |
+|---|---|
+| Evidencia | Prueba 28 del equipo, con las variables efectivas del proceso (`/proc/1/environ`) |
+| Causa raíz | `compose.yaml` pasaba el `.env` completo al worker, que se conectaba con `DB_USER` (cuenta administrativa) y `MONGO_USER` (root). La API sí cambiaba a su cuenta de servicio |
+| Impacto | Un fallo o una dependencia comprometida en el worker daría control total de las tres bases y de MongoDB |
+| Corrección (PR de esta rama) | En PostgreSQL, rol `craftcito_worker` sin atributos privilegiados: solo `SELECT (id, tipo, payload, enviado_en)` y `UPDATE (enviado_en)` sobre `eventos_outbox`. En MongoDB, rol `craftcito_outbox_writer` con `insert`, `update`, `createIndex` y `createCollection` solo en `craftcito_analytics.eventos`. El worker recibe únicamente esas credenciales; en producción son obligatorias (Compose se detiene si faltan). La API descarta de su entorno las credenciales administrativas y de MongoDB |
+| Archivos | `database/002_seguridad.sql`, `database/003_mongo_worker.js`, `scripts/aplicar_seguridad_bd.sh`, `compose.yaml`, `compose.produccion.yaml`, `.env.example` |
+| Validación local | `tests/infra/test_minimo_privilegio.sh`: 35 pruebas con PostgreSQL 16 y MongoDB 7 reales. Migraciones aplicadas dos veces (idempotentes). Positivas: leer las columnas permitidas, `FOR UPDATE SKIP LOCKED`, actualizar `enviado_en`, *upsert* e índices. Negativas: `usuarios`, `pedidos`, inventario, otras columnas, `INSERT`, `DELETE`, `CREATE TABLE`, `CREATE DATABASE`, leer o borrar eventos, otras colecciones y bases, crear usuarios. El `dispatch_outbox` real envía 3, luego 0, y un reenvío forzado no duplica. El entorno de arranque de la API y del worker no conserva credenciales ajenas |
+| Estado | **Corregido en el repositorio; pendiente de desplegar y comprobar en Azure** (`docs/infra/PROCEDIMIENTO_DESPLIEGUE.md` §3) |
+
+### Base analítica única (Issue #18)
+
+El PR #35 quedó fusionado en `docs/issue-5-mongodb` después de que esa rama ya había entrado a `main`,
+así que la corrección no llegó a `main`. Se reaplicó en esta rama: `config.mongo_db()`, con
+`craftcito_analytics` como base predeterminada, para el worker y para `analyze_system.py`. No se borra
+nada: los resúmenes antiguos siguen en `craftcito_analitica.reportes_ventas`.
+
+### TLS interno de PostgreSQL
+
+Preparado y probado en local (`docs/infra/TLS_POSTGRES.md`), **no activo en producción**. El requisito
+de cifrado en tránsito hacia PostgreSQL sigue **pendiente** hasta verificar `pg_stat_ssl` en Azure.
+
+Capturas o salidas a agregar, en `docs/evidencias/seguridad/produccion/2026-12-02/`:
+
+- `tcpdump_https.txt`, `tcpdump_wireguard.txt`, `tcpdump_postgres.txt` y el PCAP (sin datos de usuarios);
+- `openssl_s_client.txt`;
+- `health_10_consultas.txt`;
+- `monitoreo_nodos.txt`;
+- `roles_permisos.txt`;
+- `api_cuenta_restringida.txt` (solo nombres de variables y usuario);
+- `azure_cifrado_disco.png`;
+- `postgres_ssl_off.txt`;
+- `worker_privilegios_antes.txt`.
