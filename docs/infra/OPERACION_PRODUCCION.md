@@ -16,7 +16,7 @@ Internet ──HTTPS──► Vercel  craftcito.vercel.app        (Flutter web e
                       pg_norte · pg_centro · pg_sur (PostgreSQL 16, sin puertos publicados)
                       mongo + mongo_worker (outbox → analítica)
                  Administración: WireGuard 10.8.0.1 → SSH con llave Ed25519 (22/tcp filtrado en internet)
-                 Monitoreo/endurecimiento: Fail2ban, AIDE, auditd, bitácoras JSON del gateway
+                 Monitoreo/endurecimiento: Fail2ban (maxretry=4, findtime=600, bantime=3600), AIDE, auditd, unattended-upgrades, bitácoras JSON del gateway
                  Laboratorio aparte: proyecto "craftcito-replica-remota" (pg_primario en 127.0.0.1:56432)
 ```
 
@@ -93,6 +93,10 @@ probándolo con `--dry-run`.
 prueba integral de restauración ni un respaldo de MongoDB, de los volúmenes, del `.env`, de los
 certificados o de la VM.
 
+**MongoDB ✅ (prueba del equipo, 2026-12-01):** `mongodump` comprimido con verificación SHA-256 y
+restauración **aislada** con `mongorestore`: 10 documentos recuperados, 0 errores e índices
+restaurados. La salida aún no está en el repositorio.
+
 ### 4.2 Estrategia reproducible
 
 | Pieza | Script | Qué hace | Estado |
@@ -125,6 +129,11 @@ bash scripts/probar_restauracion.sh /home/craftcito/respaldos/<carpeta nueva>
 Guardar la salida como evidencia de Ingeniería de Datos IV.a.6.
 
 ## 5. Actualizar producción
+
+> **Para el despliegue de los PR #36 y #37, sigue el procedimiento paso a paso
+> [`PROCEDIMIENTO_DESPLIEGUE_PR37.md`](PROCEDIMIENTO_DESPLIEGUE_PR37.md).** Incluye la fotografía previa
+> de datos, volúmenes, `.env` y servicios de seguridad, la comparación final y el rollback. Las
+> subsecciones siguientes describen el procedimiento general.
 
 ### 5.1 Antes de la primera actualización desde este repositorio
 

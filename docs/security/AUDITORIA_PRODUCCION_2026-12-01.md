@@ -20,7 +20,8 @@ desechables.
 | E1 | nmap 7.95 `-sT -sV --top-ports 1000` desde la laptop (Docker) | Claude, revisado por Luis | `docs/evidencias/seguridad/produccion/2026-12-01/nmap_*.txt` | En el repositorio |
 | E2 | ZAP *baseline* (CLI) contra `/api/health` y la web | Claude, revisado por Luis | `.../2026-12-01/zap_api.*`, `zap_web.*` | En el repositorio |
 | E3 | nmap de 14 puertos TCP (Windows), SSH por WireGuard y 51820/udp | Equipo | **Falta la captura** (resultados transcritos en §2) | 📸 pendiente |
-| E4 | ZAP 2.17.1 GUI, proxy `localhost:8081`, navegación manual con Chrome | Equipo | **Falta el reporte HTML exportado** | 📸 pendiente |
+| E4 | ZAP 2.17.1 GUI, proxy `localhost:8081`, navegación manual con Chrome | Equipo | Informe HTML oficial generado por el equipo: 0 altas, 2 medias, 2 bajas y 5 informativas en los dominios propios. **Falta incorporarlo al repositorio** | 📸 por agregar |
+| E9 | Pruebas de respaldo de MongoDB, AIDE, Fail2ban, auditd y actualizaciones automáticas en Azure | Equipo | Resultados en §9; faltan las salidas o capturas | 📸 por agregar |
 | E5 | Cabeceras y CORS antes de corregir (`scripts/verificar_cabeceras.sh`) | Claude | `.../2026-12-01/cabeceras_antes_de_corregir.txt` | En el repositorio |
 | E6 | Análisis de las «marcas de tiempo» de `main.dart.js` | Claude | `.../2026-12-01/main_dart_js_marcas_tiempo.txt` | En el repositorio |
 | E7 | Prueba de CSP sin `'unsafe-inline'` (build local servida con CSP estricta) | Claude | §4, hallazgo 1 (salida de consola transcrita) | Descrita aquí |
@@ -82,7 +83,7 @@ La confianza es la que reporta ZAP; si la celda dice «—», hay que tomarla de
 | Medidas compensatorias | `script-src` **sin** `'unsafe-inline'` ni `'unsafe-eval'` (solo `'wasm-unsafe-eval'` para CanvasKit), `object-src 'none'`, `base-uri 'self'`, `frame-ancestors 'none'`, `form-action 'self'` y `X-Content-Type-Options: nosniff`. Una inyección de estilo no puede ejecutar código |
 | Archivos | `mobile/craftcito_app/web/index.html`, `mobile/craftcito_app/web/splash.css` |
 | Validación | `flutter build web --release` correcto; CSP estricta en local (E7); `flutter test` 48/48 |
-| Estado | Mejora implementada; riesgo residual **aceptado y documentado** |
+| Estado | Mejora implementada; riesgo residual **aceptado temporalmente por el equipo (D1, 2026-12-01)** |
 | Riesgo residual | Bajo: una inyección HTML podría alterar la presentación (p. ej., *clickjacking* visual dentro de la misma página), no robar el token |
 
 ### Hallazgo 2 — Cross-Domain Misconfiguration (ZAP 10098) · Media · Clase **RA** (estáticos) / **FP** para la API
@@ -97,7 +98,7 @@ La confianza es la que reporta ZAP; si la celda dice «—», hay que tomarla de
 | Autenticación independiente de CORS | E5 y `tests/test_cors_y_acceso.py`: sin token, con token falso, con `alg: none` o vencido, las rutas protegidas responden **401** aunque el origen sea el permitido |
 | Corrección | Ninguna en Vercel (no hay riesgo que corregir). Pruebas nuevas que fijan el comportamiento de la API |
 | Archivos | `backend/tests/test_cors_y_acceso.py` (21 pruebas) |
-| Estado | Riesgo aceptado (estáticos públicos); la API ya cumple |
+| Estado | Riesgo aceptado por el equipo **solo** para estáticos públicos (D3); la API ya cumple |
 
 ### Hallazgo 3 — Divulgación de marcas de tiempo Unix (ZAP 10096) · Baja · Clase **FP**
 
@@ -149,7 +150,8 @@ Se revisó el código y el navegador:
   protección contra rastreo, exige `SameSite=None`, `Allow-Credentials` y defensa CSRF, y no aplica a
   Android ni a Windows. La forma limpia sería servir la API **en el mismo sitio** (*rewrite* de Vercel
   `/api/*` → Azure) y entonces usar cookies `SameSite=Strict`. Es un cambio de arquitectura y requiere
-  aprobación (decisión §8). No se implementó para no romper el inicio de sesión.
+  aprobación. El equipo decidió **aplazarlo hasta después de la entrega (D2, §8)**; no se
+  implementó para no romper el inicio de sesión.
 
 ### Hallazgo 7 — Recuperado de caché (ZAP 10050) · Informativa · Clase **I** / **C**
 
@@ -253,10 +255,44 @@ Guardarlas en `docs/evidencias/seguridad/produccion/2026-12-01/` (nombres sugeri
 7. Tras aplicar los cambios: `cabeceras_despues.txt` (script de §6) y un ZAP nuevo con fecha.
 8. `mapa_web_vercel.png`: mapa de seguimiento con teselas en `craftcito.vercel.app` (cuenta de prueba).
 
-## 8. Decisiones que requieren aprobación del equipo
+## 8. Decisiones del equipo sobre los riesgos residuales (aprobadas el 2026-12-01)
 
-| # | Decisión | Recomendación |
-|---|---|---|
-| D1 | Aceptar `style-src 'unsafe-inline'` como riesgo residual | Aceptar ahora; revisar el nonce con *middleware* después de la entrega |
-| D2 | Servir la API en el mismo sitio (Vercel `/api` → Azure) y migrar a cookies `HttpOnly` | Después de la entrega; hoy implicaría riesgo para el inicio de sesión |
-| D3 | Aceptar `Access-Control-Allow-Origin: *` en los estáticos de Vercel | Aceptar (público, sin credenciales) |
+| # | Decisión aprobada | Alcance y condiciones | Medidas que se conservan | Mejora futura |
+|---|---|---|---|---|
+| D1 | Se **acepta temporalmente** `style-src 'unsafe-inline'` | **Solo** por la hoja de estilos que inyecta el motor de Flutter. Los estilos propios ya están en `splash.css` y no deben volver a ponerse en línea | `script-src` sin `'unsafe-inline'` ni `'unsafe-eval'` (solo `'wasm-unsafe-eval'`), `object-src 'none'`, `base-uri 'self'`, `frame-ancestors 'none'`, `form-action 'self'` y `nosniff` | Nonce por respuesta con *middleware* de Vercel y `config.nonce` de Flutter; revisarlo con cada versión nueva de Flutter |
+| D2 | Se **aplaza** la migración a cookies `HttpOnly` hasta después de la entrega | Se mantiene la autenticación actual: JWT de 4 h en `sessionStorage` (web) y almacenamiento seguro (Android y Windows). El rol siempre se verifica en el servidor | CSP estricta de scripts, CORS de la API restringido al origen de Vercel y sin credenciales, 401 en tokens falsos o vencidos, límite de intentos de inicio de sesión | Servir la API en el mismo sitio (*rewrite* de Vercel `/api` → Azure) y usar cookies `HttpOnly; Secure; SameSite=Strict` con defensa CSRF |
+| D3 | Se **acepta** `Access-Control-Allow-Origin: *` **solo** en los recursos estáticos públicos de Vercel | Sin cookies ni credenciales y sin datos de usuario en esos archivos | La API sigue con CORS restringido: un origen ajeno no recibe `Access-Control-Allow-Origin` y su preflight responde 400 (E5 y `test_cors_y_acceso.py`) | Revisarlo si algún día Vercel sirve contenido privado |
+
+**Riesgo residual de D2 (`sessionStorage`).** Un XSS que lograra ejecutar código en
+`craftcito.vercel.app` podría leer el token de la pestaña abierta y usarlo hasta que venza (4 h como
+máximo). La probabilidad se reduce con la CSP de scripts y el impacto se limita por la expiración, la
+verificación del rol en el servidor y el cierre de sesión que borra el token. El token no persiste al
+cerrar la pestaña ni se comparte entre pestañas.
+
+## 9. Pruebas adicionales en Azure (reportadas por el equipo, 2026-12-01)
+
+Las ejecutó el equipo en la VM de producción. Aquí solo se transcriben los resultados reportados;
+**las salidas y capturas todavía no están en el repositorio** (ver §7).
+
+| # | Prueba | Resultado reportado | Requisito |
+|---|---|---|---|
+| 1 | Respaldo de MongoDB con `mongodump` comprimido y verificación SHA-256 | Correcto | Datos IV.a.6 |
+| 2 | Restauración aislada con `mongorestore` | 10 documentos recuperados, 0 errores e índices restaurados | Datos IV.a.6 |
+| 3 | AIDE: línea base independiente y detección de modificaciones | Línea base generada; detectó las modificaciones (SHA-256) | Seguridad IV.d.6 (IDS/integridad) |
+| 4 | Fail2ban: intentos fallidos simulados | 5 simulados, 5 detectados y 0 omitidos | Seguridad IV.d.4 y IV.d.6 |
+| 5 | Fail2ban: bloqueo y desbloqueo manual | IP de documentación 192.0.2.123 bloqueada y desbloqueada | Seguridad IV.d.6 |
+| 6 | Política de Fail2ban | `maxretry=4`, `findtime=600`, `bantime=3600` | Seguridad IV.d.6 |
+| 7 | auditd | Detectó la escritura y el cambio de permisos, con usuario, proceso y fecha. Se retiró la regla temporal y se conservaron las permanentes | Seguridad IV.d.4 y IV.d.6 |
+| 8 | Actualizaciones automáticas de Ubuntu | Habilitadas, servicio `unattended-upgrades` activo y temporizadores configurados | Seguridad IV.d.6 (hardening) |
+| 9 | Informe HTML oficial de ZAP (E4) | 0 altas, 2 medias, 2 bajas y 5 informativas en los dominios propios; coincide con §3 | Seguridad IV.d.7 |
+
+Capturas o salidas a agregar, en `docs/evidencias/seguridad/produccion/2026-12-01/`:
+
+- `mongo_respaldo_sha256.txt`;
+- `mongo_restauracion_aislada.txt`;
+- `aide_deteccion.txt`;
+- `fail2ban_simulacion.txt` (con `fail2ban-client status <jail>`);
+- `fail2ban_ban_unban.txt`;
+- `auditd_ausearch.txt`, sin datos personales;
+- `unattended_upgrades.txt` (`systemctl status unattended-upgrades` y `systemctl list-timers apt-*`);
+- `zap_gui_reporte.html`.
