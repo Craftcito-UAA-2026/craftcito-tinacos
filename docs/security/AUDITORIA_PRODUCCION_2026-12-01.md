@@ -46,8 +46,9 @@ son del servidor.
 
 **Conclusión:** de los puertos TCP evaluados, solo 80 y 443 son públicos. No se cambió el firewall.
 
-**Pendiente:** captura de `sudo ufw status verbose`, `sudo ss -tlnp` y de las reglas del NSG de Azure
-para cerrar el falso positivo de E1 desde dentro del servidor.
+**Verificado por el equipo (§9, pruebas 12–14):** reglas de UFW, puertos TCP y UDP en escucha y NSG de
+Azure con solo tres reglas personalizadas de entrada pública (80/TCP, 443/TCP y 51820/UDP). Eso confirma
+desde dentro que 21, 554, 1723 y 5060 del escaneo E1 no son del servidor. Falta agregar la captura.
 
 ## 3. Resumen de ZAP
 
@@ -285,6 +286,12 @@ Las ejecutó el equipo en la VM de producción. Aquí solo se transcriben los re
 | 7 | auditd | Detectó la escritura y el cambio de permisos, con usuario, proceso y fecha. Se retiró la regla temporal y se conservaron las permanentes | Seguridad IV.d.4 y IV.d.6 |
 | 8 | Actualizaciones automáticas de Ubuntu | Habilitadas, servicio `unattended-upgrades` activo y temporizadores configurados | Seguridad IV.d.6 (hardening) |
 | 9 | Informe HTML oficial de ZAP (E4) | 0 altas, 2 medias, 2 bajas y 5 informativas en los dominios propios; coincide con §3 | Seguridad IV.d.7 |
+| 10 | Restauración de PostgreSQL Norte, Centro y Sur en un contenedor aislado | Exitosa en las tres zonas | Datos IV.a.6 |
+| 11 | Pedidos dentro de los respaldos | Se recuperaron los dos pedidos existentes | Datos IV.a.6 |
+| 12 | Reglas de UFW | Verificadas | Seguridad IV.d.3 |
+| 13 | Puertos TCP y UDP en escucha del servidor | Verificados | Seguridad IV.d.3 |
+| 14 | NSG de Azure | Solo tres reglas personalizadas de entrada pública: HTTP 80/TCP, HTTPS 443/TCP y WireGuard 51820/UDP | Seguridad IV.d.3 |
+| 15 | Operación después de las pruebas | Craftcito sigue operativo | — |
 
 Capturas o salidas a agregar, en `docs/evidencias/seguridad/produccion/2026-12-01/`:
 
@@ -295,4 +302,6 @@ Capturas o salidas a agregar, en `docs/evidencias/seguridad/produccion/2026-12-0
 - `fail2ban_ban_unban.txt`;
 - `auditd_ausearch.txt`, sin datos personales;
 - `unattended_upgrades.txt` (`systemctl status unattended-upgrades` y `systemctl list-timers apt-*`);
+- `postgres_restauracion_aislada.txt` (conteos por zona y los dos pedidos, sin datos personales);
+- `ufw_ss_nsg.png` (reglas de UFW, puertos en escucha y reglas de entrada del NSG);
 - `zap_gui_reporte.html`.

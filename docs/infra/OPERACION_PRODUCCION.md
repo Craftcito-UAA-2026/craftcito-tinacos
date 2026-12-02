@@ -117,7 +117,11 @@ restaurados. La salida aún no está en el repositorio.
 Opcional: firmarlos con `scripts/backup.sh` (Ed25519, ya existente) o cifrarlos con
 `age`/`gpg` antes de copiarlos.
 
-### 4.3 Prueba integral pendiente ⏳
+### 4.3 Prueba integral
+
+**Hecha por el equipo en Azure ✅ (2026-12-01):** Norte, Centro y Sur restaurados en un contenedor
+aislado y los dos pedidos existentes recuperados de los respaldos. Falta agregar la salida al
+repositorio. Para repetirla de forma reproducible:
 
 En la VM y fuera de horario (o en la laptop, tras copiar el respaldo):
 

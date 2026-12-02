@@ -36,7 +36,7 @@ falta confirmarlo con el equipo.
 | 5b. Pérdida de nodo, partición y elección de primario | LAB | `docs/data/REPLICACION_Y_FAILOVER.md`, evidencia del 2026-11-29 | #13 | Luis | Ensayar la prueba en vivo | P1 | — |
 | 5c. Réplica de **producción** | IMPL | No existe; solo los laboratorios | #13 | — | Fuera del alcance de la entrega; no afirmarla | P3 | — |
 | 6a. Monitoreo de nodos, conexiones y almacenamiento | LAB · EVID | `/v1/admin/metrics` | — | Propuesto: Luis | Captura en producción | P2 | — |
-| 6b. Respaldo y recuperación de PostgreSQL | PROD (respaldo lógico) · LAB (restauración) | Respaldo en Azure (2026-12-01_203100) leído con `pg_restore`; `respaldo_produccion.sh` y `probar_restauracion.sh` probados en local | — | Luis | Ejecutar `probar_restauracion.sh` con un respaldo de Azure y capturar | P1 | Este PR |
+| 6b. Respaldo y recuperación de PostgreSQL | PROD · EVID | Respaldo en Azure (2026-12-01_203100). El equipo restauró Norte, Centro y Sur en un contenedor aislado y recuperó los 2 pedidos existentes. Scripts reproducibles probados en local | — | Luis | Agregar la salida al repositorio | P2 | — |
 | 6b'. Respaldo y recuperación de MongoDB | PROD · EVID | El equipo hizo en Azure un `mongodump` comprimido con SHA-256 y una restauración aislada (10 documentos, 0 errores, índices restaurados) | — | Luis | Agregar la salida al repositorio | P2 | — |
 | 6c. Recuperación automática tras reinicio | PROD | Reinicio real de la VM: 7 contenedores, `ready: true` y datos conservados | — | Luis | Captura (`docker compose ps` tras el reinicio) | P2 | — |
 | 7a. Roles y privilegios (admin y servicio) | LAB · EVID | `002_seguridad.sql`, `privilegios_bd.md` | — | Luis | Captura en Azure de que la API usa la cuenta de servicio | P2 | — |
@@ -91,7 +91,7 @@ falta confirmarlo con el equipo.
 | 2a. HTTPS con TLS | PROD | Let's Encrypt (vence 2027-03-01); renovación simulada correcta | — | Luis | Captura del candado y de `--dry-run` | P2 | — |
 | 2b. SSH solo con llaves | PROD · EVID | Ed25519; 22/tcp filtrado en internet | — | Luis | Captura de `sshd -T` (passwordauthentication no) | P2 | — |
 | 2c. VPN | PROD · EVID | WireGuard; SSH y réplica por la VPN | — | Luis | Captura de `wg show` | P2 | — |
-| 3. Firewall, ACL, puertos mínimos y roles en la API | PROD · EVID | nmap: solo 80/443 públicos; roles probados | — | Luis | Captura de UFW, `ss -tlnp` y NSG | P1 | — |
+| 3. Firewall, ACL, puertos mínimos y roles en la API | PROD · EVID | nmap: solo 80/443 públicos. El equipo verificó UFW, los puertos TCP y UDP del servidor y el NSG (solo 80/TCP, 443/TCP y 51820/UDP de entrada pública). Roles probados | — | Luis | Agregar las capturas de UFW, `ss` y NSG | P2 | — |
 | 4. Bitácoras de red y accesos | PROD · EVID | JSON del gateway, `login_fallido` y auditd: el equipo comprobó que registra escritura y cambio de permisos con usuario, proceso y fecha | — | Luis | Extractos de producción (sin IP reales completas) | P2 | — |
 | 5. Hash, cifrado simétrico y firma | LAB | pwdlib (Argon2), AES-GCM, Ed25519 | — | Luis | — | P3 | — |
 | 6. Hardening, IDS y tráfico | PROD · EVID | Pruebas del equipo en Azure: AIDE con línea base y detección de cambios; Fail2ban con 5/5 intentos detectados, bloqueo y desbloqueo de 192.0.2.123 y política 4/600/3600; auditd; actualizaciones automáticas activas (auditoría §9) | — | Luis | Agregar las salidas de esas pruebas y una captura `tcpdump` **en la VM** (la actual es local) | P1 | — |
@@ -119,7 +119,7 @@ falta confirmarlo con el equipo.
    - Luis aplica en Azure (`OPERACION_PRODUCCION.md` §5) y publica en Vercel.
 2. **2 dic, tarde:**
    - Repetir `verificar_cabeceras.sh`, ZAP y nmap.
-   - Ejecutar `probar_restauracion.sh` con un respaldo de Azure.
+   - Subir al repositorio las salidas de las pruebas ya hechas en Azure (restauración, MongoDB, AIDE, Fail2ban, auditd, UFW/NSG, informe ZAP).
    - Tomar las capturas de seguridad (§7 de la auditoría) y de la réplica remota.
 3. **3 dic, mañana:**
    - Evidencias de Android (APK firmado, permisos, persistencia y simulador) y de Windows.
