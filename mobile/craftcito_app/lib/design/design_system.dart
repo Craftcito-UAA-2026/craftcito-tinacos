@@ -41,7 +41,7 @@ abstract final class CraftPalette {
 abstract final class CraftType {
   static TextStyle display({
     double size = 46,
-    Color color = CraftPalette.ink,
+    Color? color,   // sin color hereda el del tema (claro u oscuro)
     double height = 1.0,
   }) => GoogleFonts.barlowCondensed(
     fontSize: size,
@@ -53,7 +53,7 @@ abstract final class CraftType {
 
   static TextStyle label({
     double size = 12,
-    Color color = CraftPalette.ink,
+    Color? color,   // sin color hereda el del tema (claro u oscuro)
     FontWeight weight = FontWeight.w800,
     double spacing = 0.7,
   }) => GoogleFonts.manrope(
@@ -65,7 +65,7 @@ abstract final class CraftType {
 
   static TextStyle body({
     double size = 14,
-    Color color = CraftPalette.ink,
+    Color? color,   // sin color hereda el del tema (claro u oscuro)
     FontWeight weight = FontWeight.w500,
     double height = 1.4,
   }) => GoogleFonts.manrope(
@@ -210,6 +210,18 @@ ThemeData _theme(Brightness brightness) {
       backgroundColor: surface,
       indicatorColor: dark ? CraftPalette.copperDark : CraftPalette.lime,
     ),
+    navigationRailTheme: NavigationRailThemeData(
+      backgroundColor: colors.soft,
+      indicatorColor: colors.action,
+      selectedIconTheme: IconThemeData(color: colors.onAction),
+      unselectedIconTheme: IconThemeData(color: ink),
+      selectedLabelTextStyle: CraftType.label(size: 13, spacing: 0.1, color: ink),
+      unselectedLabelTextStyle: CraftType.label(size: 13, spacing: 0.1, weight: FontWeight.w600, color: ink),
+    ),
+    segmentedButtonTheme: SegmentedButtonThemeData(style: SegmentedButton.styleFrom(
+      backgroundColor: surface, foregroundColor: ink,
+      selectedBackgroundColor: colors.action, selectedForegroundColor: colors.onAction,
+      side: BorderSide(color: line))),
     cardTheme: CardThemeData(
       color: surface,
       elevation: 0,

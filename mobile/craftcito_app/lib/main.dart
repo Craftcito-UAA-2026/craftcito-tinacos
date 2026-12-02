@@ -37,12 +37,9 @@ class CraftcitoApp extends StatelessWidget {
     darkTheme: craftcitoDarkTheme(),
     // Elección de la persona (claro, oscuro o el del sistema), guardada entre sesiones.
     themeMode: context.select<AppState, ThemeMode>((s) => s.themeMode),
-    // Los portales de trabajo se mantienen en tema claro (tablas densas).
     routes: {
-      '/repartidores': (_) => Theme(data: craftcitoTheme(),
-          child: const StaffAccessScreen(role: 'repartidor')),
-      '/administracion': (_) => Theme(data: craftcitoTheme(),
-          child: const StaffAccessScreen(role: 'admin')),
+      '/repartidores': (_) => const StaffAccessScreen(role: 'repartidor'),
+      '/administracion': (_) => const StaffAccessScreen(role: 'admin'),
     },
     home: const CraftcitoHome(),
   );
@@ -145,7 +142,7 @@ class _CraftcitoHomeState extends State<CraftcitoHome>
     final reduced = reduceCraftMotion(context);
     final pages = admin
         ? [
-            Theme(data: craftcitoTheme(), child: const AdminWorkspace()),
+            const AdminWorkspace(),
           ]
         : [
             CustomerHome(onCatalog: () => state.setHomeTab(1),
@@ -169,6 +166,7 @@ class _CraftcitoHomeState extends State<CraftcitoHome>
       appBar: AppBar(
         backgroundColor: barColor,
         foregroundColor: barText,
+        iconTheme: IconThemeData(color: barText),
         toolbarHeight: desktop ? 72 : 67,
         titleSpacing: mobile ? 13 : 25,
         // El logo siempre lleva al inicio del rol, sin cerrar sesión ni vaciar el carrito.
@@ -191,8 +189,7 @@ class _CraftcitoHomeState extends State<CraftcitoHome>
           ),
         ),
         actions: [
-          if (visitor)
-            _ThemeButton(mode: state.themeMode, onChanged: state.setThemeMode),
+          _ThemeButton(mode: state.themeMode, onChanged: state.setThemeMode),
           if (visitor)
             IconButton(
               tooltip: 'Carrito (${state.cartCount})',
@@ -288,7 +285,7 @@ class _CraftcitoHomeState extends State<CraftcitoHome>
       ),
       body: SafeArea(
         child: driver
-            ? Theme(data: craftcitoTheme(), child: const DriverPanel())
+            ? const DriverPanel()
             : IndexedStack(index: selected, children: pages),
       ),
       bottomNavigationBar: (driver || admin || topTabs)
@@ -322,7 +319,7 @@ class _CraftcitoHomeState extends State<CraftcitoHome>
   }
 }
 
-/// Selector de tema del cliente: sistema → claro → oscuro (se guarda en el dispositivo).
+/// Selector de tema (todas las áreas): sistema → claro → oscuro (se guarda en el dispositivo).
 class _ThemeButton extends StatelessWidget {
   const _ThemeButton({required this.mode, required this.onChanged});
   final ThemeMode mode;

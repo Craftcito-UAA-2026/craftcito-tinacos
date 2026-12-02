@@ -47,6 +47,8 @@ class _DriverSimPanelState extends State<DriverSimPanel> {
     super.dispose();
   }
 
+  CraftColorsTheme get c => context.craft;
+
   Future<void> _poll() async {
     if (_polling || !mounted) return;
     final app = context.read<AppState>();
@@ -106,7 +108,7 @@ class _DriverSimPanelState extends State<DriverSimPanel> {
     if (s == null || map == null) {
       return Card(child: Padding(padding: const EdgeInsets.all(18), child: Row(children: [
         _unreachable
-            ? const Icon(Icons.cloud_off_rounded, color: CraftPalette.quiet)
+            ? Icon(Icons.cloud_off_rounded, color: c.quiet)
             : const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2.4)),
         const SizedBox(width: 12),
         Expanded(child: Text(_notice ?? (_unreachable
@@ -179,9 +181,9 @@ class _DriverSimPanelState extends State<DriverSimPanel> {
         const SizedBox(width: 12),
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(s['nombre'] as String, style: CraftType.body(size: 17, weight: FontWeight.w800)),
-          Text('Moto · ${s['placa']} · ubicación simulada', style: CraftType.body(size: 12.5, color: CraftPalette.quiet)),
+          Text('Moto · ${s['placa']} · ubicación simulada', style: CraftType.body(size: 12.5, color: c.quiet)),
         ])),
-        _Chip(online ? 'En línea' : 'Desconectado', online ? const Color(0xFF1B8449) : CraftPalette.quiet),
+        _Chip(online ? 'En línea' : 'Desconectado', online ? c.success : c.quiet),
       ]),
       const SizedBox(height: 12),
       Row(children: [
@@ -192,16 +194,16 @@ class _DriverSimPanelState extends State<DriverSimPanel> {
       const SizedBox(height: 14),
       if (!online) ...[
         _Box(child: Column(children: [
-          const Icon(Icons.power_settings_new_rounded, size: 34, color: CraftPalette.quiet),
+          Icon(Icons.power_settings_new_rounded, size: 34, color: c.quiet),
           const SizedBox(height: 6),
           Text('Estás desconectado', style: CraftType.body(size: 16, weight: FontWeight.w800)),
           Text('Conéctate para recibir pedidos cuando un cliente confirme uno.', textAlign: TextAlign.center,
-            style: CraftType.body(size: 13, color: CraftPalette.quiet)),
+            style: CraftType.body(size: 13, color: c.quiet)),
         ])),
         const SizedBox(height: 12),
         FilledButton.icon(onPressed: _busy ? null : () => _post('/v1/driver/sim/conexion', {'en_linea': true}),
           icon: const Icon(Icons.power_rounded), label: const Text('Conectarme'),
-          style: FilledButton.styleFrom(backgroundColor: CraftPalette.copper)),
+        ),
       ] else if (offer != null)
         _offer(offer)
       else if (job != null)
@@ -212,7 +214,7 @@ class _DriverSimPanelState extends State<DriverSimPanel> {
           const SizedBox(height: 8),
           Text('Esperando pedidos', style: CraftType.body(size: 16, weight: FontWeight.w800)),
           Text('Te avisamos en cuanto un cliente confirme un pedido cerca de ti.', textAlign: TextAlign.center,
-            style: CraftType.body(size: 13, color: CraftPalette.quiet)),
+            style: CraftType.body(size: 13, color: c.quiet)),
         ])),
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
@@ -226,8 +228,8 @@ class _DriverSimPanelState extends State<DriverSimPanel> {
       if (_error != null) ...[
         const SizedBox(height: 10),
         Container(padding: const EdgeInsets.all(10),
-          decoration: BoxDecoration(color: const Color(0xFFFADFDA), borderRadius: BorderRadius.circular(10)),
-          child: Text(_error!, style: CraftType.body(size: 13.5, weight: FontWeight.w700, color: const Color(0xFFB8301F)))),
+          decoration: BoxDecoration(border: Border.all(color: c.error), borderRadius: BorderRadius.circular(10)),
+          child: Text(_error!, style: CraftType.body(size: 13.5, weight: FontWeight.w700, color: c.error))),
       ],
     ]);
   }
@@ -238,19 +240,19 @@ class _DriverSimPanelState extends State<DriverSimPanel> {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       _Box(highlight: true, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
-          Expanded(child: Text('NUEVO PEDIDO', style: CraftType.label(size: 12, color: CraftPalette.copperDark, spacing: 1))),
+          Expanded(child: Text('NUEVO PEDIDO', style: CraftType.label(size: 12, color: c.actionText, spacing: 1))),
           SizedBox.square(dimension: 46, child: Stack(alignment: Alignment.center, children: [
-            CircularProgressIndicator(value: seconds / 20, strokeWidth: 4, color: const Color(0xFFD64545),
-              backgroundColor: const Color(0x33D64545)),
-            Text('$seconds', style: CraftType.body(size: 16, weight: FontWeight.w800, color: const Color(0xFFD64545))),
+            CircularProgressIndicator(value: seconds / 20, strokeWidth: 4, color: c.error,
+              backgroundColor: c.line),
+            Text('$seconds', style: CraftType.body(size: 16, weight: FontWeight.w800, color: c.error)),
           ])),
         ]),
         const SizedBox(height: 6),
         _Line('Recoger en', (order['sucursal'] as Map)['nombre'] as String),
-        Text('A ${offer['a_sucursal']} de ti', style: CraftType.body(size: 12.5, color: CraftPalette.quiet)),
+        Text('A ${offer['a_sucursal']} de ti', style: CraftType.body(size: 12.5, color: c.quiet)),
         const SizedBox(height: 6),
         _Line('Entregar en', (order['destino'] as Map)['etiqueta'] as String),
-        Text('Trayecto con carga: ${offer['con_carga']}', style: CraftType.body(size: 12.5, color: CraftPalette.quiet)),
+        Text('Trayecto con carga: ${offer['con_carga']}', style: CraftType.body(size: 12.5, color: c.quiet)),
         const SizedBox(height: 6),
         Text((order['articulos'] as List).join(' · '), style: CraftType.body(size: 13)),
         const Divider(height: 18),
@@ -260,13 +262,13 @@ class _DriverSimPanelState extends State<DriverSimPanel> {
       Row(children: [
         Expanded(child: OutlinedButton(
           onPressed: _busy ? null : () => _post('/v1/driver/sim/oferta', {'aceptar': false}),
-          style: OutlinedButton.styleFrom(foregroundColor: const Color(0xFFD64545),
-            side: const BorderSide(color: Color(0xFFD64545)), minimumSize: const Size(0, 50)),
+          style: OutlinedButton.styleFrom(foregroundColor: c.error,
+            side: BorderSide(color: c.error), minimumSize: const Size(0, 50)),
           child: const Text('Rechazar'))),
         const SizedBox(width: 10),
         Expanded(child: FilledButton(
           onPressed: _busy ? null : () => _post('/v1/driver/sim/oferta', {'aceptar': true}, success: 'Pedido aceptado'),
-          style: FilledButton.styleFrom(backgroundColor: CraftPalette.copper, minimumSize: const Size(0, 50)),
+          style: FilledButton.styleFrom(minimumSize: const Size(0, 50)),
           child: const Text('Aceptar'))),
       ]),
     ]);
@@ -296,23 +298,23 @@ class _DriverSimPanelState extends State<DriverSimPanel> {
       _Box(highlight: fase == 'cargando' || fase == 'en_puerta', child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch, children: switch (fase) {
           'a_sucursal' => [
-            Text('PASO 1 DE 2 · RECOGER', style: CraftType.label(size: 11, color: CraftPalette.quiet, spacing: 1)),
+            Text('PASO 1 DE 2 · RECOGER', style: CraftType.label(size: 11, color: c.quiet, spacing: 1)),
             Text((order['sucursal'] as Map)['nombre'] as String, style: CraftType.body(size: 16, weight: FontWeight.w800)),
-            Text((order['articulos'] as List).join(' · '), style: CraftType.body(size: 13, color: CraftPalette.quiet)),
+            Text((order['articulos'] as List).join(' · '), style: CraftType.body(size: 13, color: c.quiet)),
           ],
           'cargando' => [
-            Text('CARGANDO', style: CraftType.label(size: 11, color: CraftPalette.copperDark, spacing: 1)),
+            Text('CARGANDO', style: CraftType.label(size: 11, color: c.actionText, spacing: 1)),
             Text('Subiendo el material a la moto…', style: CraftType.body(size: 16, weight: FontWeight.w800)),
             const SizedBox(height: 8),
             const LinearProgressIndicator(color: CraftPalette.copper),
           ],
           'en_camino' => [
-            Text('PASO 2 DE 2 · ENTREGAR', style: CraftType.label(size: 11, color: CraftPalette.quiet, spacing: 1)),
+            Text('PASO 2 DE 2 · ENTREGAR', style: CraftType.label(size: 11, color: c.quiet, spacing: 1)),
             Text(order['cliente'] as String, style: CraftType.body(size: 16, weight: FontWeight.w800)),
-            Text((order['destino'] as Map)['etiqueta'] as String, style: CraftType.body(size: 13, color: CraftPalette.quiet)),
+            Text((order['destino'] as Map)['etiqueta'] as String, style: CraftType.body(size: 13, color: c.quiet)),
           ],
           _ => [
-            Text('LLEGASTE CON EL CLIENTE', style: CraftType.label(size: 11, color: CraftPalette.copperDark, spacing: 1)),
+            Text('LLEGASTE CON EL CLIENTE', style: CraftType.label(size: 11, color: c.actionText, spacing: 1)),
             Text('Pide el código de 4 dígitos', style: CraftType.body(size: 16, weight: FontWeight.w800)),
             const SizedBox(height: 10),
             Row(children: [
@@ -329,28 +331,28 @@ class _DriverSimPanelState extends State<DriverSimPanel> {
               const SizedBox(width: 10),
               Expanded(child: FilledButton(
                 onPressed: _busy ? null : _deliver,
-                style: FilledButton.styleFrom(backgroundColor: CraftPalette.copper, minimumSize: const Size(0, 54)),
+                style: FilledButton.styleFrom(minimumSize: const Size(0, 54)),
                 child: const Text('Confirmar entrega'))),
             ]),
             const SizedBox(height: 6),
             Text('El cliente ve el código en su pantalla de seguimiento.',
-              style: CraftType.body(size: 12, color: CraftPalette.quiet)),
+              style: CraftType.body(size: 12, color: c.quiet)),
           ],
         })),
       if (steps.isNotEmpty) ...[
         const SizedBox(height: 12),
-        Text('RUTA', style: CraftType.label(size: 11, color: CraftPalette.quiet, spacing: 1)),
+        Text('RUTA', style: CraftType.label(size: 11, color: c.quiet, spacing: 1)),
         const SizedBox(height: 4),
         for (final (i, step) in steps.indexed)
           Padding(padding: const EdgeInsets.symmetric(vertical: 2), child: Text(
             '${i + 1}. ${(step as Map)['texto']} · ${step['distancia']}',
-            style: CraftType.body(size: 13, color: i == 0 ? CraftPalette.ink : CraftPalette.quiet,
+            style: CraftType.body(size: 13, color: i == 0 ? c.text : c.quiet,
               weight: i == 0 ? FontWeight.w700 : FontWeight.w500))),
       ],
       const SizedBox(height: 8),
       Text('Termina la entrega para poder desconectarte. Ganancia de este pedido: '
         '${formatMxn((job['ganancia'] as num).toDouble())} (simulada).',
-        style: CraftType.body(size: 12, color: CraftPalette.quiet)),
+        style: CraftType.body(size: 12, color: c.quiet)),
     ]);
   }
 }
@@ -361,10 +363,10 @@ class _Kpi extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-    decoration: BoxDecoration(border: Border.all(color: CraftPalette.line), borderRadius: BorderRadius.circular(14)),
+    decoration: BoxDecoration(border: Border.all(color: context.craftLine), borderRadius: BorderRadius.circular(14)),
     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text(value, style: CraftType.body(size: 22, weight: FontWeight.w800)),
-      Text(label, style: CraftType.body(size: 12, color: CraftPalette.quiet)),
+      Text(label, style: CraftType.body(size: 12, color: context.craftQuiet)),
     ]),
   );
 }
@@ -377,8 +379,8 @@ class _Box extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.all(14),
     decoration: BoxDecoration(
-      color: highlight ? CraftPalette.parchment : Colors.white,
-      border: Border.all(color: highlight ? CraftPalette.copper : CraftPalette.line),
+      color: highlight ? context.craftSoft : context.craftSurface,
+      border: Border.all(color: highlight ? CraftPalette.copper : context.craftLine),
       borderRadius: BorderRadius.circular(16)),
     child: child,
   );
@@ -404,7 +406,7 @@ class _Chip extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-    decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(20)),
+    decoration: BoxDecoration(border: Border.all(color: color), borderRadius: BorderRadius.circular(20)),
     child: Text(text, style: CraftType.label(size: 11.5, color: color, spacing: 0.2)),
   );
 }

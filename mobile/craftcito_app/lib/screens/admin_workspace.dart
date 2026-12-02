@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../design/design_system.dart';
 import '../sim/admin_fleet.dart';
 import 'admin_inventory.dart';
 import 'admin_promotions.dart';
@@ -21,6 +22,7 @@ class _AdminWorkspaceState extends State<AdminWorkspace> {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.craft;
     final desktop = MediaQuery.sizeOf(context).width >= 900;
     final page = selected == 6 ? const AdminPromotions()
       : selected == 5 ? const AdminInventory()
@@ -30,7 +32,7 @@ class _AdminWorkspaceState extends State<AdminWorkspace> {
       return Row(children: [
         NavigationRail(extended: MediaQuery.sizeOf(context).width >= 1180,
           selectedIndex: selected, onDestinationSelected: (value) => setState(() => selected = value),
-          backgroundColor: const Color(0xFFE3F6F3),
+          backgroundColor: c.soft,
           destinations: [for (var i = 0; i < labels.length; i++)
             NavigationRailDestination(icon: Icon(icons[i]), label: Text(labels[i]))]),
         const VerticalDivider(width: 1), Expanded(child: page),
@@ -42,7 +44,7 @@ class _AdminWorkspaceState extends State<AdminWorkspace> {
           padding: const EdgeInsets.symmetric(horizontal: 3),
           child: TextButton.icon(onPressed: () => setState(() => selected = i),
             icon: Icon(icons[i], size: 18), label: Text(labels[i]),
-            style: TextButton.styleFrom(foregroundColor: selected == i ? const Color(0xFF00A99D) : const Color(0xFF526B7C))),
+            style: TextButton.styleFrom(foregroundColor: selected == i ? c.actionText : c.quiet)),
         ),
       ])),
       Expanded(child: page),

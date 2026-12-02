@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../design/design_system.dart';
 import '../design/money.dart';
 import '../models/product.dart';
 import '../state/app_state.dart';
@@ -50,10 +51,11 @@ class _AdminInventoryState extends State<AdminInventory> {
   @override
   Widget build(BuildContext context) {
     if (context.watch<AppState>().role != 'admin') return const Center(child: Text('Acceso restringido.'));
+    final c = context.craft;
     return ListView(padding: const EdgeInsets.all(20), children: [
-      const Text('Inventario por zona', style: TextStyle(fontSize: 30, fontWeight: FontWeight.w900, color: Color(0xFF0B2E3A))),
+      Text('Inventario por zona', style: TextStyle(fontSize: 30, fontWeight: FontWeight.w900, color: c.text)),
       const SizedBox(height: 5),
-      const Text('Consulta existencias y precios del catálogo.', style: TextStyle(color: Color(0xFF526B7C))),
+      Text('Consulta existencias y precios del catálogo.', style: TextStyle(color: c.quiet)),
       const SizedBox(height: 18),
       Wrap(spacing: 12, runSpacing: 10, crossAxisAlignment: WrapCrossAlignment.center, children: [
         SizedBox(width: 300, child: TextField(controller: query,
@@ -69,11 +71,11 @@ class _AdminInventoryState extends State<AdminInventory> {
       const SizedBox(height: 14),
       if (loading) const LinearProgressIndicator(),
       if (error != null) Padding(padding: const EdgeInsets.symmetric(vertical: 12),
-        child: Text(error!, style: const TextStyle(color: Colors.red))),
+        child: Text(error!, style: TextStyle(color: c.error))),
       if (!loading && error == null && products.isEmpty) const Padding(
         padding: EdgeInsets.symmetric(vertical: 24), child: Text('No hay productos para esta búsqueda.')),
       if (!loading && error == null) for (final product in products) Container(
-        decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Color(0xFFD9E4EB)))),
+        decoration: BoxDecoration(border: Border(bottom: BorderSide(color: c.line))),
         child: ListTile(contentPadding: EdgeInsets.zero,
           title: Text(product.name, style: const TextStyle(fontWeight: FontWeight.w700)),
           subtitle: Text('${product.sku} · ${product.stock} unidades · ${product.category}'),

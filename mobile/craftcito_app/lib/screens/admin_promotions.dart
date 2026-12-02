@@ -19,6 +19,7 @@ class AdminPromotions extends StatefulWidget {
 
 class _AdminPromotionsState extends State<AdminPromotions> {
   List<Map<String, dynamic>> promotions = [];
+  Map<String, dynamic>? alignment;   // comparación de las tres zonas
   bool loading = false;
   String? error;
 
@@ -34,11 +35,26 @@ class _AdminPromotionsState extends State<AdminPromotions> {
     try {
       final data = await app.api.request('/v1/admin/promotions', token: app.token) as Map;
       if (!mounted) return;
-      setState(() => promotions = [for (final p in data['promotions'] as List) Map<String, dynamic>.from(p as Map)]);
+      setState(() {
+        promotions = [for (final p in data['promotions'] as List) Map<String, dynamic>.from(p as Map)];
+        final a = data['alineacion'];
+        alignment = a is Map ? Map<String, dynamic>.from(a) : null;
+      });
     } catch (e) {
       if (mounted) setState(() => error = e.toString());
     } finally {
       if (mounted) setState(() => loading = false);
+    }
+  }
+
+  Future<void> reconcile() async {
+    final app = context.read<AppState>();
+    setState(() { loading = true; error = null; });
+    try {
+      await app.api.request('/v1/admin/promotions/reconciliar', method: 'POST', token: app.token, body: const {});
+      await load();
+    } catch (e) {
+      if (mounted) setState(() { error = e.toString(); loading = false; });
     }
   }
 
@@ -90,6 +106,8 @@ class _AdminPromotionsState extends State<AdminPromotions> {
       if (loading) const LinearProgressIndicator(),
       if (error != null) Padding(padding: const EdgeInsets.symmetric(vertical: 10),
         child: Text(error!, style: TextStyle(color: c.error))),
+      if (alignment != null && alignment!['alineadas'] != true)
+        _Misaligned(data: alignment!, onReconcile: loading ? null : reconcile),
       if (!loading && promotions.isEmpty && error == null)
         Padding(padding: const EdgeInsets.all(20), child: Text('No hay promociones registradas.',
           style: TextStyle(color: c.quiet))),
@@ -116,6 +134,44 @@ class _AdminPromotionsState extends State<AdminPromotions> {
           ]),
         ]))),
     ]);
+  }
+}
+
+/// Aviso cuando una zona quedó con otra versión de una promoción (precios distintos).
+class _Misaligned extends StatelessWidget {
+  const _Misaligned({required this.data, required this.onReconcile});
+  final Map<String, dynamic> data;
+  final VoidCallback? onReconcile;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.craft;
+    final differences = (data['diferencias'] as List? ?? const []).cast<Map>();
+    final silent = (data['sin_respuesta'] as List? ?? const []).join(', ');
+    return Container(
+      key: const Key('promociones-desalineadas'),
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(border: Border.all(color: c.warning, width: 1.5), borderRadius: BorderRadius.circular(12)),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Icon(Icons.sync_problem_rounded, color: c.warning),
+        const SizedBox(width: 10),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('Las zonas no tienen las mismas promociones',
+            style: TextStyle(color: c.text, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 4),
+          for (final d in differences) Text(d['fuente'] == null
+              ? '${d['codigo']}: versiones en conflicto. Edítala y guárdala de nuevo para decidir cuál vale.'
+              : '${d['codigo']}: falta actualizar ${(d['atrasadas'] as List).join(', ')}.',
+            style: TextStyle(color: c.text, fontSize: 13)),
+          if (silent.isNotEmpty) Text('Sin respuesta: $silent.', style: TextStyle(color: c.text, fontSize: 13)),
+          const SizedBox(height: 4),
+          Text('El servidor lo corrige solo cada minuto.', style: TextStyle(color: c.quiet, fontSize: 12)),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(onPressed: onReconcile, icon: const Icon(Icons.sync_rounded), label: const Text('Alinear ahora')),
+        ])),
+      ]),
+    );
   }
 }
 
