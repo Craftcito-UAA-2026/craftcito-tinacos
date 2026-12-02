@@ -15,14 +15,15 @@ const _quiet = Color(0xFF526C71);
 
 /// Vista operativa para el repartidor autenticado.
 class DriverPanel extends StatefulWidget {
-  const DriverPanel({super.key});
+  const DriverPanel({super.key, this.media});
+  final DeviceMedia? media;
 
   @override
   State<DriverPanel> createState() => _DriverPanelState();
 }
 
 class _DriverPanelState extends State<DriverPanel> {
-  final _media = DeviceMedia();
+  late final DeviceMedia _media;
   static const _steps = [
     'asignado',
     'aceptado',
@@ -53,6 +54,7 @@ class _DriverPanelState extends State<DriverPanel> {
   @override
   void initState() {
     super.initState();
+    _media = widget.media ?? DeviceMedia();
     WidgetsBinding.instance.addPostFrameCallback((_) => _refresh());
   }
 

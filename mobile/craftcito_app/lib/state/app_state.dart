@@ -30,6 +30,7 @@ class AppState extends ChangeNotifier {
   bool restoringSession = false;
   String? sessionRestoreError;
   Timer? _sessionExpiry;
+  Future<void>? _resumeValidation;
   int? lastOrderId;
   String? lastOrderZone;
   bool loading = false;
@@ -315,8 +316,47 @@ class AppState extends ChangeNotifier {
 
   /// Ciclo de vida: al volver al primer plano se revalida sesión y catálogo.
   Future<void> onAppResumed() async {
-    if (token != null) await restoreSession();
+    // Al volver de cámara/galería hay una operación pendiente en el panel.
+    // Validar sin sustituirlo por la pantalla de arranque ni vaciar su sesión.
+    if (token != null) {
+      await (_resumeValidation ??= _revalidateActiveSession()
+          .whenComplete(() => _resumeValidation = null));
+    }
     if (offlineCache) await loadCatalog();
+  }
+
+  Future<void> _revalidateActiveSession() async {
+    final checkedToken = token;
+    if (checkedToken == null) return;
+    try {
+      final profile =
+          await api.request('/v1/auth/me', token: checkedToken) as Map;
+      // Una respuesta antigua no debe restaurar una cuenta que ya salió.
+      if (token != checkedToken) return;
+      final verifiedRole = profile['role']?.toString();
+      if (!const ['cliente', 'repartidor', 'admin'].contains(verifiedRole)) {
+        await signOut(expired: true);
+        return;
+      }
+      final verifiedName = profile['nombre']?.toString();
+      final changed = role != verifiedRole || userName != verifiedName;
+      role = verifiedRole;
+      userName = verifiedName;
+      _scheduleExpiry(checkedToken);
+      final prefs = await SharedPreferences.getInstance();
+      if (token != checkedToken) return;
+      await prefs.setString('role', verifiedRole!);
+      if (changed) notifyListeners();
+    } on ApiFailure catch (failure) {
+      if (token == checkedToken &&
+          (failure.statusCode == 401 || failure.statusCode == 403)) {
+        await signOut(expired: true);
+      }
+      // Un fallo de red no desmonta la cámara ni concede permisos nuevos.
+      // Las operaciones protegidas siguen siendo autorizadas por la API.
+    } catch (_) {
+      // Una respuesta ilegible tampoco reemplaza la sesión activa.
+    }
   }
 
   /// Ciclo de vida: antes de pasar a segundo plano se asegura el carrito.
