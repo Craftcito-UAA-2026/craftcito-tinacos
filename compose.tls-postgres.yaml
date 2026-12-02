@@ -4,7 +4,7 @@
 #
 # - Los tres nodos aceptan TLS (ssl=on, TLS 1.2 como mínimo) con el certificado de
 #   infra/tls/certs/postgres/ (bash infra/tls/generar_certificados_postgres.sh).
-# - La API (incluidas sus migraciones al arrancar) y el worker se conectan con
+# - La API, el worker y la tarea de migraciones se conectan con
 #   sslmode=verify-full: cifrado + cadena validada contra la CA interna + nombre del host
 #   (pg_norte, pg_centro, pg_sur) comprobado en el certificado.
 # - En esta fase el servidor TODAVÍA acepta conexiones sin TLS (rollback sencillo).
@@ -43,6 +43,10 @@ services:
     volumes:
       - ./infra/tls/certs/postgres:/etc/craftcito-tls:ro
   api:
+    environment: *cliente-tls
+    volumes:
+      - ./infra/tls/certs/postgres/ca.crt:/run/craftcito-tls/ca.crt:ro
+  migraciones:
     environment: *cliente-tls
     volumes:
       - ./infra/tls/certs/postgres/ca.crt:/run/craftcito-tls/ca.crt:ro

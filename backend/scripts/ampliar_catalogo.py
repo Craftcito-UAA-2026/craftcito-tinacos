@@ -1,9 +1,9 @@
 """Catálogo hidráulico sintético para ampliar Craftcito sin modificar los datos existentes.
 
 Uso desde la raíz del proyecto:
-  docker compose exec api python -m scripts.ampliar_catalogo
-  docker compose exec api python -m scripts.ampliar_catalogo --apply
-  docker compose exec api python -m scripts.ampliar_catalogo --verify
+  docker compose run --rm migraciones python -m scripts.ampliar_catalogo
+  docker compose run --rm migraciones python -m scripts.ampliar_catalogo --apply
+  docker compose run --rm migraciones python -m scripts.ampliar_catalogo --verify
 
 Esta carga es idempotente y utiliza precios/inventarios FICTICIOS para evaluación.
 """

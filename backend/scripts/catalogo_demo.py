@@ -1,9 +1,9 @@
 """Carga segura e idempotente del catálogo de demostración en los tres fragmentos.
 
 Uso (dentro del contenedor de la API, que ya trae la cuenta administrativa):
-  docker compose exec api python -m scripts.catalogo_demo            # simulacro: no guarda nada
-  docker compose exec api python -m scripts.catalogo_demo --apply    # aplica los cambios
-  docker compose exec api python -m scripts.catalogo_demo --verify   # solo consulta totales
+  docker compose run --rm migraciones python -m scripts.catalogo_demo            # simulacro: no guarda nada
+  docker compose run --rm migraciones python -m scripts.catalogo_demo --apply    # aplica los cambios
+  docker compose run --rm migraciones python -m scripts.catalogo_demo --verify   # solo consulta totales
 
 Garantías:
 - Solo agrega: nunca borra usuarios, pedidos, entregas, movimientos ni productos.
