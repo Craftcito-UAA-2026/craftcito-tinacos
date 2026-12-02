@@ -128,6 +128,24 @@ else
   [ "$idx" = 3 ] && ok "índices _id, event_id (único) y zone+created_at" || mal "índices: $idx"
 fi
 
+echo "== 4b. Migración de promociones con la cuenta administrativa (catálogo masivo)"
+if [ -n "$PY" ]; then
+  if (cd "$RAIZ/backend" && env -u DB_SSLMODE DB_USER=$ADMIN_PG DB_PASSWORD="$ADMIN_PG_PASS" DB_APP_USER=craftcito_api         DB_NORTE_HOST=127.0.0.1 DB_CENTRO_HOST=127.0.0.1 DB_SUR_HOST=127.0.0.1         DB_NORTE_PORT=$PUERTO_PG DB_CENTRO_PORT=$PUERTO_PG DB_SUR_PORT=$PUERTO_PG         "$PY" -c 'from app import promociones
+from app.db import connect
+for _ in range(2):
+    with connect("centro") as conn, conn.cursor() as cur:
+        promociones.migrar(cur)' >/dev/null 2>&1); then
+    ok "promociones.migrar idempotente con la cuenta administrativa"
+  else
+    mal "promociones.migrar falló"
+  fi
+  api_sql() { docker exec -e PGPASSWORD="$APP_PASS" "$PG" psql -h 127.0.0.1 -U craftcito_api -d tinacos_db -v ON_ERROR_STOP=1 -Atc "$1" 2>&1; }
+  r=$(api_sql "BEGIN; INSERT INTO promociones(codigo,nombre,porcentaje,categoria_id,inicio,fin) SELECT 'prueba-api','Prueba API',10,id,now(),now()+interval '1 day' FROM categorias LIMIT 1; UPDATE promociones SET activa=false WHERE codigo='prueba-api'; SELECT count(*) FROM promociones; ROLLBACK;")     && ok "la API lee, crea y actualiza promociones (RBAC en la API)" || mal "la API no puede administrar promociones: $r"
+  denegado "el worker no lee promociones" "SELECT count(*) FROM promociones"
+  denegado "el worker no lee los precios históricos" "SELECT precio_original FROM detalle_pedido"
+  r=$(api_sql "DELETE FROM promociones") && mal "la API puede borrar promociones: $r" || ok "la API no puede borrar promociones (sin DELETE)"
+fi
+
 echo "== 5. Entorno de arranque de la API y del worker (compose.yaml)"
 cfg=$(mktemp)
 printf 'DB_USER=adm\nDB_PASSWORD=p\nMONGO_USER=m\nMONGO_PASSWORD=mp\n' > "$cfg.env"
