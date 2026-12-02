@@ -44,10 +44,18 @@ jobs:
           PY
       - name: ShellCheck de scripts de operación
         run: |
-          shellcheck -x -S warning scripts/lib_docker.sh scripts/respaldo_produccion.sh scripts/probar_restauracion.sh             scripts/actualizar_produccion.sh scripts/validar_gateway.sh             infra/certbot/*.sh infra/replicacion_remota/primario.sh             tests/infra/docker_falso.sh tests/infra/test_scripts_operacion.sh
+          shellcheck -x -S warning scripts/lib_docker.sh scripts/respaldo_produccion.sh scripts/probar_restauracion.sh             scripts/actualizar_produccion.sh scripts/validar_gateway.sh             infra/certbot/*.sh infra/replicacion_remota/primario.sh             tests/infra/docker_falso.sh tests/infra/test_scripts_operacion.sh scripts/aplicar_seguridad_bd.sh infra/tls/generar_certificados_postgres.sh tests/infra/test_minimo_privilegio.sh tests/infra/test_tls_postgres.sh
       - name: Pruebas de éxito y fallo de respaldo, restauración y actualización
         # Docker simulado para el respaldo; PostgreSQL 16 y MongoDB 7 reales (sin red) para la restauración.
         run: bash tests/infra/test_scripts_operacion.sh
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - name: Dependencias de Python para pruebas de integración
+        run: pip install -q -r backend/requirements.txt
+      - name: Mínimo privilegio del worker (PostgreSQL y MongoDB reales)
+        run: bash tests/infra/test_minimo_privilegio.sh
+      - name: TLS interno de PostgreSQL (verify-full, fase 1 y fase 2)
+        run: bash tests/infra/test_tls_postgres.sh
       - name: Búsqueda de secretos (gitleaks, historial completo)
         run: |
           # Mismo UID que el checkout: si no, git rechaza el repo ("dubious ownership").

@@ -93,6 +93,79 @@ env CRAFTCITO_DIR="$proyecto" bash "$RAIZ/scripts/actualizar_produccion.sh" --ap
 espera_codigo "A10 actualizar_produccion rechaza un SHA abreviado" no0 $?
 
 # ---------------------------------------------------------------------------
+echo "== D. actualizar_produccion.sh (historial divergente, nginx -t, .env y worker)"
+origen="$TMP/origen.git"; servidor="$TMP/servidor"
+git init -q --bare "$origen"
+git clone -q "$origen" "$servidor" 2>/dev/null
+mkdir -p "$servidor/scripts" "$servidor/infra/gateway" "$servidor/database"
+cp "$RAIZ/compose.yaml" "$RAIZ/compose.produccion.yaml" "$servidor/"
+cp "$RAIZ"/infra/gateway/*.conf "$servidor/infra/gateway/"
+cp "$RAIZ"/scripts/{lib_docker,respaldo_produccion,actualizar_produccion,aplicar_seguridad_bd}.sh "$servidor/scripts/"
+cp "$RAIZ"/database/002_seguridad.sql "$RAIZ"/database/003_mongo_worker.js "$servidor/database/"
+printf '.env
+' > "$servidor/.gitignore"
+gitc() { git -C "$servidor" -c user.name=prueba -c user.email=prueba@example.invalid "$@"; }
+gitc add -A && gitc commit -qm desplegado && gitc push -q origin HEAD:refs/heads/main 2>/dev/null
+desplegado=$(git -C "$servidor" rev-parse HEAD)
+# Historia reescrita: el commit nuevo NO desciende del desplegado (rama huérfana).
+gitc checkout -q --orphan reescrita && gitc add -A && echo "# nuevo" >> "$servidor/compose.yaml"   && gitc commit -qam reescrito && gitc push -q origin reescrita 2>/dev/null
+nuevo_sha=$(git -C "$servidor" rev-parse HEAD)
+gitc checkout -q --detach "$desplegado"
+cat > "$servidor/.env" <<'ENV'
+DB_USER=adm
+DB_PASSWORD=p
+MONGO_USER=root
+MONGO_PASSWORD=r
+DB_APP_USER=craftcito_api
+DB_APP_PASSWORD=a
+DB_ANA_USER=craftcito_analitica
+DB_ANA_PASSWORD=b
+SEUDONIMO_SAL=s
+DB_WORKER_USER=craftcito_worker
+DB_WORKER_PASSWORD=w
+MONGO_WORKER_USER=craftcito_worker
+MONGO_WORKER_PASSWORD=mw
+JWT_SECRET=j
+CORS_ORIGINS=https://a.vercel.app
+DOMINIO=x.test
+ENV
+curl_falso="$TMP/curlbin"; mkdir -p "$curl_falso"
+cat > "$curl_falso/curl" <<'CURL'
+#!/bin/sh
+case "$*" in *-sI*) echo "strict-transport-security: max-age=31536000" ;; *) echo '{"ready":true}' ;; esac
+CURL
+chmod +x "$curl_falso/curl"
+actualizar() {  # actualizar [VAR=valor...] -> salida en $TMP/salida.txt
+  : > "$TMP/docker.log"
+  env PATH="$curl_falso:$PATH" CRAFTCITO_DOCKER="bash $FALSO" CRAFTCITO_DIR="$servidor" DESTINO_RESPALDOS="$TMP/r_act"       DOCKER_FALSO_LOG="$TMP/docker.log" ESPERA_WORKER=5 "$@"       bash "$servidor/scripts/actualizar_produccion.sh" --aplicar "$nuevo_sha" > "$TMP/salida.txt" 2>&1
+}
+actualizar FALLA_NGINX=1; espera_codigo "D1 nginx -t fallido detiene el despliegue" no0 $?
+contiene "D1 muestra el error de nginx" "nginx -t FALLÓ" "$TMP/salida.txt"
+no_contiene "D1 no declara éxito" "DESPLIEGUE CORRECTO" "$TMP/salida.txt"
+no_contiene "D1 no recrea contenedores" " up " "$TMP/docker.log"
+[ "$(git -C "$servidor" rev-parse HEAD)" = "$desplegado" ] && ok "D1 el código regresó al commit desplegado" || mal "D1 el código quedó en otro commit"
+
+sed -i '/^DB_WORKER_PASSWORD=/d' "$servidor/.env"
+actualizar; espera_codigo "D2 falta DB_WORKER_PASSWORD en .env" no0 $?
+contiene "D2 nombra la variable faltante" "DB_WORKER_PASSWORD" "$TMP/salida.txt"
+[ "$(git -C "$servidor" rev-parse HEAD)" = "$desplegado" ] && ok "D2 no cambió el código" || mal "D2 cambió el código"
+echo "DB_WORKER_PASSWORD=w" >> "$servidor/.env"
+
+actualizar WORKER_SIN_PERMISO=1; espera_codigo "D3 worker sin permisos se detecta" no0 $?
+no_contiene "D3 no declara éxito" "DESPLIEGUE CORRECTO" "$TMP/salida.txt"
+gitc checkout -q --detach "$desplegado"
+
+actualizar FALLA_UP=1; espera_codigo "D4 docker compose up fallido" no0 $?
+no_contiene "D4 no declara éxito" "DESPLIEGUE CORRECTO" "$TMP/salida.txt"
+gitc checkout -q --detach "$desplegado"
+
+actualizar; espera_codigo "D5 despliegue correcto con historial divergente" 0 $?
+contiene "D5 declara éxito solo al final" "DESPLIEGUE CORRECTO" "$TMP/salida.txt"
+[ "$(git -C "$servidor" rev-parse HEAD)" = "$nuevo_sha" ] && ok "D5 quedó en el SHA exacto" || mal "D5 SHA distinto"
+contiene "D5 recrea solo api, mongo_worker y gateway" "up -d --build --no-deps api mongo_worker gateway" "$TMP/docker.log"
+no_contiene "D5 nunca usa down ni volúmenes" "compose.* down\|volume " "$TMP/docker.log"
+
+# ---------------------------------------------------------------------------
 echo "== C. Reglas estáticas de seguridad"
 scripts=("$RAIZ"/scripts/respaldo_produccion.sh "$RAIZ"/scripts/probar_restauracion.sh "$RAIZ"/scripts/actualizar_produccion.sh "$RAIZ"/scripts/lib_docker.sh)
 if grep -nE 'compose[^#]* down|volume (rm|prune)|system prune|>[[:space:]]*\.env' "${scripts[@]}" | grep -v '^\S*:\s*#'; then
