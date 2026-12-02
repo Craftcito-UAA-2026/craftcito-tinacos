@@ -51,7 +51,7 @@ case "$todo" in
     exit 0 ;;
   *psql*) echo "productos=48 inventario=48 pedidos=1 usuarios=2" ;;
   *mongosh*)
-    [ -t 0 ] || cat >/dev/null   # consume el script que recibe por stdin (aplicar_seguridad_bd.sh)
+    case "$todo" in *"--file /dev/stdin"*) cat >/dev/null ;; esac   # script por stdin (aplicar_seguridad_bd.sh)
     printf 'craftcito_analytics.eventos docs=10 idx=2\n' ;;
   *) echo "docker_falso: llamada no esperada: $todo" >&2; exit 3 ;;
 esac

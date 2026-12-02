@@ -52,6 +52,10 @@ done
 [ -z "$faltan" ] && ok "A1 contiene dumps, MongoDB, SHA256SUMS, VERIFICACION y LECTURA" || mal "A1 faltan:$faltan"
 contiene "A1 VERIFICACION incluye conteos de MongoDB" "== mongo" "$nuevo/VERIFICACION.txt"
 
+d="$TMP/r_mismo"; respaldar "$d"; c1=$?; respaldar "$d"; c2=$?
+n_dirs=$(find "$d" -mindepth 1 -maxdepth 1 -type d | wc -l)
+[ "$c1$c2" = 00 ] && [ "$n_dirs" = 2 ] && ok "A1b dos respaldos seguidos (mismo segundo) usan carpetas distintas y ambos validan"   || mal "A1b respaldos seguidos: salidas $c1/$c2, carpetas $n_dirs"
+
 respaldar "$TMP/r_pg" FALLA_PG_RESTORE=centro; espera_codigo "A2 pg_restore --list falla en centro" no0 $?
 no_contiene "A2 no declara el respaldo listo" "Respaldo listo" "$TMP/salida.txt"
 ls -d "$TMP"/r_pg/*.INVALIDO >/dev/null 2>&1 && ok "A2 el respaldo quedó marcado .INVALIDO" || mal "A2 no se marcó .INVALIDO"
