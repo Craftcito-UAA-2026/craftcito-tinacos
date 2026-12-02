@@ -132,8 +132,8 @@ class _RecentOrdersState extends State<_RecentOrders> {
   @override
   Widget build(BuildContext context) {
     if (_loading) return const LinearProgressIndicator();
-    if (_error != null) return Text(_error!, style: const TextStyle(color: Color(0xFF8B3A2B), fontSize: 13));
-    if (_orders.isEmpty) return const Text('Aún no tienes pedidos.', style: TextStyle(color: Color(0xFF526B7C)));
+    if (_error != null) return Text(_error!, style: TextStyle(color: context.craft.error, fontSize: 13));
+    if (_orders.isEmpty) return Text('Aún no tienes pedidos.', style: TextStyle(color: context.craftQuiet));
     return Column(children: [for (final order in _orders) ListTile(
       contentPadding: EdgeInsets.zero, onTap: widget.onOrders,
       leading: const Icon(Icons.receipt_long_outlined, color: CustomerHome.blue),
