@@ -9,20 +9,23 @@ El equipo lo ejecuta y lo valida paso a paso. Claude no desplegó nada.
 | `infra/gateway/nginx.conf`, `proxy_comun.conf` y `redireccion_produccion.conf` | Sí | Una sola HSTS, CORP coherente, `robots.txt` → 404 y redirección 80 → `https://craftcito.duckdns.org` |
 | `compose.produccion.yaml` | Sí | `restart: unless-stopped` en los 7 servicios (igual que la edición manual del servidor) y montaje del archivo de redirección |
 | `backend/.dockerignore` | Sí | La imagen de la API se reconstruye sin `.venv`, `runtime/` ni `.env` |
-| Código de la API, esquema SQL y migraciones | **No** | `git diff 4aee330 HEAD -- backend/app database backend/scripts` está vacío |
-| Datos (usuarios, pedidos, inventario y catálogo) | **No** | No se carga el catálogo ni se reinicia el inventario |
-| Volúmenes, `.env`, certificados, UFW, Fail2ban, AIDE, auditd, WireGuard y SSH | **No** | Este procedimiento no los toca y verifica que sigan iguales |
+| Código de la API, esquema SQL y migraciones | **No** | `git diff 4aee330 <COMMIT> -- backend/app database backend/scripts` vacío |
+| Usuarios, pedidos, inventario y catálogo | **No** | No se carga el catálogo ni se reinicia el inventario |
+| Volúmenes, `.env`, certificados, UFW, Fail2ban, AIDE, auditd, WireGuard y SSH | **No** | El procedimiento los fotografía antes y los compara después |
 | Web en Vercel (`vercel.json`, `index.html` y `splash.css`) | Sí | CSP con teselas del mapa, caché sin `immutable` en recursos sin hash y estilos del splash en una hoja externa |
 
-**Interrupción esperada:**
+Solo se recrean `api`, `mongo_worker` y `gateway` (`--no-deps`). Las bases y MongoDB **no** se recrean.
 
-- El gateway se recrea (unos segundos sin servicio).
-- La API se reconstruye y reinicia.
-- Las bases y MongoDB **no** deberían recrearse si su configuración efectiva no cambió. El paso 4.4 lo
-  muestra antes de aplicar.
+### Reglas de este despliegue
 
-**Requisito:** los PR #36 y #37 deben estar aprobados por Salvador. Este procedimiento despliega la rama
-`feature/auditoria-produccion-entrega-final`, que ya contiene `4aee330` (lo desplegado hoy) y el PR #36.
+- **Commit fijo.** Se despliega un SHA completo de 40 caracteres, nunca una rama. Es el *head* del PR #37
+  que aprobó Salvador. En §1 se comprueba que el SHA de `origin` coincide.
+- **Docker con `sudo`, Git sin `sudo`.** El usuario `craftcito` no está en el grupo docker y no se agrega.
+  Los scripts usan `sudo docker` (`scripts/lib_docker.sh`) y piden la contraseña una vez. Git, los
+  respaldos y los archivos de trabajo quedan a nombre de `craftcito`.
+- **Retención desactivada.** Ningún paso borra respaldos: la retención solo actúa si se define
+  `RETENCION_DIAS` y aquí se deja vacía de forma explícita.
+- **Nunca** se ejecuta `docker compose down`, `docker volume rm`, ni se edita o reemplaza el `.env`.
 
 ---
 
@@ -34,131 +37,138 @@ Desde la laptop, con WireGuard conectado:
 ssh craftcito@10.8.0.1
 ```
 
-En el servidor:
+En el servidor. Sustituye `<COMMIT>` por el SHA completo del *head* aprobado del PR #37:
 
 ```bash
 cd ~/craftcito
-export DC="docker compose -f compose.yaml -f compose.produccion.yaml --env-file .env"
+COMMIT=<COMMIT>                              # 40 caracteres, el head aprobado del PR #37
+ANTERIOR=4aee330e1a83bce57fe76e1cf116ddefcb71cb33
+export RETENCION_DIAS=""                     # retención desactivada en todo el despliegue
+sudo -v                                      # pide la contraseña una vez (solo para Docker)
+DC="sudo docker compose -f compose.yaml -f compose.produccion.yaml --env-file .env"
 D=~/despliegue_$(date +%Y%m%d_%H%M%S); mkdir -p "$D" && chmod 700 "$D"; echo "$D"
 ```
 
-### 1.1 Estado de Git y cambios locales
+### 1.1 Comprobar el commit a desplegar
 
 ```bash
-git rev-parse --abbrev-ref HEAD; git rev-parse --short HEAD     # esperado: feature/ampliacion-catalogo-inventario 4aee330
-git status --short --untracked-files=no                         # esperado: solo compose.produccion.yaml e infra/gateway/nginx.conf
-git diff > "$D/cambios_servidor.diff"
-cp -p compose.produccion.yaml infra/gateway/nginx.conf "$D/"
-git rev-parse HEAD > "$D/commit_anterior.txt"
+git fetch origin
+[[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]] && echo "SHA con formato correcto" || echo "DETENTE: SHA inválido"
+[ "$(git rev-parse origin/feature/auditoria-produccion-entrega-final)" = "$COMMIT" ] \
+  && echo "COMMIT = head de la rama del PR" || echo "DETENTE: la rama cambió después de la aprobación"
+git merge-base --is-ancestor "$ANTERIOR" "$COMMIT" && echo "El commit contiene lo desplegado hoy (4aee330)"
+git diff --quiet "$ANTERIOR" "$COMMIT" -- backend/app database backend/scripts && echo "Sin cambios de API, esquema ni migraciones"
+git rev-parse HEAD                           # esperado: 4aee330e1a83...
 ```
 
-**Detente** si `git status` muestra otros archivos modificados. Hay que revisarlos antes de seguir.
+### 1.2 Validar los cambios locales del servidor antes de reemplazarlos
 
-### 1.2 Fotografía del estado (para comparar al final)
+```bash
+git status --short --untracked-files=no | tee "$D/git_status_antes.txt"
+git diff > "$D/cambios_servidor.diff"
+cp -p compose.produccion.yaml infra/gateway/nginx.conf "$D/"
+```
+
+Comprobaciones automáticas. **Las cuatro** deben decir OK:
+
+```bash
+[ "$(git diff --name-only | sort | paste -sd' ')" = "compose.produccion.yaml infra/gateway/nginx.conf" ] \
+  && echo "OK solo hay 2 archivos editados a mano" || echo "DETENTE: hay otros archivos modificados"
+[ "$(grep -c 'restart: unless-stopped' compose.produccion.yaml)" = 7 ] \
+  && echo "OK la edición manual tiene los 7 restart" || echo "DETENTE: revisar restart"
+grep -E '^\s*return 301' infra/gateway/nginx.conf | grep -q '8443' \
+  && echo "DETENTE: la redirección del servidor sigue con :8443" || echo "OK la redirección del servidor no usa :8443"
+otras=$(git diff -U0 | grep -E '^[+-][^+-]' | grep -vE 'restart: unless-stopped|return 301|^[+-][[:space:]]*(#.*)?$' || true)
+[ -z "$otras" ] && echo "OK no hay otras líneas cambiadas" || { echo "DETENTE: líneas adicionales:"; echo "$otras"; }
+```
+
+Si alguna dice **DETENTE**, no sigas y avísame: hay que integrar ese cambio al repositorio primero.
+Revisa también a ojo la diferencia contra lo que se va a desplegar:
+
+```bash
+git diff HEAD "$COMMIT" -- compose.produccion.yaml infra/gateway/ | less
+```
+
+### 1.3 Fotografía del estado (para comparar al final)
 
 ```bash
 $DC ps --format 'table {{.Service}}\t{{.Status}}' | tee "$D/ps_antes.txt"
-docker volume ls --format '{{.Name}}' | sort | tee "$D/volumenes_antes.txt"
+sudo docker volume ls --format '{{.Name}}' | sort | tee "$D/volumenes_antes.txt"
 sha256sum .env | tee "$D/env_sha_antes.txt"          # solo la suma; el .env no se copia ni se muestra
 for z in norte centro sur; do
   printf '%s ' "$z"
   $DC exec -T "pg_$z" sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -At -F " " -c "SELECT (SELECT count(*) FROM usuarios),(SELECT count(*) FROM pedidos),(SELECT count(*) FROM productos),(SELECT count(*) FROM inventario_sucursal),(SELECT coalesce(sum(existencias),0) FROM inventario_sucursal)"'
-done | tee "$D/conteos_antes.txt"     # columnas: usuarios pedidos productos inventario existencias_totales
+done | tee "$D/conteos_antes.txt"     # usuarios pedidos productos inventario existencias_totales
 sudo ufw status verbose > "$D/ufw_antes.txt"
 systemctl is-active docker wg-quick@wg0 fail2ban auditd unattended-upgrades | paste -sd' ' | tee "$D/servicios_antes.txt"
 sudo sha256sum /etc/ssh/sshd_config /etc/fail2ban/jail.local 2>/dev/null | tee "$D/seguridad_sha_antes.txt"
 curl -s https://craftcito.duckdns.org/api/health; echo
 ```
 
-`/api/health` debe responder `"ready":true`. Si `jail.local` tiene otro nombre en el servidor, ajusta la
-ruta; solo se usa para comparar.
+`/api/health` debe responder `"ready":true`. Si `jail.local` tiene otro nombre, ajusta la ruta (solo
+sirve para comparar).
 
-### 1.3 Respaldo previo
-
-El script aún no está en el servidor: se toma de la rama sin cambiarla.
+### 1.4 Tomar los scripts del commit fijo (sin cambiar todavía el código)
 
 ```bash
-git fetch origin
-git show origin/feature/auditoria-produccion-entrega-final:scripts/respaldo_produccion.sh > "$D/respaldo_produccion.sh"
-CRAFTCITO_DIR=~/craftcito RETENCION_DIAS=36500 bash "$D/respaldo_produccion.sh" | tee "$D/respaldo.log"
+mkdir -p "$D/scripts"
+for s in lib_docker.sh respaldo_produccion.sh probar_restauracion.sh actualizar_produccion.sh; do
+  git show "$COMMIT:scripts/$s" > "$D/scripts/$s"
+done
+ls -l "$D/scripts"
 ```
 
-`RETENCION_DIAS=36500` desactiva el borrado automático en esta corrida. Con el valor por omisión (7
-días), la carpeta `2026-12-01_203100` también entraría en la retención a partir del 8 de diciembre.
-
-Al final debe decir:
-
-- `norte|centro|sur.dump legible`;
-- `mongo.archive.gz legible (dry-run)`;
-- `Respaldo listo en /home/craftcito/respaldos/<fecha>`.
-
-Anota esa carpeta. Es la del rollback de datos (§5.3).
-
-### 1.4 Comparar los cambios manuales con el repositorio
+### 1.5 Respaldo validado
 
 ```bash
-git diff HEAD origin/feature/auditoria-produccion-entrega-final -- compose.produccion.yaml infra/gateway/ | less
-cat "$D/cambios_servidor.diff"
+CRAFTCITO_DIR=~/craftcito RETENCION_DIAS="" bash "$D/scripts/respaldo_produccion.sh" | tee "$D/respaldo.log"
+echo "código de salida: ${PIPESTATUS[0]}"     # debe ser 0
 ```
 
-Comprueba que el repositorio hace lo mismo que la edición manual:
+Debe terminar con `Retención desactivada: no se borró ningún respaldo` y `Respaldo listo y validado en
+/home/craftcito/respaldos/<fecha>`. Si sale distinto de 0, el respaldo queda como `<fecha>.INVALIDO` y
+**no se sigue**. Anota la carpeta:
 
-- la redirección va a `https://craftcito.duckdns.org$request_uri`;
-- los 7 servicios tienen `restart: unless-stopped`.
+```bash
+R=/home/craftcito/respaldos/<fecha>
+```
 
-Si el servidor tiene **algo más** (otra línea en nginx, otro servicio), detente y avísame: hay que
-integrarlo antes.
+Opcional (recomendado, unos minutos): restaurarlo en contenedores aislados, sin red:
+
+```bash
+bash "$D/scripts/probar_restauracion.sh" "$R"   # debe terminar en RESTAURACIÓN VERIFICADA (salida 0)
+```
 
 ---
 
 ## 2. Azure — aplicar
 
-### 2.1 Quitar solo las dos ediciones manuales (ya respaldadas en `$D`)
+### 2.1 Quitar solo las dos ediciones manuales (ya validadas y respaldadas en `$D`)
 
 ```bash
 git restore compose.produccion.yaml infra/gateway/nginx.conf
-git status --short --untracked-files=no          # debe quedar vacío
+git status --short --untracked-files=no      # debe quedar vacío
 ```
 
-### 2.2 Cambiar a la rama del PR
+### 2.2 Aplicar con el script (commit fijo, Docker con sudo, Git sin sudo)
 
 ```bash
-git switch -c feature/auditoria-produccion-entrega-final --track origin/feature/auditoria-produccion-entrega-final
-git log --oneline -1                              # debe coincidir con el último commit del PR #37
+CRAFTCITO_DIR=~/craftcito RETENCION_DIAS="" bash "$D/scripts/actualizar_produccion.sh" --aplicar "$COMMIT" | tee "$D/aplicar.log"
+echo "código de salida: ${PIPESTATUS[0]}"     # debe ser 0
 ```
 
-### 2.3 Validar antes de recrear
+El script:
+
+1. se niega si hay cambios locales;
+2. hace otro respaldo validado (retención desactivada);
+3. ejecuta `git switch --detach $COMMIT`;
+4. comprueba las 7 políticas `restart`, que solo el gateway publica puertos y `nginx -t` (si algo falla,
+   regresa al commit anterior **sin tocar los contenedores**);
+5. ejecuta `up -d --build --no-deps api mongo_worker gateway`;
+6. comprueba `/api/health` (`ready: true`) y que haya una sola HSTS.
 
 ```bash
-$DC config | grep -c 'restart: unless-stopped'                  # esperado: 7
-$DC config --format json | python3 -c "import json,sys;d=json.load(sys.stdin);print({n:[p.get('published') for p in s.get('ports',[])] for n,s in d['services'].items() if s.get('ports')})"
-# esperado: {'gateway': ['80', '443']}
-$DC run --rm --no-deps -T gateway nginx -t                      # esperado: test is successful
-```
-
-`run` no publica puertos (sin `--service-ports`), así que no choca con el gateway que está corriendo.
-
-### 2.4 Ver qué se va a recrear
-
-```bash
-$DC up -d --build --dry-run 2>&1 | grep -Ei 'recreate|create|start' || true
-```
-
-Lo esperado es que se recreen `api` (imagen nueva) y `gateway` (montaje nuevo), y quizá `mongo_worker`
-porque comparte la imagen. Si aparecen `pg_*` o `mongo`, no pierden datos: sus volúmenes con nombre se
-conservan. Aun así, si prefieres no reiniciarlos, aplica solo esos tres servicios:
-
-```bash
-$DC up -d --build --no-deps api mongo_worker gateway
-```
-
-Si `--dry-run` no está disponible en esta versión de Compose, usa directamente el comando de arriba.
-
-### 2.5 Aplicar
-
-```bash
-$DC up -d --build --no-deps api mongo_worker gateway
-sleep 15; $DC ps --format 'table {{.Service}}\t{{.Status}}'
+git rev-parse HEAD                            # debe ser $COMMIT (HEAD desacoplado: es lo esperado)
 ```
 
 ---
@@ -166,7 +176,7 @@ sleep 15; $DC ps --format 'table {{.Service}}\t{{.Status}}'
 ## 3. Azure — validación (todo debe coincidir)
 
 ```bash
-curl -s https://craftcito.duckdns.org/api/health; echo                         # "ready":true
+curl -s https://craftcito.duckdns.org/api/health; echo                                       # "ready":true
 curl -sI https://craftcito.duckdns.org/api/health | grep -ci '^strict-transport-security'   # 1
 curl -s -o /dev/null -w '%{http_code}\n' https://craftcito.duckdns.org/robots.txt           # 404
 curl -s -o /dev/null -w '%{redirect_url}\n' http://craftcito.duckdns.org/api/health          # https://craftcito.duckdns.org/api/health
@@ -176,36 +186,40 @@ for z in norte centro sur; do
   $DC exec -T "pg_$z" sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -At -F " " -c "SELECT (SELECT count(*) FROM usuarios),(SELECT count(*) FROM pedidos),(SELECT count(*) FROM productos),(SELECT count(*) FROM inventario_sucursal),(SELECT coalesce(sum(existencias),0) FROM inventario_sucursal)"'
 done > "$D/conteos_despues.txt"
 diff "$D/conteos_antes.txt" "$D/conteos_despues.txt" && echo "DATOS IGUALES"
-docker volume ls --format '{{.Name}}' | sort | diff "$D/volumenes_antes.txt" - && echo "VOLUMENES IGUALES"
+sudo docker volume ls --format '{{.Name}}' | sort | diff "$D/volumenes_antes.txt" - && echo "VOLUMENES IGUALES"
 sha256sum .env | diff "$D/env_sha_antes.txt" - && echo "ENV IGUAL"
 systemctl is-active docker wg-quick@wg0 fail2ban auditd unattended-upgrades | paste -sd' ' | diff "$D/servicios_antes.txt" - && echo "SERVICIOS IGUALES"
 sudo sha256sum /etc/ssh/sshd_config /etc/fail2ban/jail.local 2>/dev/null | diff "$D/seguridad_sha_antes.txt" - && echo "SSH/FAIL2BAN IGUALES"
 sudo ufw status verbose | diff "$D/ufw_antes.txt" - && echo "UFW IGUAL"
+ls /home/craftcito/respaldos/            # 2026-12-01_203100 y los respaldos nuevos siguen ahí
 ```
 
-Nota: si alguien hace un pedido real entre el paso 1.2 y este, `pedidos` y `existencias` cambian
-legítimamente. Compara contra la hora del pedido.
+Si alguien hace un pedido real entre §1.3 y este paso, `pedidos` y `existencias` cambian
+legítimamente.
 
-Desde la laptop (Git Bash), con verificación completa de API y gateway:
+Desde la laptop (Git Bash):
 
 ```bash
 bash scripts/verificar_cabeceras.sh > docs/evidencias/seguridad/produccion/2026-12-02/cabeceras_despues_azure.txt
 ```
 
-Las secciones 1 a 4 deben quedar sin `FALLA`. La sección 5 (Vercel) se corrige con §4.
+Las secciones 1 a 4 deben quedar sin `FALLA`. La sección 5 (Vercel) se corrige en §4.
 
-### 3.1 Hooks de Certbot (solo comparar; instalar solo si difieren y lo aprueban)
+### 3.1 Hooks de Certbot (solo comparar)
 
 ```bash
 sudo bash infra/certbot/instalar_hooks.sh --comparar
 ```
 
-Si dice «igual al repositorio» o las diferencias son solo comentarios, **no instales nada**. El
-procedimiento actual ya pasó el `--dry-run`.
+Si dice «igual al repositorio» o solo difieren comentarios, **no instales nada**. El procedimiento
+actual ya pasó el `--dry-run`.
 
 ---
 
 ## 4. Vercel (Windows PowerShell)
+
+En PowerShell se usa `npx.cmd`: `npx` a secas puede resolverse a `npx.ps1`, que la política de
+ejecución de scripts suele bloquear.
 
 ```powershell
 Set-Location $HOME\craftcito-vercel
@@ -221,14 +235,14 @@ Si hay cambios locales, guárdalos antes de seguir:
 git stash push -m "antes-pr37"
 ```
 
+Sustituye `<COMMIT>` por el mismo SHA completo que se desplegó en Azure:
+
 ```powershell
-git fetch origin; git switch -c feature/auditoria-produccion-entrega-final --track origin/feature/auditoria-produccion-entrega-final
+$COMMIT = "<COMMIT>"
 ```
 
-Si la rama ya existía en esa copia:
-
 ```powershell
-git switch feature/auditoria-produccion-entrega-final; git pull --ff-only
+git fetch origin; if ((git rev-parse origin/feature/auditoria-produccion-entrega-final) -ne $COMMIT) { Write-Error "DETENTE: la rama no coincide con el commit aprobado" } else { git switch --detach $COMMIT; git rev-parse HEAD }
 ```
 
 Compilar y generar `vercel.json`:
@@ -237,7 +251,7 @@ Compilar y generar `vercel.json`:
 & "C:\Program Files\Git\bin\bash.exe" -c "export MSYS_NO_PATHCONV=1; bash scripts/preparar_vercel.sh https://craftcito.duckdns.org/api"
 ```
 
-Comprobar antes de publicar:
+Comprobar antes de publicar (ambos deben dar `True`):
 
 ```powershell
 Select-String -Path mobile\craftcito_app\build\web\vercel.json -Pattern "tile.openstreetmap.org" -Quiet
@@ -247,10 +261,17 @@ Select-String -Path mobile\craftcito_app\build\web\vercel.json -Pattern "tile.op
 Test-Path mobile\craftcito_app\build\web\splash.css
 ```
 
-Ambos deben dar `True`. Publicar:
+Antes de publicar, anota la URL del despliegue que hoy está en producción (para el rollback). Es el más
+reciente con entorno *Production* en esta lista o en el panel de Vercel:
 
 ```powershell
-npx vercel deploy mobile\craftcito_app\build\web --prod
+npx.cmd vercel ls craftcito
+```
+
+Publicar:
+
+```powershell
+npx.cmd vercel deploy mobile\craftcito_app\build\web --prod
 ```
 
 Si pregunta por el proyecto, elige el existente (`craftcito`); no crees uno nuevo. Validar:
@@ -284,41 +305,42 @@ Debe terminar con `Resultado: 0 fallos`. Prueba funcional manual:
 
 ## 5. Rollback
 
-### 5.1 Azure: código y configuración (los datos no cambian en este despliegue)
+### 5.1 Azure: volver a 4aee330 con las ediciones manuales (los datos no cambian en este despliegue)
 
 ```bash
 cd ~/craftcito
-export DC="docker compose -f compose.yaml -f compose.produccion.yaml --env-file .env"
 D=~/despliegue_<fecha>                        # la carpeta creada en §1
-git switch feature/ampliacion-catalogo-inventario
-git log --oneline -1                          # 4aee330
-git apply "$D/cambios_servidor.diff"          # restaura la redirección a 443 y los 7 restart
-git status --short --untracked-files=no       # deben verse otra vez los 2 archivos modificados
+ANTERIOR=4aee330e1a83bce57fe76e1cf116ddefcb71cb33
+DC="sudo docker compose -f compose.yaml -f compose.produccion.yaml --env-file .env"
+git switch --detach "$ANTERIOR"
+cp "$D/compose.produccion.yaml" compose.produccion.yaml
+cp "$D/nginx.conf" infra/gateway/nginx.conf
+git diff --stat                               # deben verse otra vez los 2 archivos editados a mano
 $DC run --rm --no-deps -T gateway nginx -t
 $DC up -d --build --no-deps api mongo_worker gateway
 curl -s https://craftcito.duckdns.org/api/health; echo
 ```
 
-Si `git apply` falla, copia los archivos guardados con
-`cp "$D/compose.produccion.yaml" . && cp "$D/nginx.conf" infra/gateway/`.
+Para regresar a la rama original en vez de dejar el HEAD desacoplado:
+`git switch feature/ampliacion-catalogo-inventario`. Está en el mismo commit; hazlo antes de copiar los
+dos archivos.
 
 ### 5.2 Vercel
 
 En el panel de Vercel: **Deployments** → el despliegue anterior → **⋯** → **Promote to Production**.
-También desde la CLI, con la URL del despliegue anterior:
+También desde PowerShell, con la URL anotada en §4:
 
 ```powershell
-npx vercel rollback <url-del-despliegue-anterior>
+npx.cmd vercel rollback <url-del-despliegue-anterior>
 ```
 
 ### 5.3 Datos (no debería hacer falta: este despliegue no migra)
 
 Solo si §3 muestra conteos distintos **sin** que haya habido pedidos reales. Primero se verifica el
-respaldo en un contenedor desechable:
+respaldo en contenedores aislados:
 
 ```bash
-git show origin/feature/auditoria-produccion-entrega-final:scripts/probar_restauracion.sh > "$D/probar_restauracion.sh"
-bash "$D/probar_restauracion.sh" /home/craftcito/respaldos/<carpeta del paso 1.3>
+bash "$D/scripts/probar_restauracion.sh" /home/craftcito/respaldos/<carpeta de §1.5>
 ```
 
 Restaurar sobre producción es destructivo: requiere aprobación explícita del equipo y se hace zona por
@@ -332,6 +354,7 @@ En `docs/evidencias/seguridad/produccion/2026-12-02/` (sin IP completas de usuar
 
 - `conteos_antes.txt` y `conteos_despues.txt`;
 - el resultado de las comparaciones de §3 (`DATOS IGUALES`, `VOLUMENES IGUALES`…);
+- `respaldo.log` y, si se ejecutó, la salida de `probar_restauracion.sh`;
 - `cabeceras_despues_azure.txt` y la salida de `verificar_cabeceras.sh` tras publicar en Vercel;
 - un ZAP *baseline* nuevo contra la API y la web (`docs/security/AUDITORIA_PRODUCCION_2026-12-01.md` §6);
 - `mapa_web_vercel.png`.

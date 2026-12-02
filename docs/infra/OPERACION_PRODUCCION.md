@@ -101,9 +101,9 @@ restaurados. La salida aún no está en el repositorio.
 
 | Pieza | Script | Qué hace | Estado |
 |---|---|---|---|
-| Respaldo | `scripts/respaldo_produccion.sh` | `pg_dump -Fc` de las 3 zonas, `mongodump --archive --gzip`, config no secreta y commit, `SHA256SUMS`, conteos por tabla, `pg_restore --list` y `mongorestore --dryRun`. Carpeta 700, archivos 600 (`umask 077`) | 🧪 probado contra la base local |
-| Restauración | `scripts/probar_restauracion.sh <carpeta>` | Restaura cada `.dump` en un PostgreSQL 16 **desechable sin red** y compara los conteos con los del respaldo | 🧪 local: 3/3 zonas OK (763 productos y 100 012 pedidos en total) |
-| Retención | `RETENCION_DIAS` (7 por omisión) | Borra solo carpetas con nombre de fecha dentro del destino | 🧪 |
+| Respaldo | `scripts/respaldo_produccion.sh` | `pg_dump -Fc` de las 3 zonas, `mongodump --archive --gzip`, config no secreta y commit, conteos de PostgreSQL y de MongoDB (documentos e índices), `SHA256SUMS`, `pg_restore --list` y `mongorestore --dryRun`. **Sale con error y marca la carpeta `.INVALIDO`** si falla cualquier validación. Docker con `sudo` si hace falta; Git y archivos sin `sudo`. Carpeta 700, archivos 600 | 🧪 local con datos reales y pruebas de éxito/fallo (`tests/infra/test_scripts_operacion.sh`) |
+| Restauración | `scripts/probar_restauracion.sh <carpeta>` | **Rechaza** el respaldo si la comprobación SHA-256 falla (si no hay manifiesto, solo avisa). Restaura las 3 zonas en PostgreSQL 16 y MongoDB en `mongo:7`, ambos **desechables y sin red**, y **sale con error** si algún conteo (tablas, documentos o índices) difiere del respaldo | 🧪 local: 3/3 zonas y 56 documentos / 4 índices OK; casos de fallo probados |
+| Retención | `RETENCION_DIAS` (**desactivada por omisión**) | Solo si se define un entero > 0, solo después de un respaldo válido y solo carpetas con nombre de fecha dentro del destino | 🧪 |
 | Copia fuera de la VM | `scp -r` por WireGuard a una carpeta cifrada (BitLocker) en la laptop | Protege ante la pérdida de la VM | ⏳ |
 | Programación | `cron` diario, p. ej. `30 3 * * * bash ~/craftcito/scripts/respaldo_produccion.sh >> ~/respaldos/cron.log 2>&1` | | ⏳ requiere autorización |
 
@@ -163,20 +163,25 @@ git checkout -- compose.produccion.yaml infra/gateway/nginx.conf
 
 ### 5.2 Backend en Azure (cuando el PR esté aprobado)
 
+Para el PR #37, el procedimiento completo está en
+[`PROCEDIMIENTO_DESPLIEGUE_PR37.md`](PROCEDIMIENTO_DESPLIEGUE_PR37.md). En actualizaciones posteriores
+(cuando el servidor ya tenga estos scripts), se usa siempre un **SHA completo**, nunca una rama:
+
 ```bash
 cd ~/craftcito
-bash scripts/actualizar_produccion.sh --revisar feature/auditoria-produccion-entrega-final
-bash scripts/actualizar_produccion.sh --aplicar feature/auditoria-produccion-entrega-final
+bash scripts/actualizar_produccion.sh --revisar <sha-completo>
+bash scripts/actualizar_produccion.sh --aplicar <sha-completo>
 ```
 
 El script:
 
-1. se detiene si hay cambios locales;
-2. respalda;
-3. hace `fetch` y `checkout`;
-4. valida Compose (7 políticas);
-5. ejecuta `up -d --build`;
-6. comprueba `/api/health` (`ready: true`) y que solo haya una cabecera HSTS.
+1. rechaza nombres de rama y SHA abreviados;
+2. se detiene si hay cambios locales;
+3. hace un respaldo validado (retención desactivada);
+4. ejecuta `git switch --detach <sha>` (Git sin `sudo`);
+5. valida Compose (7 políticas, solo el gateway publicado) y `nginx -t`;
+6. recrea solo `api`, `mongo_worker` y `gateway` (Docker con `sudo`);
+7. comprueba `/api/health` (`ready: true`) y que solo haya una cabecera HSTS.
 
 **No** ejecuta `down -v`, no toca el `.env` ni los volúmenes y no recarga el catálogo.
 
@@ -203,7 +208,7 @@ git fetch origin; git checkout feature/auditoria-produccion-entrega-final; git p
 ```
 
 ```powershell
-npx vercel deploy mobile\craftcito_app\build\web --prod
+npx.cmd vercel deploy mobile\craftcito_app\build\web --prod
 ```
 
 Comprobar:
@@ -226,7 +231,7 @@ Se espera:
 
 | Qué | Cómo |
 |---|---|
-| Backend (código) | `bash scripts/actualizar_produccion.sh --revertir <commit anterior>` (el script imprime el commit antes de cambiar) |
+| Backend (código) | `bash scripts/actualizar_produccion.sh --revertir <sha anterior>` para commits que ya incluyen estos scripts; para volver a `4aee330`, ver `PROCEDIMIENTO_DESPLIEGUE_PR37.md` §5.1 |
 | Datos (solo si una migración dañó algo) | Restaurar el `.dump` de la carpeta creada justo antes: primero en un contenedor desechable con `probar_restauracion.sh` y, ya verificado, sobre la zona afectada con `pg_restore --clean --if-exists` **con el servicio `api` detenido**. Requiere aprobación del equipo: es destructivo |
 | Web | Vercel → *Deployments* → despliegue anterior → **Promote to Production** (instantáneo) |
 | Certificado | Los hooks anteriores quedan como `*.respaldo_<fecha>` junto a los nuevos |
