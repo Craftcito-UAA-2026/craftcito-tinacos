@@ -1,51 +1,44 @@
-# Evidencias de Android físico — Issue #19
+# Evidencias de Android físico — Issue #19 / PR #38
 
-Estado: evidencia parcial; el issue todavía no cumple todos sus criterios de aceptación.
+**Estado: recopilación de capturas finalizada, según confirmación del equipo.** Evidencias disponibles para revisión e integración.
 
 ## Entorno
 
-- Responsable de las pruebas: Salvador Amézquita.
-- Dispositivo físico: modelo 2201117SG (identificado mediante ADB).
-- Sistema: Android 13, API 33.
-- Fechas de las capturas: 29 de noviembre y 1 de diciembre de 2026, según sus nombres de archivo.
-- APK: release firmado con llave propia, compilado desde el commit `a483c9c`, según el registro de la sesión de instalación.
-- Conexión de prueba: API local de Docker en `http://localhost:8000`, mediante USB con `adb reverse tcp:8000 tcp:8000`.
+- Responsable: Salvador Amézquita.
+- Dispositivo: 2201117SG, Android 13 (API 33).
+- Sesiones de prueba: 29 de noviembre y 1 de diciembre de 2026, según el registro original.
+- APK inicial: release firmado con llave propia, commit `a483c9c`, según el registro de instalación.
+- API local de Docker en `http://localhost:8000`, mediante USB con `adb reverse tcp:8000 tcp:8000`.
 
-## Archivos revisados
+## Evidencias incorporadas
 
-Las capturas originales se conservan en `issue-19/`.
-
-| Archivo | Contenido visible |
+| Archivo | Caso documentado según el nombre del archivo y los resultados comunicados |
 |---|---|
-| `Screenshot_2026-11-29-23-00-18-662_mx.uaa.craftcito (1).jpg` | Portada de la app abierta en Android. |
-| `Screenshot_2026-12-01-17-33-46-463_mx.uaa.craftcito.jpg` | Panel administrativo con un pedido de prueba pendiente de asignación. |
-| `Screenshot_2026-12-01-17-35-21-113_com.google.android.permissioncontroller.jpg` | Solicitud del permiso de cámara desde el panel del repartidor, con un pedido aceptado. |
-| `Screenshot_2026-12-01-17-36-44-824_mx.uaa.craftcito.jpg` | Carrito con un Tinaco 1100 L, cantidad 1, subtotal MXN 2,899.00. No muestra esquina de entrega. |
+| [inicio.jpg](issue-19/inicio.jpg) | Apertura de la aplicación |
+| [catalogo.jpg](issue-19/catalogo.jpg) | Catálogo de productos |
+| [carritoAntes.jpg](issue-19/carritoAntes.jpg) | Estado del carrito |
+| [panelAdmivo.jpg](issue-19/panelAdmivo.jpg) | Panel administrativo |
+| [seguimiento.jpg](issue-19/seguimiento.jpg) | Seguimiento del pedido |
+| [solCamara.jpg](issue-19/solCamara.jpg) | Solicitud del permiso de cámara |
+| [camRechazada.jpg](issue-19/camRechazada.jpg) | Rechazo del permiso |
+| [testCam.jpg](issue-19/testCam.jpg) | Prueba de cámara |
 
-## Pruebas realizadas y límites de la evidencia
+## Resultados comunicados por el equipo
 
-- Instalación y apertura: confirmadas por Salvador; la portada está capturada.
-- Conexión al catálogo: Salvador confirmó que los productos cargaban desde la API. Falta captura del catálogo.
-- Persistencia: Salvador confirmó que el carrito se conservó tras cerrar y reabrir. Falta una pareja de capturas antes/después o video para documentar la secuencia.
-- Cámara: se observa la solicitud de permiso. Esta imagen por sí sola no demuestra la aceptación, el rechazo ni la carga de una foto.
-- El panel administrativo no sustituye una captura de seguimiento del repartidor.
+- Instalación, apertura y carga de catálogo confirmadas por Salvador.
+- Carrito y seguimiento probados en Android.
+- Persistencia: Salvador confirmó que el carrito se conservó al cerrar y reabrir. Para reproducir: agregar productos, registrar el estado, forzar la detención sin borrar datos, reabrir y comparar.
+- Pruebas de cámara y permisos realizadas según confirmación del equipo.
 
-## Pendientes para cerrar #19
+## Integración del bloque de Móviles
 
-- [ ] Captura del catálogo.
-- [ ] Carrito con esquina de entrega, en una versión que incluya esa función.
-- [ ] Captura del seguimiento del repartidor.
-- [ ] Evidencia del permiso de cámara rechazado y de la respuesta de la app.
-- [ ] Evidencia del permiso aceptado y del uso de la cámara al adjuntar una foto de prueba.
-- [ ] Evidencias de persistencia antes/después del cierre.
-- [ ] Revisión del PR por Luis.
+- #19 / #38: evidencias de Android físico (este documento).
+- #22 / #39: flujo de reparto, retorno de cámara, ciclo de vida y guardado de fotografía; incluye evidencias complementarias.
+- #23 / #25: firma del APK y procedimiento de compilación.
+- #20: evidencias y distribución de Windows.
 
-## Reproducción de la prueba de persistencia
+El equipo confirmó el 2 de diciembre de 2026 que concluyó la toma de capturas. Se verificó la existencia de los ocho archivos en GitHub; su contenido visual debe revisarse por una persona. No se afirma que existan dos capturas independientes de persistencia antes/después: esa prueba se conserva como resultado manual comunicado por Salvador.
 
-1. Con la API disponible, abrir el catálogo y agregar productos al carrito.
-2. Capturar productos, cantidades y zona.
-3. Mandar la app a segundo plano y forzar su detención desde Ajustes de Android.
-4. Reabrir sin borrar almacenamiento ni desinstalar.
-5. Comparar el carrito y guardar la segunda captura.
+La validación del APK definitivo con las nuevas funcionalidades se registra por separado. El cierre del Issue y la aprobación humana del PR corresponden al proceso habitual de revisión.
 
-Documento preparado con asistencia de IA, a partir de las capturas y de los resultados comunicados por Salvador. Pendiente de revisión humana antes de integrar.
+Actualización documental con asistencia de ChatGPT, a solicitud del equipo.
