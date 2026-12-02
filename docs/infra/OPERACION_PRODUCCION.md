@@ -182,8 +182,9 @@ El script:
 3. hace un respaldo validado (retención desactivada);
 4. ejecuta `git switch --detach <sha>` (Git sin `sudo`);
 5. valida Compose (7 políticas, solo el gateway publicado) y `nginx -t`;
-6. recrea solo `api`, `mongo_worker` y `gateway` (Docker con `sudo`);
-7. comprueba `/api/health` (`ready: true`) y que solo haya una cabecera HSTS.
+6. aplica migraciones y semilla en un contenedor aparte (`migraciones`), que se elimina al terminar;
+7. recrea solo `api`, `mongo_worker` y `gateway` (Docker con `sudo`);
+8. comprueba `/api/health` (`ready: true`) y que solo haya una cabecera HSTS.
 
 **No** ejecuta `down -v`, no toca el `.env` ni los volúmenes y no recarga el catálogo.
 

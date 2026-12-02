@@ -3,7 +3,7 @@
 **Estado:**
 
 - Implementado y probado **en local** con contenedores desechables (`tests/infra/test_tls_postgres.sh`,
-  16 pruebas, también en Infra CI).
+  18 pruebas, también en Infra CI).
 - **No** está habilitado en Azure: el equipo comprobó en producción `ssl=off` en los tres nodos.
 - El requisito «cifrado en tránsito hacia PostgreSQL» (Datos IV.a.7) **no se declara cumplido** hasta
   verificar el paso 4 en Azure.
@@ -26,9 +26,10 @@ con acceso al host o a la red de Docker podría leer consultas y resultados.
 | Pieza | Archivo |
 |---|---|
 | CA interna ECDSA P-256 y certificado de servidor con SAN `pg_norte`, `pg_centro`, `pg_sur`, `localhost` y `127.0.0.1` | `infra/tls/generar_certificados_postgres.sh` → `infra/tls/certs/postgres/` (ignorado por Git) |
-| **Fase 1:** `ssl=on`, TLS ≥ 1.2. La API (y sus migraciones al arrancar) y el worker usan `sslmode=verify-full` con `DB_SSLROOTCERT`. El servidor **todavía acepta** conexiones sin TLS | `compose.tls-postgres.yaml` |
+| **Fase 1:** `ssl=on`, TLS ≥ 1.2. La API, el worker y la tarea `migraciones` usan `sslmode=verify-full` con `DB_SSLROOTCERT`. El servidor **todavía acepta** conexiones sin TLS | `compose.tls-postgres.yaml` |
 | **Fase 2:** `pg_hba` solo con `hostssl`; las conexiones de red sin TLS se rechazan | `compose.tls-postgres-estricto.yaml` + `infra/tls/pg_hba_tls.conf` |
-| Validación de parámetros (`verify-*` exige CA; valores inválidos se rechazan) | `backend/app/config.py` (`_parametros_tls`) |
+| Validación de parámetros (`verify-*` exige CA; valores inválidos se rechazan; en producción solo `verify-full`) | `backend/app/config.py` (`_parametros_tls`) |
+| Sin atajos: `DB_SSLMODE`, `DB_<ZONA>_URL` y `MONGO_URL` del `.env` no llegan a los contenedores, y la aplicación rechaza las URL en producción | `compose.yaml`, `config.py` (`_url_completa`) |
 
 `verify-full` hace tres cosas:
 
@@ -44,7 +45,7 @@ fase 2 lo verifica.
 
 ## 3. Pruebas locales (ejecutadas)
 
-`bash tests/infra/test_tls_postgres.sh` dio 16 de 16. Resultados:
+`bash tests/infra/test_tls_postgres.sh` dio 18 de 18. Resultados:
 
 - `ssl=on` en el servidor.
 - `verify-full` por nombre de servicio: `TLSv1.3 TLS_AES_256_GCM_SHA384`.
@@ -54,7 +55,8 @@ fase 2 lo verifica.
 - `config.dsn()` con psycopg (el mismo código de la API, el worker y las migraciones):
   `{'ssl': True, 'version': 'TLSv1.3'}`.
 - El socket local y `pg_dump` funcionan con TLS estricto.
-- Compose: `api` y `mongo_worker` reciben `verify-full` y la CA; la fase 2 activa el `pg_hba` solo-TLS.
+- Compose: `api`, `mongo_worker` y `migraciones` reciben `verify-full` y la CA, aunque el `.env` diga
+  `DB_SSLMODE=disable` o traiga `DB_CENTRO_URL`; la fase 2 activa el `pg_hba` solo-TLS.
 
 ## 4. Procedimiento en Azure (cuando el equipo lo autorice; después del despliegue principal)
 

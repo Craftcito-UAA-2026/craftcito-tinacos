@@ -62,17 +62,17 @@ Columnas nuevas en `productos` (solo `ADD COLUMN IF NOT EXISTS`):
 También se agrega el índice `idx_productos_categoria`.
 
 - **Volúmenes nuevos:** las columnas ya vienen en `database/001_schema.sql`.
-- **Bases existentes:** `scripts/migrate_roles.py` corre `migrar_ficha()` al arrancar la API,
-  con la cuenta administrativa, igual que las migraciones anteriores. La cuenta de servicio
+- **Bases existentes:** `scripts/migrate_roles.py` corre `migrar_ficha()` en el servicio
+  `migraciones`, con la cuenta administrativa, igual que las migraciones anteriores. La cuenta de servicio
   de la API (`DB_APP_USER`) no necesita permisos nuevos: `GRANT SELECT, INSERT, UPDATE ON ALL
   TABLES` es por tabla y cubre las columnas nuevas.
 
 ## 4. Script de carga: `scripts/catalogo_demo.py`
 
 ```bash
-docker compose exec api python -m scripts.catalogo_demo            # simulacro: muestra qué haría y revierte
-docker compose exec api python -m scripts.catalogo_demo --apply    # aplica
-docker compose exec api python -m scripts.catalogo_demo --verify   # solo totales por zona
+docker compose run --rm migraciones python -m scripts.catalogo_demo            # simulacro: muestra qué haría y revierte
+docker compose run --rm migraciones python -m scripts.catalogo_demo --apply    # aplica
+docker compose run --rm migraciones python -m scripts.catalogo_demo --verify   # solo totales por zona
 ```
 
 Garantías (cubiertas por pruebas):
@@ -180,16 +180,17 @@ git pull --ff-only
 #    Antes de la fusión, para probar la rama directamente:
 #    git switch feature/ampliacion-catalogo-inventario && git pull --ff-only
 
-# 3) Reconstruir SOLO la API. Al arrancar aplica la migración aditiva (ADD COLUMN).
+# 3) Migración aditiva (ADD COLUMN) en su propio contenedor y después SOLO la API.
 #    No recrea PostgreSQL, Mongo ni el gateway, y no toca volúmenes ni .env.
+$DC build migraciones
+$DC run --rm --no-deps -T migraciones      # debe decir "Migración de roles terminada" en las 3 zonas
 $DC up -d --no-deps --build api
-$DC logs api --tail 20          # debe decir "Migración de roles terminada" en las 3 zonas
 curl -s https://craftcito.duckdns.org/api/health
 
 # 4) Catálogo: simulacro, carga y verificación
-$DC exec -T api python -m scripts.catalogo_demo
-$DC exec -T api python -m scripts.catalogo_demo --apply
-$DC exec -T api python -m scripts.catalogo_demo --verify
+$DC run --rm --no-deps -T migraciones python -m scripts.catalogo_demo
+$DC run --rm --no-deps -T migraciones python -m scripts.catalogo_demo --apply
+$DC run --rm --no-deps -T migraciones python -m scripts.catalogo_demo --verify
 curl -s "https://craftcito.duckdns.org/api/v1/categories?zona=centro"
 ```
 

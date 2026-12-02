@@ -43,7 +43,7 @@ docker compose up -d --build api
 docker compose ps
 ```
 
-La orden de arranque de la API ahora ejecuta la migración **idempotente**
+El servicio `migraciones` de Compose ejecuta, antes de que arranque la API, la migración **idempotente**
 `python -m scripts.migrate_roles` y luego la semilla existente. Esto añade el rol `repartidor` y la columna `repartidor_usuario_id` a las tablas sin borrar pedidos ni inventarios previos. Los volúmenes se conservan.
 
 Comprobar `http://localhost:8000/health` y la documentación interactiva en `http://localhost:8000/docs`.

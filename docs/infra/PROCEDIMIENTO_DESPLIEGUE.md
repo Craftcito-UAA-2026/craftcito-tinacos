@@ -10,7 +10,7 @@ nuevo. El equipo lo ejecuta y valida paso a paso. Claude no desplegó nada.
 | Desplegado hoy en Azure | `4aee330e1a83bce57fe76e1cf116ddefcb71cb33` + 2 archivos editados a mano |
 | `main` revisado | `a4a5e1799968ce225b47681c8175f0214a25aa87` |
 | Relación | **Historiales divergentes:** `4aee330` NO es ancestro de `main` (las fusiones reescribieron commits). Por eso se compara el **contenido**, nunca la ascendencia |
-| Contenido | El backend, el catálogo y el esquema de `main` son idénticos a `4aee330`. Este PR agrega `config.py`, `dispatch_outbox.py`, `analyze_system.py`, `002_seguridad.sql` y `003_mongo_worker.js` |
+| Contenido | El backend, el catálogo y el esquema de `main` son idénticos a `4aee330`. Este PR cambia `config.py`, los scripts de §1.1, `002_seguridad.sql` y `003_mongo_worker.js` |
 
 **Reglas:**
 
@@ -22,7 +22,8 @@ nuevo. El equipo lo ejecuta y valida paso a paso. Claude no desplegó nada.
   grupo docker.
 - **Lo que no se toca:** nunca `docker compose down`, ni se borran volúmenes, bases o colecciones. El
   `.env` solo **recibe líneas nuevas al final**; las existentes no cambian y se comprueba con SHA-256.
-- **Solo se recrean `api`, `mongo_worker` y `gateway`.** Las bases y MongoDB siguen corriendo.
+- **Solo se recrean `api`, `mongo_worker` y `gateway`.** Las bases y MongoDB siguen corriendo. Las
+  migraciones corren antes, en un contenedor `migraciones` que se elimina al terminar.
 - **Retención de respaldos desactivada** durante todo el despliegue.
 - **TLS interno de PostgreSQL:** **no** forma parte de este despliegue. Tiene su propio procedimiento
   (`docs/infra/TLS_POSTGRES.md`).
@@ -33,7 +34,10 @@ nuevo. El equipo lo ejecuta y valida paso a paso. Claude no desplegó nada.
 2. `restart: unless-stopped` en los 7 servicios: ya estaba aplicado a mano y ahora queda versionado.
 3. Cuentas nuevas `craftcito_worker` en los tres PostgreSQL y en MongoDB. El worker deja de usar
    `craftcito` (superusuario) y `root`.
-4. La API descarta de su entorno las credenciales de MongoDB y de otros servicios.
+4. **Secretos por servicio** ([`SEPARACION_CREDENCIALES.md`](../security/SEPARACION_CREDENCIALES.md)):
+   los contenedores ya no reciben el `.env` completo. La cuenta administrativa solo existe en el
+   contenedor `migraciones` mientras dura la tarea (y en los propios motores de base de datos).
+   La API y el worker comprueban su cuenta contra la base antes de atender.
 5. La web en Vercel: CSP con las teselas del mapa, caché sin `immutable` y `splash.css` (PR #37,
    pendiente de publicar).
 
@@ -74,6 +78,8 @@ En `cambios_backend.txt` deben aparecer **solo**:
 
 - `backend/app/config.py`;
 - `backend/scripts/analyze_system.py` y `backend/scripts/dispatch_outbox.py`;
+- `backend/scripts/verificar_cuentas.py` (nuevo);
+- `backend/scripts/migrate_roles.py`, `catalogo_demo.py` y `ampliar_catalogo.py` (solo el texto de ayuda);
 - `database/002_seguridad.sql` y `database/003_mongo_worker.js`.
 
 Si aparece otro archivo, detente y revísalo.
@@ -152,6 +158,18 @@ echo "$N" > "$D/env_lineas_originales.txt"
 stat -c '%a %U' .env                                            # debe seguir 600 craftcito
 ```
 
+Comprueba las cuentas. Solo lee el `.env` y muestra nombres de variables, nunca valores. Exige que las
+cuentas administrativa, de la API, de analítica y del worker, **y sus contraseñas**, existan y sean
+distintas entre sí:
+
+```bash
+( source "$D/scripts/lib_docker.sh" && validar_cuentas_env .env ) && echo "OK cuentas separadas" || echo "DETENTE: corrige las cuentas indicadas"
+```
+
+Si reporta contraseñas repetidas entre cuentas que **ya existían**, no edites solo el `.env`: hay que
+cambiar también la contraseña en las bases. Las de `DB_APP_*` y `DB_ANA_*` las actualiza
+`aplicar_seguridad_bd.sh` (paso 2.3). La administrativa no; consúltalo con el equipo antes de seguir.
+
 Las contraseñas no se muestran ni se copian a otro lado. Guárdalas en el gestor de contraseñas del
 equipo si hace falta, leyéndolas del `.env` en el servidor, nunca en un chat.
 
@@ -172,12 +190,12 @@ tail -1 "$D/aplicar.log"                          # debe decir: DESPLIEGUE CORRE
 
 El script se detiene con salida 1 y **nunca** imprime `DESPLIEGUE CORRECTO` si:
 
-- falta una variable del `.env`;
+- falta una variable del `.env`, o hay cuentas o contraseñas repetidas, vacías o de ejemplo;
 - hay cambios locales;
 - el respaldo no es válido;
 - Compose no tiene las 7 políticas, publica puertos de más o **`nginx -t` falla** (en esos casos
   regresa el código a `4aee330` sin tocar contenedores);
-- fallan las cuentas de servicio (también regresa el código sin tocar contenedores);
+- fallan las cuentas de servicio o las **migraciones** (también regresa el código sin tocar contenedores);
 - falla `up`, algún servicio no corre, el health check no da `ready: true`, hay más de una HSTS o el
   worker reporta errores de acceso.
 
@@ -193,8 +211,27 @@ curl -s -o /dev/null -w '%{http_code}\n' https://craftcito.duckdns.org/robots.tx
 $DC config | grep -c 'restart: unless-stopped'                  # 7
 ```
 
-**Mínimo privilegio, comprobado con el entorno real del proceso (`/proc/1/environ`).** Se muestran
-solo usuarios y nombres de variables, nunca contraseñas:
+**Separación de secretos en la configuración del contenedor (`docker inspect`).** Se muestran solo
+usuarios y nombres de variables, nunca valores:
+
+```bash
+for s in api mongo_worker; do
+  echo "== $s"
+  sudo docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$($DC ps -q "$s")" > "$D/.env_$s"; chmod 600 "$D/.env_$s"
+  grep -E '^(DB_USER|MONGO_USER)=' "$D/.env_$s"; cut -d= -f1 "$D/.env_$s" | sort | paste -sd' '
+  for v in DB_PASSWORD MONGO_PASSWORD DB_ANA_PASSWORD SEUDONIMO_SAL; do
+    grep -qF -- "=$(sed -n "s/^$v=//p" .env | tail -1)" "$D/.env_$s" && echo "DETENTE: $s guarda $v del .env"
+  done
+  rm -f "$D/.env_$s"
+done
+$DC ps -a --format '{{.Service}} {{.State}}' | grep migraciones || echo "OK no queda ningún contenedor administrativo"
+$DC logs --no-log-prefix api mongo_worker | grep 'Cuentas de servicio verificadas'      # una línea por servicio
+```
+
+Se espera `DB_USER=craftcito_api` en la API (sin variables `MONGO_*`), `craftcito_worker` en el worker y
+ningún `DETENTE`.
+
+**Entorno real del proceso (`/proc/1/environ`).**
 
 ```bash
 for s in api mongo_worker; do
@@ -320,7 +357,9 @@ Después de publicar, comprueba las cabeceras; debe terminar con `Resultado: 0 f
 
 ### 5.1 Azure → `4aee330` con sus ediciones manuales
 
-El worker vuelve a usar la cuenta administrativa: es el estado anterior, con el hallazgo abierto.
+El worker vuelve a usar la cuenta administrativa y los contenedores vuelven a recibir el `.env`
+completo: es el estado anterior, con el hallazgo abierto. Esa versión migra al arrancar la API, así que
+no usa el servicio `migraciones`. El regreso se probó en local con datos (versión `a4a5e17`, mismo backend).
 
 ```bash
 cd ~/craftcito
@@ -354,7 +393,9 @@ npx.cmd vercel rollback <url-del-despliegue-anterior>
 
 ### 5.3 Datos
 
-Este despliegue no migra datos: solo crea roles y otorga permisos. Si los conteos difieren **sin**
+Este despliegue no migra datos: crea roles, otorga permisos y repite las migraciones idempotentes que ya
+estaban aplicadas. A diferencia de antes, corren con la versión anterior de la API todavía atendiendo
+(bloqueos de milisegundos); si fallan, el script se detiene sin tocar los contenedores. Si los conteos difieren **sin**
 pedidos reales, primero se verifica el respaldo con
 `bash "$D/scripts/probar_restauracion.sh" /home/craftcito/respaldos/<fecha>`. Restaurar sobre
 producción requiere aprobación explícita del equipo.
