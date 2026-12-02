@@ -82,7 +82,7 @@ certificación (NOM, ISO, «garantía», «certificado»…), imágenes válidas
 | Idempotencia | `ON CONFLICT (sku)`; existencias solo si faltan. Segunda corrida: +0 |
 | Sin borrados | Solo `INSERT` y completar campos vacíos de la ficha |
 | Transacción por zona | Si una zona falla, queda como estaba |
-| Cuenta administrativa | La carga crea tablas/columnas: corre con `DB_ADMIN_USER` (la cuenta `craftcito_api` no tiene DDL y no se le dan más permisos) |
+| Cuenta administrativa | La carga crea tablas/columnas: corre en el contenedor desechable `migraciones`, el único con `DB_USER`. El contenedor de la API no tiene esa credencial ([`SEPARACION_CREDENCIALES.md`](security/SEPARACION_CREDENCIALES.md)) |
 | Verificación | `--verify` solo consulta totales |
 
 Ensayo local (pila de desarrollo con 763 productos sintéticos previos y 100,011 pedidos):
@@ -133,9 +133,10 @@ Promoción inicial **`bombas-10`**: 10 % en *Bombas de agua*, del 2026-12-01 00:
 | `GET /v1/products?promocion=true&disponible=true&orden=precio_asc` | Público | Catálogo con `precio_final`, `descuento_pct`, `ahorro`, `promocion` |
 | `GET /v1/promotions?zona=` | Público | Promociones vigentes (banner) |
 | `POST /v1/orders/quote` | Cliente | **Vista previa sin efectos** (`SET TRANSACTION READ ONLY`) |
-| `POST /v1/orders` | Cliente | Confirmación con `total_esperado` y `clave_idempotencia` |
+| `POST /v1/orders` | Cliente | Confirmación; `total_esperado` y `clave_idempotencia` son **obligatorios** |
 | `GET /v1/orders/{zona}/{id}` | Dueño / staff | Detalle con precios históricos |
-| `GET/POST /v1/admin/promotions`, `PUT/PATCH /v1/admin/promotions/{codigo}` | **Admin** (`require_admin`) | Crear, editar, activar y desactivar |
+| `GET/POST /v1/admin/promotions`, `PUT/PATCH /v1/admin/promotions/{codigo}` | **Admin** (`require_admin`) | Crear, editar, activar y desactivar. La lista incluye `alineacion` (§2.5) |
+| `POST /v1/admin/promotions/reconciliar` | **Admin** | Alinear las zonas en el momento |
 | `GET /v1/admin/metrics` | Admin | Agrega `descuentos_otorgados` y `pedidos_con_descuento` (sin cancelados) |
 
 Las altas y cambios de promociones quedan en la **bitácora de seguridad** (`promocion_creada`,
@@ -152,16 +153,54 @@ Un cliente o repartidor recibe 403; sin sesión, 401.
 4. Sin existencias → **409 `stock_insuficiente`**; el carrito se conserva en la app.
 5. El evento del outbox incluye subtotal, descuento, promociones y líneas (para `craftcito_analytics`).
 
-### 2.5 Escritura coordinada en tres zonas
+**Versiones anteriores de la app.** `total_esperado` y `clave_idempotencia` quedaron opcionales en la primera
+versión de esta rama para que las apps ya publicadas siguieran comprando. Eso dejaba abierto el camino que
+el cambio quería cerrar: un pedido sin vista previa, sin comparar el total y sin protección contra
+duplicados. Ahora son obligatorios. Una app anterior recibe **426** con un texto que ya sabe mostrar
+(«Actualiza Craftcito para confirmar tu pedido…»); no se registra nada y su carrito se conserva. Un valor
+presente pero inválido da 422. El simulador interno crea sus pedidos dentro del servidor, sin pasar por este
+endpoint.
 
-Crear o editar una promoción escribe en los 3 fragmentos: se abre una transacción por zona, se valida
-en las tres (categoría o SKU existentes, código duplicado) y **solo entonces** se confirma cada una, con
-bloqueo consultivo por código. No es un 2PC: si una zona cae justo entre los `COMMIT`, quedaría
-desalineada (riesgo residual §8; se corrige repitiendo el `PUT`, que es idempotente).
+### 2.5 Escritura en tres zonas, detección y reconciliación
+
+**Guardar.** Crear o editar una promoción abre una transacción por zona, valida en las tres (categoría o SKU
+existentes, código duplicado) y **solo entonces** confirma cada una. No es un 2PC: si una zona cae justo
+entre dos `COMMIT`, queda con la versión anterior y ese producto tendría otro precio en esa zona.
+
+**Detectar.** Cada guardado escribe el **mismo `actualizado_en`** en las tres zonas, siempre mayor que el
+anterior: funciona como número de versión. `app/alineacion_promociones.py` compara el contenido por `codigo`.
+
+**Reconciliar.** Gana la versión más reciente y se copia a las zonas atrasadas o que no la tienen. Usa el mismo
+bloqueo que el guardado, así que nunca ve un cambio a medias. Ocurre:
+
+| Cuándo | Cómo |
+|---|---|
+| Al fallar un guardado a medias | La API lo completa enseguida. Si la zona sigue caída responde 503 y explica qué zona falta |
+| Cada 60 s | Un hilo de la API (`PROMOCIONES_REVISION_SEG`, 0 lo apaga). Si una zona no responde, alinea las demás y reintenta |
+| Al cambiar el estado | Antes de activar o desactivar, para partir de la versión vigente |
+| A mano | Panel → Promociones → «Alinear ahora», o el comando de abajo |
+
+```bash
+sudo docker compose -f compose.yaml -f compose.produccion.yaml --env-file .env \
+  exec -T api python -m scripts.promociones_alineacion           # revisa (salida 1 si algo no coincide)
+```
+
+Con `--apply` corrige. Corre con la cuenta de la API; no necesita la administrativa. Úsalo también después de
+restaurar el respaldo de una sola zona.
+
+**Lo que no se adivina.** Si dos zonas tienen la misma versión con contenido distinto (alguien editó con SQL),
+se reporta como conflicto y no se toca; volver a guardar la promoción en el panel decide cuál vale. Tampoco
+se copia a una zona donde falta la categoría o el producto: queda pendiente hasta cargar el catálogo.
+
+**Límite.** Durante un fallo parcial las zonas pueden diferir hasta un minuto después de que la zona vuelva. En
+ese lapso cada pedido sigue siendo correcto para su zona: se cobra lo que mostró su vista previa.
+
+La bitácora anota `promocion_parcial`, `promociones_desalineadas` y `promociones_reconciliadas`.
 
 ### 2.6 Mínimo privilegio
 
-`promociones.migrar` (lo ejecuta la cuenta administrativa al arrancar) concede a `craftcito_api` solo
+`promociones.migrar` (lo ejecuta la tarea `migraciones`, que conoce el **nombre** de la cuenta de la API, no su
+contraseña) concede a `craftcito_api` solo
 `SELECT, INSERT, UPDATE` en `promociones` y `USAGE` de su secuencia. El worker del outbox
 (`craftcito_worker`) **no** puede leer promociones ni las columnas de precio histórico. Probado en
 `tests/infra/test_minimo_privilegio.sh` §4b.
@@ -211,8 +250,10 @@ desalineada (riesgo residual §8; se corrige repitiendo el `PUT`, que es idempot
   `SharedPreferences` (`theme`).
 - **WCAG AA verificado** con `textContrastGuideline` en catálogo, carrito y vista previa (claro y
   oscuro) y con una prueba de razón de contraste ≥ 4.5:1 para cada par semántico.
-- Los portales de **administración y reparto** siguen en tema claro a propósito (tablas densas y el
-  trabajo en curso del PR del simulador Android); el cambio de tema aplica al área de clientes.
+- **Administración y reparto** también siguen el tema; el botón aparece para todos los roles.
+  `staff_dark_mode_test.dart` comprueba AA en claro y oscuro: las siete secciones de administración y el
+  diálogo de promoción, los estados del reparto (desconectado, esperando, oferta, recoger, cargar, en camino,
+  entregar, error), el recorrido y los dos accesos.
 
 ### 3.4 Navegación
 
@@ -266,18 +307,21 @@ Estas cifras **no** son de producción.
 
 | Suite | Resultado (2026-12-02, local) |
 |---|---|
-| pytest con 3 PostgreSQL efímeros (`CRAFTCITO_TEST_DB=1`) | **170 aprobadas**, 0 fallidas; cobertura **93 %** (`precios.py` 99 %, `pedidos.py` 92 %, `promociones.py` 90 %) |
+| pytest con 3 PostgreSQL efímeros (`CRAFTCITO_TEST_DB=1`) | **218 aprobadas**, 0 fallidas |
 | ruff | Sin hallazgos |
 | bandit (`-ll`) | 0 de severidad media o alta |
 | pip-audit | Sin vulnerabilidades conocidas |
 | `flutter analyze` | Sin observaciones |
-| `flutter test` | **92 aprobadas**, 0 fallidas |
-| `tests/infra/test_minimo_privilegio.sh` | 40/40 (incluye §4b de promociones) |
+| `flutter test` | **104 aprobadas**, 0 fallidas |
+| `tests/infra/test_minimo_privilegio.sh` | 38/38 (incluye §4b de promociones) |
+| `tests/infra/test_separacion_credenciales.sh` | 46/46: la API lee las promociones que crea `migraciones`, alineación con la cuenta de la API, catálogo de 1,000 y rollback |
 
 Pruebas nuevas destacadas:
 
 - `test_precios.py` (14): redondeo, límites 0/90 %, no acumulación, vigencia, totales.
-- `test_promociones_pedidos_integracion.py` (27): 10 % en catálogo, filtros y orden, paginación, cotización
+- `test_alineacion_promociones.py` (17): guardado a medias, creación incompleta, zona caída, conflicto manual,
+  permisos, comando y vigilante.
+- `test_promociones_pedidos_integracion.py` (30): app anterior rechazada sin registrar nada, 10 % en catálogo, filtros y orden, paginación, cotización
   sin escrituras, manipulación de precio → 422, confirmación con precios históricos y outbox,
   idempotencia secuencial y **concurrente** (hilos), cambio de precio → 409 y reconfirmación, sin
   existencias, RBAC 401/403, promociones inválidas, por producto, desactivada, vencida, futura, sin
@@ -299,39 +343,54 @@ cotización (se verifica que envía `total_esperado` y la clave, y que no envía
 |---|---|
 | PR de mínimo privilegio (`craftcito_api`, `craftcito_worker`) | Sin permisos nuevos para el worker; la API solo recibe `SELECT/INSERT/UPDATE` en `promociones` |
 | `craftcito_analytics` / Outbox | El evento conserva sus campos y agrega `subtotal`, `descuento`, `promociones` y `lineas` |
-| CORS, CSP, HSTS, gateway | Sin cambios; los endpoints nuevos usan el mismo prefijo `/v1` y el JWT existente |
+| CORS | Se agregan `PUT` y `PATCH` (solo para los orígenes ya permitidos): sin ellos, la web de Vercel no podía editar ni desactivar promociones |
+| CSP, HSTS, gateway | Sin cambios; los endpoints nuevos usan el mismo prefijo `/v1` y el JWT existente |
+| Apps ya instaladas o abiertas | Ven el catálogo y sus pedidos, pero no pueden confirmar hasta actualizarse (§2.4) |
 | JWT / RBAC | `require_admin` en todas las rutas de administración de promociones |
 | CI | Las suites corren igual; no se agregaron servicios |
-| PR #39 (simulador Android de Salvador) | No se tocaron `driver_panel.dart` ni `onAppResumed`/revalidación de sesión |
+| PR #39 (simulador Android de Salvador) | `driver_panel.dart` cambia solo colores; no se tocan el constructor, `_media`, `initState` ni `onAppResumed`. La fusión simulada (`git merge-tree`) no tiene conflictos |
 | Pedidos anteriores | `COALESCE` en `subtotal` y `precio_original`; siguen mostrándose bien |
 
 ---
 
 ## 7. Despliegue (lo ejecuta el equipo; nada se aplicó en producción)
 
-Orden recomendado, con un SHA exacto de `main` ya aprobado:
+**Antes:** el PR #41 ya desplegado y estable con `PROCEDIMIENTO_DESPLIEGUE.md`. Ese procedimiento espera que el
+catálogo no cambie, así que **no** se usa para este despliegue: aquí se aplica el general.
 
-1. **Respaldo** (`docs/infra/PROCEDIMIENTO_DESPLIEGUE.md` §respaldo).
-2. **Publicar la app** (Vercel y APK/Windows) con las 1,000 imágenes.
-3. **Actualizar la API**: al arrancar, `migrate_roles.py` (cuenta administrativa) crea `promociones`,
-   columnas de precio histórico, índices, permisos y la promoción `bombas-10`. Es idempotente.
-4. **Simulacro** del catálogo, revisar la salida, y solo entonces aplicar:
+El orden importa. La app nueva necesita la API nueva (vista previa) y las apps anteriores no pueden confirmar
+con la API nueva, así que los pasos 2 y 3 van **seguidos**.
 
 ```bash
-# En la VM, desde la carpeta del proyecto (cuenta administrativa del contenedor de la API)
-sudo docker compose exec api python -m scripts.catalogo_demo            # simulacro
-sudo docker compose exec api python -m scripts.catalogo_demo --apply    # aplicar
-sudo docker compose exec api python -m scripts.catalogo_demo --verify   # verificar
-sudo docker compose exec api python -m scripts.catalogo_demo            # debe decir +0
+cd ~/craftcito
+DC="sudo docker compose -f compose.yaml -f compose.produccion.yaml --env-file .env"
 ```
 
-5. **Verificar**: `GET /v1/promotions` muestra `bombas-10`; una bomba tiene `precio_final` = 90 %;
-   `POST /v1/orders/quote` responde sin crear pedidos; métricas de admin con descuentos.
+1. **Revisar** el SHA completo aprobado: `bash scripts/actualizar_produccion.sh --revisar <sha>`.
+2. **API:** `bash scripts/actualizar_produccion.sh --aplicar <sha>`. Hace el respaldo validado, ejecuta
+   `migraciones` en un contenedor aparte (crea `promociones`, columnas, índices, permisos y `bombas-10`),
+   recrea `api`, `mongo_worker` y `gateway`, y verifica.
+3. **Web** en Vercel, inmediatamente después, con el mismo SHA (incluye las 1,000 imágenes). Después el APK y
+   Windows. Quien tenga la web abierta debe recargarla.
+4. **Catálogo:** simulacro, revisar la salida y solo entonces aplicar. La credencial administrativa existe solo
+   dentro de este contenedor, que se elimina al terminar:
+
+```bash
+$DC run --rm --no-deps -T migraciones python -m scripts.catalogo_demo            # simulacro
+$DC run --rm --no-deps -T migraciones python -m scripts.catalogo_demo --apply    # aplicar
+$DC run --rm --no-deps -T migraciones python -m scripts.catalogo_demo --verify   # verificar
+$DC run --rm --no-deps -T migraciones python -m scripts.catalogo_demo            # debe decir +0
+$DC ps -a --format '{{.Service}}' | grep migraciones || echo "OK no queda ningún contenedor administrativo"
+```
+
+5. **Verificar:** `GET /v1/promotions` muestra `bombas-10`; una bomba tiene `precio_final` = 90 %; la vista previa
+   no crea pedidos; `$DC exec -T api python -m scripts.promociones_alineacion` termina en `PROMOCIONES ALINEADAS`.
 
 ### Rollback
 
 - **App**: volver al despliegue anterior en Vercel (Promote) o reinstalar el APK anterior.
-- **API**: `PROCEDIMIENTO_DESPLIEGUE.md` §revertir al SHA anterior. Las columnas nuevas son opcionales
+- **API**: `bash scripts/actualizar_produccion.sh --revertir <sha-anterior>`. Revertir **también la web**: la app
+  nueva no puede confirmar con la API anterior. Las columnas nuevas son opcionales
   (`NULL`/`COALESCE`) y la API anterior las ignora; **no** hay que borrarlas.
 - **Promoción**: desactivarla desde Administración o `PATCH /v1/admin/promotions/bombas-10 {"activa": false}`.
 - **Catálogo**: no se borra. Si hiciera falta ocultarlo, `UPDATE productos SET activo = false` para los SKU
@@ -344,11 +403,11 @@ sudo docker compose exec api python -m scripts.catalogo_demo            # debe d
 
 | # | Riesgo / pendiente | Mitigación |
 |---|---|---|
-| R1 | Escritura de promociones en 3 zonas sin 2PC | Validación previa en las 3, bloqueo por código, `PUT` idempotente para reparar |
+| R1 | Escritura de promociones en 3 zonas sin 2PC | Detección y reconciliación automática (§2.5). Queda una ventana de hasta 60 s tras volver la zona |
 | R2 | El envío es siempre 0 (simulado) | Documentado en la vista previa; el modelo de totales ya admite envío |
 | R3 | Precios de referencia inventados | Aviso en la ficha y en la vista previa; no son cotizaciones |
 | R4 | Cifras de rendimiento solo locales | Repetir `medir_catalogo.py` contra un entorno de pruebas autorizado |
-| R5 | Portales de admin y reparto solo en tema claro | Decisión de alcance; documentada |
+| R5 | Las apps anteriores no pueden comprar tras actualizar la API | Publicar la web enseguida y avisar a quien tenga el APK (§7) |
 | P1 | Probar en un **Android físico** (no se hizo) | Evidencia del equipo |
 | P2 | Despliegue en Azure/Vercel y carga del catálogo en producción | Lo ejecuta el equipo con autorización |
 | P3 | Capturas para el reporte | Lista en §9 |
