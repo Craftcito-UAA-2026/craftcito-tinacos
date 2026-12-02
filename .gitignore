@@ -33,3 +33,6 @@ infra/tls/certs/
 # Entregables compilados (APK, Windows, web)
 dist/
 .validar_gateway_tmp/
+
+# Documentos de indicaciones del equipo (no publicar)
+docs/Indicaciones_Salvador_Craftcito.pdf
