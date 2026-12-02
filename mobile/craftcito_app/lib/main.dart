@@ -35,7 +35,8 @@ class CraftcitoApp extends StatelessWidget {
     debugShowCheckedModeBanner: false,
     theme: craftcitoTheme(),
     darkTheme: craftcitoDarkTheme(),
-    themeMode: ThemeMode.system,
+    // Elección de la persona (claro, oscuro o el del sistema), guardada entre sesiones.
+    themeMode: context.select<AppState, ThemeMode>((s) => s.themeMode),
     // Los portales de trabajo se mantienen en tema claro (tablas densas).
     routes: {
       '/repartidores': (_) => Theme(data: craftcitoTheme(),
@@ -56,8 +57,6 @@ class CraftcitoHome extends StatefulWidget {
 
 class _CraftcitoHomeState extends State<CraftcitoHome>
     with WidgetsBindingObserver {
-  int index = 0;
-  bool browsing = false;
   Timer? _stockRefresh;
 
   @override
@@ -92,7 +91,19 @@ class _CraftcitoHomeState extends State<CraftcitoHome>
 
   Future<void> signOut(AppState state) async {
     await state.signOut();
-    if (mounted) setState(() { index = 0; browsing = false; });
+  }
+
+  /// Atrás del sistema (Android, navegador, Esc en escritorio) en la pantalla
+  /// principal: primero vuelve a Inicio y, para un visitante, a la portada; nunca
+  /// cierra la app con un pedido o un carrito a medias sin pasar por Inicio.
+  bool _canLeave(AppState state) => state.homeTab == 0 && (state.token != null || !state.browsing);
+
+  void _handleBack(AppState state) {
+    if (state.homeTab != 0) {
+      state.setHomeTab(0);
+    } else if (state.token == null && state.browsing) {
+      state.goHome(toLanding: true);
+    }
   }
 
   @override
@@ -118,12 +129,12 @@ class _CraftcitoHomeState extends State<CraftcitoHome>
           const SizedBox(height: 16),
           FilledButton(onPressed: () => showLoginDialog(context, expectedRole: expiredRole),
             child: const Text('Iniciar sesión')),
-          TextButton(onPressed: () { state.dismissExpiredSession(); setState(() { browsing = false; index = 0; }); },
+          TextButton(onPressed: () { state.dismissExpiredSession(); state.goHome(toLanding: true); },
             child: const Text('Ir al inicio')),
         ]))));
     }
-    if (state.token == null && !browsing) {
-      return PublicLanding(onShop: () => setState(() { browsing = true; index = 1; }));
+    if (state.token == null && !state.browsing) {
+      return PublicLanding(onShop: () => state.startBrowsing());
     }
     final admin = state.role == 'admin';
     final driver = state.role == 'repartidor';
@@ -137,29 +148,55 @@ class _CraftcitoHomeState extends State<CraftcitoHome>
             Theme(data: craftcitoTheme(), child: const AdminWorkspace()),
           ]
         : [
-            CustomerHome(onCatalog: () => setState(() => index = 1),
-              onOrders: () => setState(() => index = 2),
-              onTracking: () => setState(() => index = 3)),
-            CatalogScreen(onOrdered: () => setState(() => index = 3)),
+            CustomerHome(onCatalog: () => state.setHomeTab(1),
+              onOrders: () => state.setHomeTab(2),
+              onTracking: () => state.setHomeTab(3)),
+            CatalogScreen(onOrdered: () => state.setHomeTab(3)),
             const OrdersScreen(),
             const TrackingScreen(),
           ];
-    final selected = index < pages.length ? index : 0;
+    final selected = state.homeTab < pages.length ? state.homeTab : 0;
 
     final barColor = (driver || admin) ? CraftPalette.petroleum : context.craftSurface;
     final barText = (driver || admin) ? Colors.white : context.craftText;
-    return Scaffold(
+    // En anchos intermedios (Windows con ventana reducida) las pestañas superiores no
+    // caben junto al logo y los accesos: se usa la barra inferior en su lugar.
+    final topTabs = desktop && !driver && width >= (visitor && state.token == null ? 1360 : 1180);
+    return PopScope(
+      canPop: _canLeave(state),
+      onPopInvokedWithResult: (didPop, _) { if (!didPop) _handleBack(state); },
+      child: Scaffold(
       appBar: AppBar(
         backgroundColor: barColor,
         foregroundColor: barText,
         toolbarHeight: desktop ? 72 : 67,
         titleSpacing: mobile ? 13 : 25,
-        title: CraftBrand(compact: mobile, onDark: driver || admin),
+        // El logo siempre lleva al inicio del rol, sin cerrar sesión ni vaciar el carrito.
+        title: Semantics(
+          button: true,
+          label: 'Ir al inicio',
+          excludeSemantics: true,
+          child: InkWell(
+            key: const Key('logo-inicio'),
+            borderRadius: BorderRadius.circular(12),
+            onTap: () {
+              Navigator.of(context).popUntil((route) => route.isFirst);
+              state.goHome();
+            },
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft,
+                child: CraftBrand(compact: mobile, onDark: driver || admin)),
+            ),
+          ),
+        ),
         actions: [
+          if (visitor)
+            _ThemeButton(mode: state.themeMode, onChanged: state.setThemeMode),
           if (visitor)
             IconButton(
               tooltip: 'Carrito (${state.cartCount})',
-              onPressed: () => showCartDetails(context, () => setState(() => index = 3)),
+              onPressed: () => showCartDetails(context, () => state.setHomeTab(3)),
               icon: Badge(
                 isLabelVisible: state.cartCount > 0,
                 label: Text('${state.cartCount}'),
@@ -170,7 +207,7 @@ class _CraftcitoHomeState extends State<CraftcitoHome>
             IconButton(tooltip: 'Mi cuenta', icon: const Icon(Icons.person_outline),
               onPressed: () => Navigator.of(context).push(MaterialPageRoute(
                 builder: (_) => const AccountScreen()))),
-          if (desktop && !driver) ...[
+          if (topTabs) ...[
             for (var tab = 0; tab < pages.length; tab++)
               _TopNavigation(
                 selected: selected == tab,
@@ -179,7 +216,7 @@ class _CraftcitoHomeState extends State<CraftcitoHome>
                     : ['Inicio', 'Tienda', 'Mis pedidos', 'Seguimiento'][tab],
                 reduced: reduced,
                 light: visitor,
-                onTap: () => setState(() => index = tab),
+                onTap: () => state.setHomeTab(tab),
               ),
             const SizedBox(width: 13),
           ],
@@ -220,7 +257,6 @@ class _CraftcitoHomeState extends State<CraftcitoHome>
             PopupMenuButton<String>(
               tooltip: 'Más accesos',
               icon: const Icon(Icons.more_horiz_rounded),
-              color: CraftPalette.cream,
               onSelected: (value) =>
                   Navigator.of(context).pushNamed(value),
               itemBuilder: (_) => [
@@ -255,13 +291,12 @@ class _CraftcitoHomeState extends State<CraftcitoHome>
             ? Theme(data: craftcitoTheme(), child: const DriverPanel())
             : IndexedStack(index: selected, children: pages),
       ),
-      bottomNavigationBar: (driver || admin || desktop)
+      bottomNavigationBar: (driver || admin || topTabs)
           ? null
           : NavigationBar(
               height: 69,
               selectedIndex: selected,
-              onDestinationSelected: (next) =>
-                  setState(() => index = next),
+              onDestinationSelected: state.setHomeTab,
               destinations: const [
                       NavigationDestination(
                         icon: Icon(Icons.home_outlined),
@@ -283,6 +318,28 @@ class _CraftcitoHomeState extends State<CraftcitoHome>
                       ),
                     ],
             ),
+    ));
+  }
+}
+
+/// Selector de tema del cliente: sistema → claro → oscuro (se guarda en el dispositivo).
+class _ThemeButton extends StatelessWidget {
+  const _ThemeButton({required this.mode, required this.onChanged});
+  final ThemeMode mode;
+  final ValueChanged<ThemeMode> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final (icon, label, next) = switch (mode) {
+      ThemeMode.system => (Icons.brightness_auto_outlined, 'Tema del sistema', ThemeMode.light),
+      ThemeMode.light => (Icons.light_mode_outlined, 'Tema claro', ThemeMode.dark),
+      ThemeMode.dark => (Icons.dark_mode_outlined, 'Tema oscuro', ThemeMode.system),
+    };
+    return IconButton(
+      key: const Key('cambiar-tema'),
+      tooltip: '$label (cambiar)',
+      onPressed: () => onChanged(next),
+      icon: Icon(icon),
     );
   }
 }

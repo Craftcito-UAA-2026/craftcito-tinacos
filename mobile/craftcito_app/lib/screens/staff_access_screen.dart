@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../design/back_navigation.dart';
+
 import '../state/app_state.dart';
 import 'login_dialog.dart';
 
@@ -40,11 +42,11 @@ class _StaffAccessScreenState extends State<StaffAccessScreen> {
     final state = context.watch<AppState>();
     final driver = widget.role == 'repartidor';
     if (state.restoringSession || state.sessionRestoreError != null) {
-      return Scaffold(appBar: AppBar(), body: const Center(
+      return Scaffold(appBar: AppBar(leading: const CraftBackButton()), body: const Center(
         child: Text('La sesión debe verificarse antes de acceder.')));
     }
     if (state.token != null && state.role != widget.role) {
-      return Scaffold(appBar: AppBar(), body: const Center(child: Padding(
+      return Scaffold(appBar: AppBar(leading: const CraftBackButton()), body: const Center(child: Padding(
         padding: EdgeInsets.all(24), child: Text('Tu cuenta no tiene acceso a este portal.',
           textAlign: TextAlign.center))));
     }
@@ -57,7 +59,8 @@ class _StaffAccessScreenState extends State<StaffAccessScreen> {
     }
     return Scaffold(
       backgroundColor: const Color(0xFFF5F9FC),
-      appBar: AppBar(title: Text(driver ? 'CRAFTCITO REPARTO' : 'CRAFTCITO OPERACIONES'),
+      appBar: AppBar(leading: const CraftBackButton(tooltip: 'Regresar a la tienda'),
+        title: Text(driver ? 'CRAFTCITO REPARTO' : 'CRAFTCITO OPERACIONES'),
         backgroundColor: const Color(0xFF0B2E3A), foregroundColor: Colors.white),
       body: Center(child: SingleChildScrollView(padding: const EdgeInsets.all(24),
         child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 480),
