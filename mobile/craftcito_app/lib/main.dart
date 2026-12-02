@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -57,15 +58,21 @@ class _CraftcitoHomeState extends State<CraftcitoHome>
     with WidgetsBindingObserver {
   int index = 0;
   bool browsing = false;
+  Timer? _stockRefresh;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    // Existencias casi en tiempo real: otros clientes compran en la misma sucursal.
+    _stockRefresh = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (mounted) context.read<AppState>().refreshStock();
+    });
   }
 
   @override
   void dispose() {
+    _stockRefresh?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }

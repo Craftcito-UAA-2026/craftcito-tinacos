@@ -9,7 +9,7 @@ import '../design/reduced_motion.dart';
 import '../design/reveal_on_scroll.dart';
 import '../models/product.dart';
 import '../state/app_state.dart';
-import 'product_artwork.dart';
+import 'product_image.dart';
 import 'shopping_sheets.dart';
 
 /// Ancho máximo del contenido y margen lateral según la pantalla.
@@ -457,6 +457,9 @@ class _PromoCard extends StatelessWidget {
 IconData categoryIcon(String category) {
   final key = category.toLowerCase();
   if (key.contains('tinaco') || key.contains('cisterna')) return Icons.water_damage_rounded;
+  if (key.contains('presuriz')) return Icons.speed_rounded;
+  if (key.contains('kit')) return Icons.inventory_2_rounded;
+  if (key.contains('accesorio')) return Icons.build_circle_rounded;
   if (key.contains('bomba')) return Icons.settings_input_component_rounded;
   if (key.contains('calenta')) return Icons.local_fire_department_rounded;
   if (key.contains('filtro') || key.contains('purific')) return Icons.filter_alt_rounded;
@@ -580,7 +583,7 @@ class StoreProductCard extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           SizedBox(height: 150, child: Stack(children: [
-            Positioned.fill(child: ProductArtwork(category: product.category)),
+            Positioned.fill(child: ProductImage(product: product)),
             if (low)
               Positioned(left: 10, top: 10, child: _Badge(
                 product.stock == 0 ? 'Agotado' : '¡Quedan ${product.stock}!',
@@ -613,7 +616,8 @@ class StoreProductCard extends StatelessWidget {
               Row(children: [
                 Icon(Icons.schedule_rounded, size: 13, color: context.craftQuiet),
                 const SizedBox(width: 4),
-                Text('Entrega 45–90 min', style: CraftType.body(size: 11.5, color: context.craftQuiet)),
+                Flexible(child: Text('Entrega 45–90 min', maxLines: 1, overflow: TextOverflow.ellipsis,
+                  style: CraftType.body(size: 11.5, color: context.craftQuiet))),
               ]),
             ])),
         ]),

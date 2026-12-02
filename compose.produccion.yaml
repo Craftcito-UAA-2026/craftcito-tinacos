@@ -1,0 +1,44 @@
+# Producción en la VM pública. Se combina con compose.yaml:
+#   docker compose -f compose.yaml -f compose.produccion.yaml --env-file .env up -d --build
+#
+# - Solo el gateway escucha en internet (80 → redirige a 443; 443 con certificado
+#   de Let's Encrypt). API, PostgreSQL y MongoDB quedan sin puertos publicados.
+# - La API corre en modo producción: sin /docs, CORS solo HTTPS y límite de intentos.
+# Requiere: DOMINIO y CORS_ORIGINS en .env (ver docs/DESPLIEGUE.md).
+#
+# Recuperación automática (probada con un reinicio real de la VM, 2026-12-01): los
+# siete servicios usan restart: unless-stopped. Docker arranca con systemd y levanta
+# los contenedores; uno detenido a mano con `docker compose stop` no se reinicia solo.
+# Comprobar: docker compose -f compose.yaml -f compose.produccion.yaml config | grep -c "restart: unless-stopped"  (=7)
+services:
+  api:
+    restart: unless-stopped
+    ports: !reset []
+    environment:
+      ENTORNO: produccion
+      CORS_ORIGINS: ${CORS_ORIGINS:?Define CORS_ORIGINS=https://tu-app.vercel.app en .env}
+  pg_norte:
+    restart: unless-stopped
+    ports: !reset []
+  pg_centro:
+    restart: unless-stopped
+    ports: !reset []
+  pg_sur:
+    restart: unless-stopped
+    ports: !reset []
+  mongo:
+    restart: unless-stopped
+    ports: !reset []
+  mongo_worker:
+    restart: unless-stopped
+  gateway:
+    restart: unless-stopped
+    ports: !override ["80:80", "443:443"]
+    volumes: !override
+      - ./infra/gateway/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./infra/gateway/proxy_comun.conf:/etc/nginx/proxy_comun.conf:ro
+      - ./infra/gateway/redireccion_produccion.conf:/etc/nginx/redireccion_https.conf:ro
+      - /etc/letsencrypt/live/${DOMINIO:?Define DOMINIO en .env}/fullchain.pem:/etc/nginx/certs/servidor.crt:ro
+      - /etc/letsencrypt/live/${DOMINIO}/privkey.pem:/etc/nginx/certs/servidor.key:ro
+      - ./mobile/craftcito_app/build/web:/usr/share/nginx/html:ro
+      - bitacoras_gateway:/var/log/nginx

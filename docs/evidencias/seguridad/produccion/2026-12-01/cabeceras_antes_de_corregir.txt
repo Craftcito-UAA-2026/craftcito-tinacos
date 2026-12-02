@@ -1,0 +1,72 @@
+Fecha (UTC): 2026-12-01T23:06:22Z
+API: https://craftcito.duckdns.org/api   WEB: https://craftcito.vercel.app
+== 1. Cabeceras de la API (respuestas 200, 404 y 401)
+-- /health -> 200
+  FALLA HSTS aparece 2 veces
+  FALLA X-Frame-Options aparece 2 veces
+  FALLA X-Content-Type-Options aparece 2 veces
+  FALLA CORP = 'same-site,same-origin'
+  OK    Cache-Control no-store
+  OK    Server sin versión
+-- /v1/categories -> 200
+  FALLA HSTS aparece 2 veces
+  FALLA X-Frame-Options aparece 2 veces
+  FALLA X-Content-Type-Options aparece 2 veces
+  FALLA CORP = 'same-site,same-origin'
+  OK    Cache-Control no-store
+  OK    Server sin versión
+-- /v1/products?zona=norte&page=1&page_size=1 -> 200
+  FALLA HSTS aparece 2 veces
+  FALLA X-Frame-Options aparece 2 veces
+  FALLA X-Content-Type-Options aparece 2 veces
+  FALLA CORP = 'same-site,same-origin'
+  OK    Cache-Control no-store
+  OK    Server sin versión
+-- /v1/no-existe -> 404
+  FALLA HSTS aparece 2 veces
+  FALLA X-Frame-Options aparece 2 veces
+  FALLA X-Content-Type-Options aparece 2 veces
+  FALLA CORP = 'same-site,same-origin'
+  OK    Cache-Control no-store
+  OK    Server sin versión
+-- /v1/auth/me -> 401
+  FALLA HSTS aparece 2 veces
+  FALLA X-Frame-Options aparece 2 veces
+  FALLA X-Content-Type-Options aparece 2 veces
+  FALLA CORP = 'same-site,same-origin'
+  OK    Cache-Control no-store
+  OK    Server sin versión
+== 2. CORS de la API
+  OK    GET desde https://craftcito.vercel.app permitido
+  OK    GET desde origen ajeno sin Access-Control-Allow-Origin
+  OK    preflight de origen ajeno rechazado (400)
+  OK    preflight desde la web permitido
+  OK    sin Access-Control-Allow-Credentials (token en cabecera, no cookies)
+== 3. Autenticación independiente de CORS (sin token, origen permitido)
+  OK    /v1/auth/me -> 401
+  OK    /v1/orders/me -> 401
+  OK    /v1/admin/overview -> 401
+  OK    /v1/driver/orders -> 401
+  OK    token falsificado -> 401
+== 4. Gateway sin build web
+  FALLA /robots.txt -> 500 (esperado 404)
+  FALLA /sitemap.xml -> 500 (esperado 404)
+  OK    80 -> https://craftcito.duckdns.org
+== 5. Web en Vercel
+  FALLA CSP connect-src sin tile.openstreetmap.org (el mapa no carga en web)
+  OK    script-src sin 'unsafe-inline'
+  INFO  style-src mantiene 'unsafe-inline' (riesgo aceptado, ver auditoría)
+  OK    strict-transport-security única
+  OK    x-content-type-options única
+  OK    x-frame-options única
+  OK    referrer-policy única
+  OK    permissions-policy única
+  INFO  Access-Control-Allow-Origin en estáticos: '*' (Vercel)
+  INFO  Cache-Control /: public, max-age=0, must-revalidate
+  INFO  Cache-Control /main.dart.js: public, max-age=0, must-revalidate
+  INFO  Cache-Control /assets/AssetManifest.bin.json: public, max-age=604800, immutable
+  INFO  Cache-Control /assets/FontManifest.json: public, max-age=604800, immutable
+  INFO  Cache-Control /manifest.json: public, max-age=0, must-revalidate
+  INFO  Cache-Control /canvaskit/canvaskit.wasm: public, max-age=604800, immutable
+  FALLA AssetManifest con 'immutable' (nombre sin hash: puede quedar viejo 7 días)
+== Resultado: 24 fallos

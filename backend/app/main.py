@@ -1,11 +1,10 @@
 """Craftcito API MVP: una API, tres fragmentos físicos, eventos para analítica."""
-import os
 import uuid
 from contextlib import asynccontextmanager
 from pathlib import Path
 
 import psycopg
-from fastapi import Depends, FastAPI, File, HTTPException, Query, UploadFile
+from fastapi import Depends, FastAPI, File, HTTPException, Query, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.auth import (
@@ -13,9 +12,10 @@ from app.auth import (
 )
 from app.bitacora import registrar, seudonimo_correo
 from app.cifrado import CifradoError, cifrar
-from app.config import ZONES
+from app.config import ZONES, cors_origins, en_produccion
 from app.db import connect
 from app.domain import PedidoInvalidoError
+from app.limite import cuenta_bloqueada, fallos_por_cuenta, proteger_autenticacion
 from app.pedidos import PedidoError, cancelar_pedido, registrar_pedido
 from app.schemas import LoginInput, OrderInput, RegisterInput, StockAdjustment, Zone
 from app.tracking import PATH, tracking_since
@@ -30,15 +30,31 @@ async def ciclo_de_vida(_app):
     simulador.detener()
 
 
+# En producción no se publica la documentación interactiva (/docs, /openapi.json).
+_docs = {} if not en_produccion() else {"docs_url": None, "redoc_url": None, "openapi_url": None}
 app = FastAPI(
     title="Craftcito — tienda de materiales hidráulicos",
     description="MVP académico con inventario transaccional y entregas SIMULADAS.",
     version="0.2.0",
     lifespan=ciclo_de_vida,
+    **_docs,
 )
-origins = [x.strip() for x in os.environ.get("CORS_ORIGINS", "http://localhost:8085").split(",") if x.strip()]
-app.add_middleware(CORSMiddleware, allow_origins=origins, allow_credentials=False,
+app.add_middleware(CORSMiddleware, allow_origins=cors_origins(), allow_credentials=False,
                    allow_methods=["GET", "POST"], allow_headers=["Authorization", "Content-Type"])
+
+
+@app.middleware("http")
+async def cabeceras_seguridad(request: Request, call_next):
+    """Cabeceras defensivas también cuando la API se expone sin el gateway nginx."""
+    response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "no-referrer")
+    response.headers.setdefault("Cross-Origin-Resource-Policy", "same-site")
+    response.headers.setdefault("Cache-Control", "no-store")
+    if request.url.scheme == "https" or request.headers.get("x-forwarded-proto") == "https":
+        response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+    return response
 app.include_router(roles_router)
 app.include_router(simulador.router)
 
@@ -54,7 +70,7 @@ def health():
             result[zone] = False
     return {"service": "craftcito-api", "postgres": result, "ready": all(result.values())}
 
-@app.post("/v1/auth/register", status_code=201)
+@app.post("/v1/auth/register", status_code=201, dependencies=[Depends(proteger_autenticacion)])
 def register(body: RegisterInput):
     try:
         with connect("centro") as conn, conn.cursor() as cur:
@@ -68,14 +84,18 @@ def register(body: RegisterInput):
     registrar("registro", usuario_id=user["id"], rol="cliente")
     return {"token": issue_token(user["id"], user["rol"]), "role": "cliente"}
 
-@app.post("/v1/auth/login")
+@app.post("/v1/auth/login", dependencies=[Depends(proteger_autenticacion)])
 def login(body: LoginInput):
+    correo = str(body.email).lower()
+    cuenta_bloqueada(correo)
     with connect("centro") as conn, conn.cursor() as cur:
-        cur.execute("SELECT id,password_hash,rol FROM usuarios WHERE email=%s", (str(body.email).lower(),))
+        cur.execute("SELECT id,password_hash,rol FROM usuarios WHERE email=%s", (correo,))
         user = cur.fetchone()
     if not user or not verify_password(body.password, user["password_hash"]):
-        registrar("login_fallido", correo=seudonimo_correo(str(body.email)))
+        fallos_por_cuenta.registrar(correo)
+        registrar("login_fallido", correo=seudonimo_correo(correo))
         raise HTTPException(401, "Credenciales inválidas")
+    fallos_por_cuenta.limpiar(correo)
     registrar("login_exitoso", usuario_id=user["id"], rol=user["rol"])
     return {"token": issue_token(user["id"], user["rol"]), "role": user["rol"]}
 
@@ -97,8 +117,11 @@ def products(
     condiciones = ["p.activo", "s.zona=%s"]
     parametros: list[str] = [zona]
     if termino:
-        condiciones.append("(p.nombre ILIKE %s OR p.sku ILIKE %s)")
-        parametros.extend([f"%{termino}%", f"%{termino}%"])
+        # Busca en nombre, SKU, marca y categoría. Los comodines del usuario se
+        # escapan para que "%" o "_" se busquen como texto literal.
+        patron = "%" + termino.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+        condiciones.append("(p.nombre ILIKE %s OR p.sku ILIKE %s OR p.marca ILIKE %s OR c.nombre ILIKE %s)")
+        parametros.extend([patron] * 4)
     if categoria:
         condiciones.append("c.nombre=%s")
         parametros.append(categoria)
@@ -112,8 +135,10 @@ def products(
             cur.execute("SELECT COUNT(*) AS total " + origen, parametros)
             total = cur.fetchone()["total"]
         consulta = ("""SELECT p.id,p.sku,p.nombre,p.precio, i.existencias,
-                              s.id AS sucursal_id, c.nombre AS categoria """
-                    + origen + " ORDER BY p.id")
+                              s.id AS sucursal_id, c.nombre AS categoria,
+                              p.descripcion, p.marca, p.imagen, p.especificaciones """
+                    # Primero los productos con ficha e ilustración (catálogo curado).
+                    + origen + " ORDER BY (p.imagen IS NULL), p.id")
         if paginar:
             consulta += " LIMIT %s OFFSET %s"
             cur.execute(consulta, [*parametros, page_size, (pagina - 1) * page_size])

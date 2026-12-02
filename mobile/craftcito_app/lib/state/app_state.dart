@@ -7,6 +7,7 @@ import '../sim/sim_map.dart';
 import '../models/product.dart';
 import '../services/api_client.dart';
 import '../services/cache.dart' as cache;
+import '../services/token_store.dart';
 
 class AppState extends ChangeNotifier {
   final ApiClient api;
@@ -82,7 +83,7 @@ class AppState extends ChangeNotifier {
     sessionRestoreError = null;
     notifyListeners();
     final prefs = await SharedPreferences.getInstance();
-    final savedToken = prefs.getString('token');
+    final savedToken = await TokenStore.read();
     final savedRole = prefs.getString('role');
     token = null;
     role = null;
@@ -109,7 +110,7 @@ class AppState extends ChangeNotifier {
         if (failure.statusCode == 401 || failure.statusCode == 403) {
           expiredRole = const ['cliente', 'repartidor', 'admin'].contains(savedRole)
               ? savedRole : 'cliente';
-          await prefs.remove('token');
+          await TokenStore.delete();
           await prefs.remove('role');
           await prefs.remove('lastOrderId');
           await prefs.remove('lastOrderZone');
@@ -316,13 +317,16 @@ class AppState extends ChangeNotifier {
 
   /// Ciclo de vida: al volver al primer plano se revalida sesión y catálogo.
   Future<void> onAppResumed() async {
-    // Al volver de cámara/galería hay una operación pendiente en el panel.
-    // Validar sin sustituirlo por la pantalla de arranque ni vaciar su sesión.
+    // Conservar el panel que espera la foto mientras se valida la sesión.
     if (token != null) {
       await (_resumeValidation ??= _revalidateActiveSession()
           .whenComplete(() => _resumeValidation = null));
     }
-    if (offlineCache) await loadCatalog();
+    if (offlineCache) {
+      await loadCatalog();
+    } else {
+      await refreshStock();
+    }
   }
 
   Future<void> _revalidateActiveSession() async {
@@ -356,6 +360,48 @@ class AppState extends ChangeNotifier {
       // Las operaciones protegidas siguen siendo autorizadas por la API.
     } catch (_) {
       // Una respuesta ilegible tampoco reemplaza la sesión activa.
+    }
+  }
+
+  /// Disponibilidad casi en tiempo real: vuelve a pedir la página visible sin
+  /// mostrar carga ni mover la vista, y actualiza existencias (también en el carrito).
+  Future<void> refreshStock() async {
+    if (loading || offlineCache || products.isEmpty) return;
+    final requestId = _catalogRequestId;
+    final parameters = <String, String>{
+      'zona': zone,
+      'page': currentPage.toString(),
+      'page_size': pageSize.toString(),
+      if (searchQuery.isNotEmpty) 'q': searchQuery,
+      if (selectedCategory != null) 'categoria': selectedCategory!,
+    };
+    try {
+      final response = await api.request(
+          '/v1/products?${Uri(queryParameters: parameters).query}') as Map<String, dynamic>;
+      // Si mientras tanto cambió la búsqueda, zona o página, se descarta.
+      if (requestId != _catalogRequestId || loading) return;
+      final fresh = {
+        for (final entry in response['products'] as List)
+          (entry as Map)['id'] as int:
+              (entry['existencias'] as num).toInt(),
+      };
+      bool differs(Product p) => fresh[p.id] != null && fresh[p.id] != p.stock;
+      var changed = products.any(differs);
+      if (changed) {
+        products = [
+          for (final p in products) differs(p) ? p.withStock(fresh[p.id]!) : p,
+        ];
+      }
+      for (final id in _cartProducts.keys.toList()) {
+        final stock = fresh[id];
+        if (stock != null && stock != _cartProducts[id]!.stock) {
+          _cartProducts[id] = _cartProducts[id]!.withStock(stock);
+          changed = true;
+        }
+      }
+      if (changed) notifyListeners();
+    } catch (_) {
+      // Sin red: se conserva lo mostrado; la próxima recarga normal lo resuelve.
     }
   }
 
@@ -413,7 +459,7 @@ class AppState extends ChangeNotifier {
       expiredRole = null;
       _scheduleExpiry(token!);
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setString('token', token!);
+      await TokenStore.write(token!);
       await prefs.setString('role', role!);
     } catch (e) {
       error = e.toString();
@@ -443,7 +489,7 @@ class AppState extends ChangeNotifier {
     lastOrderZone = null;
     notifyListeners();
     final prefs = await SharedPreferences.getInstance();
-    await prefs.remove('token');
+    await TokenStore.delete();
     await prefs.remove('role');
     await prefs.remove('lastOrderId');
     await prefs.remove('lastOrderZone');
@@ -483,7 +529,9 @@ class AppState extends ChangeNotifier {
     notifyListeners();
     try {
       final data = await api.request('/v1/orders', method: 'POST', token: token,
-        body: {'zona': zone, 'sucursal_id': 1,
+        // Sucursal de la zona que surte los productos del carrito.
+        body: {'zona': zone,
+          'sucursal_id': _cartProducts.isEmpty ? 1 : _cartProducts.values.first.branchId,
           if (deliveryNode != null) 'destino_nodo': deliveryNode,
           'items': cart.entries.map((e) => {'producto_id': e.key,'cantidad': e.value}).toList()})
         as Map<String, dynamic>;
@@ -499,6 +547,12 @@ class AppState extends ChangeNotifier {
       return lastOrderId!;
     } catch (e) {
       error = e.toString();
+      // 409: otro cliente se llevó las últimas unidades; se muestran las existencias reales.
+      if (e is ApiFailure && e.statusCode == 409) {
+        loading = false;
+        await loadCatalog();
+        error = e.toString();
+      }
       rethrow;
     } finally {
       loading = false;
