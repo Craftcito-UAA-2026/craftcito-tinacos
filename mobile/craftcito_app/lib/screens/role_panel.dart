@@ -255,6 +255,15 @@ class _RolePanelState extends State<RolePanel> {
                 Text(sales == null ? '—' : formatMxn(sales),
                   style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 12)),
               ]),
+              if (data?['descuentos_otorgados'] != null) ...[
+                const SizedBox(height: 6),
+                Wrap(spacing: 12, runSpacing: 4, children: [
+                  const Text('Descuentos otorgados', style: TextStyle(color: Color(0xFFCCE0E2), fontSize: 12)),
+                  Text('${formatMxn((data!['descuentos_otorgados'] as num).toDouble())} · '
+                      '${number(data['pedidos_con_descuento'])} pedidos',
+                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 12)),
+                ]),
+              ],
             ]);
           }),
         ],
@@ -561,6 +570,10 @@ class _RolePanelState extends State<RolePanel> {
                       Text("${(zone.value as Map)['productos']} productos  ·  ${(zone.value as Map)['pedidos']} pedidos",
                         style: const TextStyle(
                           color: muted, fontSize: 12)),
+                      if ((zone.value as Map)['descuentos_otorgados'] != null)
+                        Text('Descuentos: ${formatMxn(((zone.value as Map)['descuentos_otorgados'] as num).toDouble())}'
+                            ' en ${(zone.value as Map)['pedidos_con_descuento']} pedidos',
+                          style: const TextStyle(color: muted, fontSize: 12)),
                     ]),
                 ),
             ]),

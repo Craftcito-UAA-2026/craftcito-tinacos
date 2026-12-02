@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../design/design_system.dart';
 import '../design/money.dart';
+import '../design/price_tag.dart';
 import '../design/reduced_motion.dart';
 import '../design/reveal_on_scroll.dart';
 import '../models/product.dart';
@@ -48,6 +49,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
+    final c = context.craft;
     final width = MediaQuery.sizeOf(context).width;
     final columns = width >= 1200 ? 4 : width >= 850 ? 3
         : width >= 350 ? 2 : 1;
@@ -72,15 +74,15 @@ class _CatalogScreenState extends State<CatalogScreen> {
               SliverToBoxAdapter(
                 child: CatalogFilters(onResultsChanged: _showResults)),
               if (app.loading)
-                const SliverToBoxAdapter(
+                SliverToBoxAdapter(
                   child: LinearProgressIndicator(
-                    color: CraftPalette.copper)),
+                    color: c.action)),
               if (app.error != null)
                 SliverToBoxAdapter(
                   child: Padding(
                     padding: EdgeInsets.fromLTRB(edge, 10, edge, 0),
-                    child: Text(app.error!, style: const TextStyle(
-                      color: CraftPalette.copperDark)),
+                    child: Text(app.error!, style: TextStyle(
+                      color: c.actionText)),
                   ),
                 ),
               SliverToBoxAdapter(
@@ -99,7 +101,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
                               fontFamily: 'Barlow Condensed',
                               fontSize: width < 700 ? 29 : 36,
                               height: .97,
-                              color: CraftPalette.ink,
+                              color: c.text,
                               fontWeight: FontWeight.w800,
                             ),
                           ),
@@ -108,18 +110,18 @@ class _CatalogScreenState extends State<CatalogScreen> {
                             app.searchQuery.isNotEmpty
                                 ? 'Resultados para: ${app.searchQuery}'
                                 : 'Encuentra lo que necesitas para tu proyecto',
-                            style: const TextStyle(
-                              color: CraftPalette.quiet, fontSize: 12),
+                            style: TextStyle(
+                              color: c.quiet, fontSize: 12),
                           ),
                         ],
                       )),
                       IconButton(
                         tooltip: 'Actualizar productos',
                         onPressed: app.loading ? null : app.loadCatalog,
-                        icon: const Icon(Icons.refresh_rounded),
+                        icon: Icon(Icons.refresh_rounded),
                         style: IconButton.styleFrom(
-                          backgroundColor: CraftPalette.parchment,
-                          foregroundColor: CraftPalette.petroleum)),
+                          backgroundColor: c.soft,
+                          foregroundColor: c.actionText)),
                     ],
                   ),
                 ),
@@ -129,8 +131,8 @@ class _CatalogScreenState extends State<CatalogScreen> {
                   padding: const EdgeInsets.symmetric(vertical: 70),
                   child: Center(child: Column(
                     mainAxisSize: MainAxisSize.min, children: [
-                      const Icon(Icons.search_off_outlined,
-                        size: 48, color: CraftPalette.quiet),
+                      Icon(Icons.search_off_outlined,
+                        size: 48, color: c.quiet),
                       const SizedBox(height: 12),
                       Text(app.loading ? 'Cargando productos...'
                           : app.error != null ? 'No se pudo cargar el catálogo.'
@@ -196,19 +198,19 @@ class _CatalogScreenState extends State<CatalogScreen> {
                       OutlinedButton.icon(
                         onPressed: app.loading || app.currentPage <= 1
                             ? null : () => _page(app, app.currentPage - 1),
-                        icon: const Icon(Icons.chevron_left),
-                        label: const Text('Anterior'),
+                        icon: Icon(Icons.chevron_left),
+                        label: Text('Anterior'),
                       ),
                       Text('Página ${app.currentPage} de ${app.totalPages}',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontWeight: FontWeight.w800,
-                          color: CraftPalette.petroleum)),
+                          color: c.actionText)),
                       FilledButton.icon(
                         onPressed: app.loading ||
                                 app.currentPage >= app.totalPages
                             ? null : () => _page(app, app.currentPage + 1),
-                        icon: const Icon(Icons.chevron_right),
-                        label: const Text('Siguiente'),
+                        icon: Icon(Icons.chevron_right),
+                        label: Text('Siguiente'),
                       ),
                     ],
                   ),
@@ -267,11 +269,12 @@ class _FeaturedProduct extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
+    final c = context.craft;
     final canAdd = product.stock > (app.cart[product.id] ?? 0) &&
         (app.cart[product.id] ?? 0) < 20 && !app.offlineCache &&
         app.role != 'admin' && app.role != 'repartidor';
     return Material(
-      color: CraftPalette.parchment,
+      color: c.soft,
       borderRadius: BorderRadius.circular(22),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -283,9 +286,9 @@ class _FeaturedProduct extends StatelessWidget {
             decoration: BoxDecoration(
               gradient: LinearGradient(
                 colors: [
-                  CraftPalette.parchment,
-                  CraftPalette.parchment.withValues(alpha: .92),
-                  CraftPalette.parchment.withValues(alpha: .02),
+                  c.soft,
+                  c.soft.withValues(alpha: .92),
+                  c.soft.withValues(alpha: .02),
                 ],
                 stops: const [0, .52, 1],
               ),
@@ -296,32 +299,30 @@ class _FeaturedProduct extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(product.category.toUpperCase(),
-                  style: const TextStyle(color: CraftPalette.copperDark,
+                  style: TextStyle(color: c.actionText,
                     fontSize: 10, fontWeight: FontWeight.w900,
                     letterSpacing: 1.2)),
                 const SizedBox(height: 15),
                 Text(product.name,
                   maxLines: 3, overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontFamily: 'Barlow Condensed', fontSize: 32,
-                    height: 1.04, color: CraftPalette.ink,
+                    height: 1.04, color: c.text,
                     fontWeight: FontWeight.w800)),
                 const SizedBox(height: 8),
                 Text('SKU · ${product.sku}',
                   maxLines: 1, overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: CraftPalette.quiet, fontSize: 11)),
+                  style: TextStyle(
+                    color: c.quiet, fontSize: 11)),
                 const Spacer(),
-                Text(formatMxn(product.price),
-                  style: const TextStyle(fontFamily: 'Barlow Condensed',
-                    fontSize: 34, color: CraftPalette.petroleum,
-                    fontWeight: FontWeight.w800)),
+                PriceTag(price: product.price, finalPrice: product.finalPrice,
+                  discountPct: product.discountPct, size: 34),
                 const SizedBox(height: 9),
                 if (app.role != 'admin' && app.role != 'repartidor')
                   FilledButton.icon(
                     onPressed: canAdd ? () => app.addToCart(product) : null,
-                    icon: const Icon(Icons.add, size: 18),
-                    label: const Text('Añadir al carrito'),
+                    icon: Icon(Icons.add, size: 18),
+                    label: Text('Añadir al carrito'),
                   ),
               ],
             ),
@@ -340,8 +341,10 @@ class _MiniProduct extends StatelessWidget {
   final VoidCallback onOpen;
 
   @override
-  Widget build(BuildContext context) => Material(
-    color: CraftPalette.cream,
+  Widget build(BuildContext context) {
+    final c = context.craft;
+    return Material(
+    color: c.surface,
     borderRadius: BorderRadius.circular(19),
     clipBehavior: Clip.antiAlias,
     child: InkWell(
@@ -357,26 +360,25 @@ class _MiniProduct extends StatelessWidget {
             children: [
               Text(product.category.toUpperCase(),
                 maxLines: 1, overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: CraftPalette.copperDark,
+                style: TextStyle(
+                  color: c.actionText,
                   fontSize: 9, fontWeight: FontWeight.w900)),
               const SizedBox(height: 4),
               Text(product.name,
                 maxLines: 2, overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontFamily: 'Barlow Condensed',
-                  fontSize: 21, height: 1, color: CraftPalette.ink,
+                style: TextStyle(fontFamily: 'Barlow Condensed',
+                  fontSize: 21, height: 1, color: c.text,
                   fontWeight: FontWeight.w800)),
               const Spacer(),
-              Text(formatMxn(product.price),
-                style: const TextStyle(color: CraftPalette.petroleum,
-                  fontWeight: FontWeight.w900, fontSize: 14)),
+              PriceTag(price: product.price, finalPrice: product.finalPrice,
+                discountPct: product.discountPct, size: 16, showSavings: false),
               const SizedBox(height: 5),
-              const Row(children: [
+              Row(children: [
                 Text('Ver producto', style: TextStyle(
-                  color: CraftPalette.copperDark, fontSize: 11,
+                  color: c.actionText, fontSize: 11,
                   fontWeight: FontWeight.w700)),
                 SizedBox(width: 4),
-                Icon(Icons.arrow_forward, color: CraftPalette.copperDark,
+                Icon(Icons.arrow_forward, color: c.actionText,
                   size: 13),
               ]),
             ],
@@ -385,6 +387,7 @@ class _MiniProduct extends StatelessWidget {
       ]),
     ),
   );
+  }
 }
 
 class _ProductCard extends StatefulWidget {
@@ -401,6 +404,7 @@ class _ProductCardState extends State<_ProductCard> {
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
+    final c = context.craft;
     final p = widget.product;
     final qty = app.cart[p.id] ?? 0;
     final staff = app.role == 'admin' || app.role == 'repartidor';
@@ -417,14 +421,14 @@ class _ProductCardState extends State<_ProductCard> {
         transform: Matrix4.translationValues(
           0, !reduce && _hovered ? -4 : 0, 0),
         decoration: BoxDecoration(
-          color: CraftPalette.cream,
+          color: c.surface,
           borderRadius: BorderRadius.circular(6),
           border: Border.all(
-            color: _hovered ? CraftPalette.copper :
-                CraftPalette.line),
+            color: _hovered ? c.action :
+                c.line),
           boxShadow: _hovered ? [
             BoxShadow(
-              color: CraftPalette.petroleum.withValues(alpha: .12),
+              color: c.actionText.withValues(alpha: .12),
               blurRadius: 18,
               offset: const Offset(0, 7),
             ),
@@ -440,22 +444,25 @@ class _ProductCardState extends State<_ProductCard> {
                 InkWell(
                   onTap: () => showProductDetails(context, p),
                   child: ProductIdentity(product: p)),
+                if (p.hasDiscount)
+                  Positioned(top: 13, left: 13,
+                    child: DiscountBadge(pct: p.discountPct, compact: true)),
                 Positioned(top: 13, right: 13,
                   child: Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 9, vertical: 6),
                     decoration: BoxDecoration(
-                      color: CraftPalette.cream,
+                      color: c.surface,
                       borderRadius: BorderRadius.circular(10)),
                     child: Row(mainAxisSize: MainAxisSize.min, children: [
-                      Icon(Icons.circle, size: 8,
-                        color: p.stock > 0
-                            ? CraftPalette.petroleum
-                            : CraftPalette.copperDark),
+                      Icon(p.stock == 0 ? Icons.block_rounded
+                          : p.stock <= 5 ? Icons.warning_amber_rounded : Icons.check_circle_rounded,
+                        size: 12,
+                        color: p.stock == 0 ? c.stockOut : p.stock <= 5 ? c.stockLow : c.stockOk),
                       const SizedBox(width: 5),
-                      Text(p.stock > 0 ? 'En existencia' : 'Agotado',
-                        style: const TextStyle(
-                          color: CraftPalette.ink,
+                      Text(p.stock == 0 ? 'Agotado' : p.stock <= 5 ? 'Pocas piezas' : 'En existencia',
+                        style: TextStyle(
+                          color: c.text,
                           fontWeight: FontWeight.w800,
                           fontSize: 10)),
                     ]),
@@ -469,8 +476,8 @@ class _ProductCardState extends State<_ProductCard> {
                 children: [
                   Text(p.category.toUpperCase(),
                     maxLines: 1, overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: CraftPalette.copperDark,
+                    style: TextStyle(
+                      color: c.actionText,
                       fontSize: 10, letterSpacing: 0.8,
                       fontWeight: FontWeight.w900)),
                   const SizedBox(height: 7),
@@ -478,8 +485,8 @@ class _ProductCardState extends State<_ProductCard> {
                     onTap: () => showProductDetails(context, p),
                     child: Text(p.name,
                       maxLines: 2, overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: CraftPalette.ink,
+                      style: TextStyle(
+                        color: c.text,
                         fontFamily: 'Barlow Condensed',
                         fontSize: 19, height: 1.04,
                         fontWeight: FontWeight.w800)),
@@ -487,39 +494,35 @@ class _ProductCardState extends State<_ProductCard> {
                   const SizedBox(height: 7),
                   Text('SKU · ${p.sku}',
                     maxLines: 1, overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: CraftPalette.quiet, fontSize: 10)),
+                    style: TextStyle(
+                      color: c.quiet, fontSize: 10)),
                   const SizedBox(height: 14),
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      // Precio completo aun en tarjetas angostas (se reduce, nunca se corta).
                       SizedBox(width: double.infinity, child: FittedBox(
-                        alignment: Alignment.centerLeft,
-                        fit: BoxFit.scaleDown,
-                        child: Text(
-                        formatMxn(p.price),
-                        style: const TextStyle(
-                          fontFamily: 'Barlow Condensed',
-                          fontWeight: FontWeight.w800,
-                          fontSize: 21, color: CraftPalette.petroleum)))),
+                        alignment: Alignment.centerLeft, fit: BoxFit.scaleDown,
+                        child: PriceTag(price: p.price, finalPrice: p.finalPrice,
+                          discountPct: p.discountPct, size: 21, showSavings: false, showBadge: false))),
                       const SizedBox(height: 4),
                       Text('${p.stock} uds.',
-                        style: const TextStyle(
-                          fontSize: 10, color: CraftPalette.quiet)),
+                        style: TextStyle(
+                          fontSize: 10, color: c.quiet)),
                     ],
                   ),
                   const SizedBox(height: 13),
                   if (staff)
-                    const Text('Consulta de catálogo',
+                    Text('Consulta de catálogo',
                       style: TextStyle(
                         fontWeight: FontWeight.w700,
-                        color: CraftPalette.quiet, fontSize: 12))
+                        color: c.quiet, fontSize: 12))
                   else if (qty == 0)
                     SizedBox(width: double.infinity,
                       child: FilledButton.icon(
                         onPressed: enabled
                             ? () => app.addToCart(p) : null,
-                        icon: const Icon(Icons.add, size: 18),
+                        icon: Icon(Icons.add, size: 18),
                         label: Text(MediaQuery.sizeOf(context).width < 600
                           ? 'Añadir' : 'Añadir al carrito'),
                         style: FilledButton.styleFrom(
@@ -530,15 +533,15 @@ class _ProductCardState extends State<_ProductCard> {
                       IconButton.filledTonal(
                         tooltip: 'Quitar una unidad',
                         onPressed: () => app.removeFromCart(p.id),
-                        icon: const Icon(Icons.remove, size: 18)),
+                        icon: Icon(Icons.remove, size: 18)),
                       Expanded(child: Center(
                         child: Text('$qty en carrito',
-                          style: const TextStyle(fontSize: 11,
+                          style: TextStyle(fontSize: 11,
                             fontWeight: FontWeight.w800)))),
                       IconButton.filled(
                         tooltip: 'Añadir una unidad',
                         onPressed: enabled ? () => app.addToCart(p) : null,
-                        icon: const Icon(Icons.add, size: 18)),
+                        icon: Icon(Icons.add, size: 18)),
                     ]),
                 ],
               ),
