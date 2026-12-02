@@ -8,6 +8,8 @@ import uuid
 
 import pytest
 
+from app.catalogo_variantes import OBJETIVO
+
 pytestmark = pytest.mark.skipif(
     os.getenv("CRAFTCITO_TEST_DB") != "1",
     reason="Requiere el entorno PostgreSQL efímero de compose.test.yaml",
@@ -176,12 +178,14 @@ def test_reaplicar_no_restablece_existencias_vendidas(estado):
 def test_busqueda_y_filtros_del_catalogo(estado):
     client = estado["client"]
     filtro = client.get("/v1/products", params={"zona": "centro", "categoria": "Filtros de agua"}).json()
-    assert filtro["pagination"]["total"] == 4
+    assert filtro["pagination"]["total"] == OBJETIVO["Filtros de agua"]
     assert {p["categoria"] for p in filtro["products"]} == {"Filtros de agua"}
     assert all(p["imagen"].startswith("assets/productos/") for p in filtro["products"])
 
     marca = client.get("/v1/products", params={"zona": "centro", "q": "puragota"}).json()
-    assert {p["sku"] for p in marca["products"]} == {"FIL-SED10", "FIL-CAR10", "FIL-ENT", "FIL-RO5"}
+    todos = client.get("/v1/products", params={"zona": "centro", "q": "puragota", "page_size": 100}).json()
+    assert {"FIL-SED10", "FIL-CAR10", "FIL-ENT", "FIL-RO5"} <= {p["sku"] for p in todos["products"]}
+    assert all(p["marca"] == "PuraGota" for p in marca["products"])
 
     texto = client.get("/v1/products", params={"zona": "sur", "q": "presurizador"}).json()
     assert texto["pagination"]["total"] >= 2
@@ -194,7 +198,7 @@ def test_busqueda_y_filtros_del_catalogo(estado):
 
     categorias = {c["nombre"]: c["productos"] for c in
                   client.get("/v1/categories", params={"zona": "sur"}).json()["categories"]}
-    assert categorias["Presurizadores"] == 4 and categorias["Kits de instalación"] == 3
+    assert categorias == OBJETIVO
     ficha = next(p for p in client.get("/v1/products", params={"zona": "centro", "q": "FIL-RO5"})
                  .json()["products"])
     assert ficha["marca"] == "PuraGota" and ["Etapas", "5"] in ficha["especificaciones"]
