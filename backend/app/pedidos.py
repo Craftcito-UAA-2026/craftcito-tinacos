@@ -144,6 +144,8 @@ def _respuesta_repetida(zona: str, fila: dict) -> dict:
 def registrar_pedido(zona: str, sucursal_id: int, items: list[tuple[int, int]],
                      cliente_id: int, destino_nodo: int | None = None, *,
                      total_esperado: str | None = None, clave: str | None = None) -> dict:
+    """Confirma el pedido. La API pública exige ``total_esperado`` y ``clave`` (OrderInput); solo
+    el simulador interno, que no tiene vista previa ni reintentos, los omite."""
     _validar_items(items)
     esperado = None
     if total_esperado is not None:

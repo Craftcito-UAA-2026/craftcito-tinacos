@@ -29,13 +29,15 @@ class QuoteInput(BaseModel):
 
 
 class OrderInput(QuoteInput):
+    """Confirmación. ``total_esperado`` y ``clave_idempotencia`` son obligatorios: sin ellos no se
+    puede garantizar que el cliente acepta el precio vigente ni que un reintento no duplique."""
     # Esquina de entrega en el mapa simulado (0–48); opcional.
     destino_nodo: int | None = Field(default=None, ge=0, le=48)
     # Total que el cliente vio en la vista previa: solo se COMPARA con el que calcula la
     # API; si difiere, no se registra nada y se devuelve la cotización nueva.
-    total_esperado: str | None = Field(default=None, pattern=r"^\d{1,10}\.\d{2}$")
+    total_esperado: str = Field(pattern=r"^\d{1,10}\.\d{2}$")
     # Una clave por intento de compra: un reintento devuelve el mismo pedido.
-    clave_idempotencia: str | None = Field(default=None, pattern=r"^[A-Za-z0-9-]{16,64}$")
+    clave_idempotencia: str = Field(pattern=r"^[A-Za-z0-9-]{16,64}$")
 
 
 class PromotionInput(BaseModel):

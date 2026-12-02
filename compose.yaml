@@ -119,6 +119,8 @@ services:
       # el motor vive en memoria de este proceso.
       SIM_ACTIVO: ${SIM_ACTIVO:-1}
       SIM_FACTOR: ${SIM_FACTOR:-60}
+      # Cada cuántos segundos la API compara y alinea las promociones de las tres zonas (0 = no).
+      PROMOCIONES_REVISION_SEG: ${PROMOCIONES_REVISION_SEG:-60}
       TZ: America/Mexico_City   # hora del simulador y bitácoras en hora local
     depends_on:
       migraciones: {condition: service_completed_successfully}

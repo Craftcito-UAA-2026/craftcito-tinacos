@@ -7,21 +7,26 @@ promoción en las tres zonas (los id numéricos pueden diferir entre zonas).
 
 La administración escribe en las tres zonas con un commit coordinado: se preparan los
 cambios en las tres conexiones y solo si todas validan se confirman. Si alguna falla antes
-del commit, ninguna zona cambia.
+del commit, ninguna zona cambia. Si una cae entre dos confirmaciones, la diferencia la detecta
+y corrige ``app.alineacion_promociones``.
 """
 from __future__ import annotations
 
 import os
 import re
 from contextlib import ExitStack
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 
+import psycopg
 from psycopg import sql
 
 from app.config import ZONES
 from app.db import connect
 from app.precios import Promocion, validar_porcentaje
+
+# Serializa los guardados y la reconciliación (mismo orden de zonas en ambos).
+BLOQUEO = "craftcito_promociones"
 
 CODIGO_VALIDO = re.compile(r"^[a-z0-9][a-z0-9-]{2,40}$")
 
@@ -95,11 +100,12 @@ def migrar(cur) -> None:
                 sql.Identifier(usuario_app)))
     # Promoción inicial (solo si la categoría existe; no se reactiva si alguien la desactivó).
     inicial = PROMOCION_INICIAL
-    cur.execute("""INSERT INTO promociones(codigo,nombre,porcentaje,categoria_id,inicio,fin)
-                   SELECT %s,%s,%s,c.id,%s,%s FROM categorias c WHERE c.nombre=%s
+    # Versión fija (no now()): las tres zonas nacen con la misma.
+    cur.execute("""INSERT INTO promociones(codigo,nombre,porcentaje,categoria_id,inicio,fin,actualizado_en)
+                   SELECT %s,%s,%s,c.id,%s,%s,%s FROM categorias c WHERE c.nombre=%s
                    ON CONFLICT (codigo) DO NOTHING""",
                 (inicial["codigo"], inicial["nombre"], inicial["porcentaje"], inicial["inicio"],
-                 inicial["fin"], inicial["categoria"]))
+                 inicial["fin"], inicial["inicio"], inicial["categoria"]))
 
 
 def _fila_a_promocion(fila: dict) -> Promocion:
@@ -134,6 +140,18 @@ class PromocionError(Exception):
         self.status = status
 
 
+class PromocionParcialError(PromocionError):
+    """Unas zonas confirmaron y otras no: hay que reconciliar."""
+
+    def __init__(self, zonas: list[str]) -> None:
+        super().__init__(503, f"La promoción se guardó, pero falta aplicarla en {', '.join(zonas)}. "
+                              "Se completará sola en cuanto la zona responda.")
+
+
+def _confirmar(zona: str, conn) -> None:
+    conn.commit()
+
+
 def guardar(codigo: str, nombre: str, porcentaje: Decimal, inicio: datetime, fin: datetime,
             activa: bool, categoria: str | None, sku: str | None, crear: bool) -> dict:
     """Crea o actualiza una promoción en las tres zonas con commit coordinado."""
@@ -145,38 +163,52 @@ def guardar(codigo: str, nombre: str, porcentaje: Decimal, inicio: datetime, fin
     if (categoria is None) == (sku is None):
         raise PromocionError(422, "Indica una categoría o un SKU, no ambos")
     with ExitStack() as pila:
-        cursores = []
+        preparadas = []
+        anterior = datetime.min.replace(tzinfo=timezone.utc)
         for zona in ZONES:
             conn = pila.enter_context(connect(zona))
             cur = pila.enter_context(conn.cursor())
-            cur.execute("SELECT pg_advisory_xact_lock(hashtext('craftcito_promociones'))")
+            cur.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (BLOQUEO,))
             cur.execute("SELECT id FROM categorias WHERE nombre=%s", (categoria,)) if categoria else \
                 cur.execute("SELECT id FROM productos WHERE sku=%s", (sku,))
             objetivo = cur.fetchone()
             if not objetivo:
                 raise PromocionError(404, f"{'Categoría' if categoria else 'Producto'} inexistente en {zona}")
-            cat_id, prod_id = (objetivo["id"], None) if categoria else (None, objetivo["id"])
-            cur.execute("SELECT 1 FROM promociones WHERE codigo=%s FOR UPDATE", (codigo,))
-            existe = cur.fetchone() is not None
-            if crear and existe:
+            cur.execute("SELECT actualizado_en FROM promociones WHERE codigo=%s FOR UPDATE", (codigo,))
+            existente = cur.fetchone()
+            if crear and existente:
                 raise PromocionError(409, "Ya existe una promoción con ese código")
-            if not crear and not existe:
+            if not crear and not existente:
                 raise PromocionError(404, "Promoción inexistente")
+            if existente:
+                anterior = max(anterior, existente["actualizado_en"])
+            preparadas.append((zona, conn, cur, objetivo["id"]))
+        # La misma versión en las tres zonas, siempre mayor que la anterior aunque el reloj retroceda.
+        version = max(datetime.now(timezone.utc), anterior + timedelta(microseconds=1))
+        for _, _, cur, objetivo_id in preparadas:
+            cat_id, prod_id = (objetivo_id, None) if categoria else (None, objetivo_id)
             if crear:
                 cur.execute("""INSERT INTO promociones(codigo,nombre,porcentaje,categoria_id,producto_id,
-                                                       inicio,fin,activa)
-                               VALUES (%s,%s,%s,%s,%s,%s,%s,%s)""",
-                            (codigo, nombre, porcentaje, cat_id, prod_id, inicio, fin, activa))
+                                                       inicio,fin,activa,actualizado_en)
+                               VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)""",
+                            (codigo, nombre, porcentaje, cat_id, prod_id, inicio, fin, activa, version))
             else:
                 cur.execute("""UPDATE promociones SET nombre=%s, porcentaje=%s, categoria_id=%s,
-                                      producto_id=%s, inicio=%s, fin=%s, activa=%s, actualizado_en=now()
+                                      producto_id=%s, inicio=%s, fin=%s, activa=%s, actualizado_en=%s
                                WHERE codigo=%s""",
-                            (nombre, porcentaje, cat_id, prod_id, inicio, fin, activa, codigo))
-            cursores.append((conn, cur))
+                            (nombre, porcentaje, cat_id, prod_id, inicio, fin, activa, version, codigo))
         # Todas las zonas validaron: se confirma. Si una excepción ocurrió antes, ExitStack
         # cierra las conexiones y psycopg revierte cada transacción abierta.
-        for conn, _ in cursores:
-            conn.commit()
+        fallidas = []
+        for zona, conn, _, _ in preparadas:
+            try:
+                _confirmar(zona, conn)
+            except psycopg.Error:
+                fallidas.append(zona)
+        if len(fallidas) == len(ZONES):
+            raise PromocionError(503, "No se pudo guardar la promoción; ninguna zona cambió")
+        if fallidas:
+            raise PromocionParcialError(fallidas)
     return next(p for p in listar("centro") if p["codigo"] == codigo)
 
 

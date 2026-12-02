@@ -998,6 +998,12 @@
               }
             }
           },
+          "409": {
+            "description": "Cambió el precio o no hay existencias"
+          },
+          "426": {
+            "description": "App anterior sin total_esperado o clave_idempotencia"
+          },
           "422": {
             "description": "Validation Error",
             "content": {
@@ -1395,6 +1401,28 @@
         ]
       }
     },
+    "/v1/admin/promotions/reconciliar": {
+      "post": {
+        "summary": "Reconcile Promotions",
+        "description": "Copia la versión vigente de cada promoción a las zonas atrasadas (también ocurre solo).",
+        "operationId": "reconcile_promotions_v1_admin_promotions_reconciliar_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/v1/admin/promotions/{codigo}": {
       "put": {
         "summary": "Update Promotion",
@@ -1756,27 +1784,13 @@
             "title": "Destino Nodo"
           },
           "total_esperado": {
-            "anyOf": [
-              {
-                "type": "string",
-                "pattern": "^\\d{1,10}\\.\\d{2}$"
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "type": "string",
+            "pattern": "^\\d{1,10}\\.\\d{2}$",
             "title": "Total Esperado"
           },
           "clave_idempotencia": {
-            "anyOf": [
-              {
-                "type": "string",
-                "pattern": "^[A-Za-z0-9-]{16,64}$"
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "type": "string",
+            "pattern": "^[A-Za-z0-9-]{16,64}$",
             "title": "Clave Idempotencia"
           }
         },
@@ -1785,9 +1799,12 @@
         "required": [
           "zona",
           "sucursal_id",
-          "items"
+          "items",
+          "total_esperado",
+          "clave_idempotencia"
         ],
-        "title": "OrderInput"
+        "title": "OrderInput",
+        "description": "Confirmación. ``total_esperado`` y ``clave_idempotencia`` son obligatorios: sin ellos no se\npuede garantizar que el cliente acepta el precio vigente ni que un reintento no duplique."
       },
       "PromotionInput": {
         "properties": {

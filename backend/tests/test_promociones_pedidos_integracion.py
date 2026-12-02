@@ -11,6 +11,8 @@ from decimal import Decimal
 
 import pytest
 
+from tests.ayudas import comprar
+
 pytestmark = pytest.mark.skipif(
     os.getenv("CRAFTCITO_TEST_DB") != "1",
     reason="Requiere el entorno PostgreSQL efímero de compose.test.yaml",
@@ -185,13 +187,33 @@ def test_cotizacion_calcula_en_api_y_no_escribe_nada(entorno):
 def test_manipulacion_de_precios_rechazada(entorno, cuerpo):
     c = entorno["client"]
     assert c.post("/v1/orders/quote", headers=entorno["cliente"], json=cuerpo).status_code == 422
-    assert c.post("/v1/orders", headers=entorno["cliente"], json=cuerpo).status_code == 422
+    confirmacion = {**cuerpo, "total_esperado": "1.00", "clave_idempotencia": str(uuid.uuid4())}
+    assert c.post("/v1/orders", headers=entorno["cliente"], json=confirmacion).status_code == 422
 
 
 def test_total_esperado_con_formato_invalido(entorno):
-    r = entorno["client"].post("/v1/orders", headers=entorno["cliente"], json={
-        "zona": "centro", "sucursal_id": 1, "items": _items(("TIN-450", 1)), "total_esperado": "-5"})
-    assert r.status_code == 422
+    base = {"zona": "centro", "sucursal_id": 1, "items": _items(("TIN-450", 1)),
+            "total_esperado": "1649.00", "clave_idempotencia": str(uuid.uuid4())}
+    for cambio in ({"total_esperado": "-5"}, {"total_esperado": None}, {"clave_idempotencia": ""},
+                   {"clave_idempotencia": "corta"}, {"clave_idempotencia": None}):
+        r = entorno["client"].post("/v1/orders", headers=entorno["cliente"], json={**base, **cambio})
+        assert r.status_code == 422, cambio
+
+
+@pytest.mark.parametrize("enviados", [(), ("total_esperado",), ("clave_idempotencia",)])
+def test_app_anterior_no_puede_confirmar_sin_vista_previa(entorno, enviados):
+    """Sin los dos campos no se registra nada; el texto lo muestran las versiones anteriores."""
+    q = _cotizar(entorno, ("TIN-450", 1))
+    valores = {"total_esperado": q["total"], "clave_idempotencia": str(uuid.uuid4())}
+    antes = _conteos()
+    cuerpo = {"zona": "centro", "sucursal_id": 1, "items": _items(("TIN-450", 1)),
+              **{k: valores[k] for k in enviados}}
+    r = entorno["client"].post("/v1/orders", headers=entorno["cliente"], json=cuerpo)
+    assert r.status_code == 426
+    assert isinstance(r.json()["detail"], str) and "Actualiza" in r.json()["detail"]
+    assert _conteos() == antes
+    # El rol se comprueba antes que los campos.
+    assert entorno["client"].post("/v1/orders", headers=entorno["admin"], json=cuerpo).status_code == 403
 
 
 def test_cotizacion_requiere_cuenta_cliente(entorno):
@@ -241,7 +263,8 @@ def test_confirmacion_guarda_precio_historico_y_evento(entorno):
 def test_idempotencia_un_reintento_no_duplica(entorno):
     c = entorno["client"]
     clave = str(uuid.uuid4())
-    cuerpo = {"zona": "centro", "sucursal_id": 1, "items": _items(("PRE-24", 1)), "clave_idempotencia": clave}
+    cuerpo = {"zona": "centro", "sucursal_id": 1, "items": _items(("PRE-24", 1)), "clave_idempotencia": clave,
+              "total_esperado": _cotizar(entorno, ("PRE-24", 1))["total"]}
     antes, stock = _conteos(), _stock("PRE-24")
     primero = c.post("/v1/orders", headers=entorno["cliente"], json=cuerpo)
     segundo = c.post("/v1/orders", headers=entorno["cliente"], json=cuerpo)
@@ -305,7 +328,7 @@ def test_stock_insuficiente_no_registra_y_lo_informa(entorno):
     c = entorno["client"]
     _poner_stock("TIN-600", 1)
     antes = _conteos()
-    r = c.post("/v1/orders", headers=entorno["cliente"], json={
+    r = comprar(c, entorno["cliente"], {
         "zona": "centro", "sucursal_id": 1, "items": _items(("TIN-600", 2))})
     assert r.status_code == 409
     assert r.json()["detail"]["codigo"] == "stock_insuficiente"

@@ -65,6 +65,14 @@ def test_preflight_de_origen_ajeno_se_rechaza(cliente):
     assert "access-control-allow-origin" not in r.headers
 
 
+@pytest.mark.parametrize("metodo", ["PUT", "PATCH"])
+def test_preflight_de_edicion_de_promociones(cliente, metodo):
+    r = cliente.options("/v1/admin/promotions/bombas-10", headers={
+        "Origin": ORIGEN_PERMITIDO, "Access-Control-Request-Method": metodo,
+        "Access-Control-Request-Headers": "authorization,content-type"})
+    assert r.status_code == 200 and metodo in r.headers["access-control-allow-methods"]
+
+
 def test_metodo_no_permitido_en_preflight(cliente):
     r = cliente.options("/v1/orders", headers={
         "Origin": ORIGEN_PERMITIDO, "Access-Control-Request-Method": "DELETE"})

@@ -81,9 +81,9 @@ modo = sys.argv[3]  # exacto: nombres de variables exactos | secretos: solo valo
 PG = {"DB_NORTE_HOST", "DB_CENTRO_HOST", "DB_SUR_HOST", "DB_PORT", "DB_USER", "DB_PASSWORD", "ENTORNO"}
 NOMBRES = {
     "api": PG | {"JWT_SECRET", "EVIDENCE_KEY", "CORS_ORIGINS", "LIMITE_LOGIN_POR_MINUTO",
-                 "LIMITE_FALLOS_CUENTA", "SIM_ACTIVO", "SIM_FACTOR", "TZ"},
+                 "LIMITE_FALLOS_CUENTA", "SIM_ACTIVO", "SIM_FACTOR", "PROMOCIONES_REVISION_SEG", "TZ"},
     "mongo_worker": PG | {"MONGO_HOST", "MONGO_USER", "MONGO_PASSWORD", "MONGO_DB"},
-    "migraciones": PG | {"ADMIN_EMAIL", "ADMIN_PASSWORD"},
+    "migraciones": PG | {"ADMIN_EMAIL", "ADMIN_PASSWORD", "DB_APP_USER"},   # DB_APP_USER: solo el nombre
 }
 PERMITIDOS = {
     "api": {"DB_APP_PASSWORD", "JWT_SECRET", "EVIDENCE_KEY"},
@@ -226,6 +226,12 @@ conteos() { for z in norte centro sur; do sql $z "SELECT (SELECT count(*) FROM u
 antes=$(conteos)
 dc run --rm --no-deps -T migraciones >"$TMP/mig.log" 2>&1 && [ "$(conteos)" = "$antes" ] && ok "migraciones y semilla repetidas: salida 0 y mismos datos" || { mal "migraciones repetidas"; tail -5 "$TMP/mig.log"; }
 dc run --rm --no-deps -T migraciones python -m scripts.catalogo_demo --apply >"$TMP/cat.log" 2>&1 && ok "carga del catálogo desde el contenedor administrativo" || { mal "catálogo"; tail -5 "$TMP/cat.log"; }
+r=$(dc exec -T api python -c 'import urllib.request as u;print(u.urlopen("http://127.0.0.1:8000/v1/promotions?zona=sur").read().decode())' 2>&1)
+grep -q '"bombas-10"' <<<"$r" && ok "la API lee las promociones que creó la tarea administrativa (permisos otorgados)" || mal "promociones desde la API: $r"
+alinear() { dc exec -T api python -m scripts.promociones_alineacion "$@" >"$TMP/alin.log" 2>&1; }
+alinear && ok "promociones alineadas en las tres zonas, con la cuenta de la API" || { mal "alineación"; tail -5 "$TMP/alin.log"; }
+sql sur "UPDATE promociones SET porcentaje=5, actualizado_en='2020-01-01' WHERE codigo='bombas-10'" >/dev/null
+alinear --apply; [ "$(sql sur "SELECT porcentaje FROM promociones WHERE codigo='bombas-10'")" = 10.00 ] && ok "una zona atrasada se corrige desde las demás" || { mal "reconciliación"; tail -5 "$TMP/alin.log"; }
 dc exec -T api python -m scripts.analyze_system --output outputs/prueba >"$TMP/ana.log" 2>&1 && grep -q "Cuatro gráficas" "$TMP/ana.log" && ok "análisis de datos con la cuenta de la API (solo lectura)" || { mal "análisis"; tail -5 "$TMP/ana.log"; }
 (export MONGO_USER MONGO_PASSWORD; MONGO_USER=$(valor MONGO_USER); MONGO_PASSWORD=$(valor MONGO_PASSWORD)
  dc run --rm --no-deps -T -e MONGO_HOST=mongo -e MONGO_USER -e MONGO_PASSWORD migraciones python -m scripts.analyze_system --mongo) >"$TMP/ana.log" 2>&1

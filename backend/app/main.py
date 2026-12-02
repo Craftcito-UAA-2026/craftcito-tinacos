@@ -6,7 +6,10 @@ from pathlib import Path
 
 import psycopg
 from fastapi import Depends, FastAPI, File, HTTPException, Query, Request, UploadFile
+from fastapi.exception_handlers import request_validation_exception_handler
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from app.auth import (
     current_user, hash_password, issue_token, require_admin, require_staff, verify_password,
@@ -17,6 +20,7 @@ from app.config import ZONES, cors_origins, en_produccion
 from app.db import connect
 from app.domain import PedidoInvalidoError
 from app.limite import cuenta_bloqueada, fallos_por_cuenta, proteger_autenticacion
+from app import alineacion_promociones as alineacion
 from app import promociones as promos
 from app.pedidos import PedidoError, cancelar_pedido, cotizar_pedido, registrar_pedido
 from app.precios import PrecioInvalidoError, dinero
@@ -32,7 +36,12 @@ from app.simulacion import rutas as simulador
 @asynccontextmanager
 async def ciclo_de_vida(_app):
     simulador.iniciar()   # solo si SIM_ACTIVO=1
+    vigilante = alineacion.vigilante_del_entorno()   # solo si PROMOCIONES_REVISION_SEG > 0
+    if vigilante:
+        vigilante.iniciar()
     yield
+    if vigilante:
+        vigilante.detener()
     simulador.detener()
 
 
@@ -46,7 +55,8 @@ app = FastAPI(
     **_docs,
 )
 app.add_middleware(CORSMiddleware, allow_origins=cors_origins(), allow_credentials=False,
-                   allow_methods=["GET", "POST"], allow_headers=["Authorization", "Content-Type"])
+                   # PUT y PATCH: edición y activación de promociones desde la web de administración.
+                   allow_methods=["GET", "POST", "PUT", "PATCH"], allow_headers=["Authorization", "Content-Type"])
 
 
 @app.middleware("http")
@@ -231,15 +241,31 @@ def _error_pedido(exc: PedidoError) -> HTTPException:
     return HTTPException(exc.status, str(exc))
 
 
-def _solo_clientes(user: dict) -> None:
+def solo_cliente(user: dict = Depends(current_user)) -> dict:
     if user["rol"] != "cliente":
         raise HTTPException(403, "Solo las cuentas cliente pueden comprar")
+    return user
+
+
+CAMPOS_CONFIRMACION = {"total_esperado", "clave_idempotencia"}
+
+
+@app.exception_handler(RequestValidationError)
+async def validacion(request: Request, exc: RequestValidationError):
+    """Las versiones anteriores de la app confirman sin vista previa. No se les acepta el pedido,
+    pero reciben un texto que ya saben mostrar en lugar de la lista de errores de validación."""
+    errores = exc.errors()
+    if request.scope.get("endpoint") is create_order and all(
+            e["type"] == "missing" and e["loc"][-1] in CAMPOS_CONFIRMACION for e in errores):
+        return JSONResponse(status_code=426, content={
+            "detail": "Actualiza Craftcito para confirmar tu pedido (en la web, recarga la página). "
+                      "No se registró nada y tu carrito se conserva."})
+    return await request_validation_exception_handler(request, exc)
 
 
 @app.post("/v1/orders/quote")
-def quote_order(body: QuoteInput, user: dict = Depends(current_user)):
+def quote_order(body: QuoteInput, user: dict = Depends(solo_cliente)):
     """Vista previa del pedido calculada por la API. No crea pedidos ni toca inventario."""
-    _solo_clientes(user)
     try:
         return cotizar_pedido(body.zona, body.sucursal_id,
                               [(x.producto_id, x.cantidad) for x in body.items])
@@ -249,9 +275,10 @@ def quote_order(body: QuoteInput, user: dict = Depends(current_user)):
         raise HTTPException(422, str(exc)) from None
 
 
-@app.post("/v1/orders", status_code=201)
-def create_order(body: OrderInput, user: dict = Depends(current_user)):
-    _solo_clientes(user)
+@app.post("/v1/orders", status_code=201,
+          responses={409: {"description": "Cambió el precio o no hay existencias"},
+                     426: {"description": "App anterior sin total_esperado o clave_idempotencia"}})
+def create_order(body: OrderInput, user: dict = Depends(solo_cliente)):
     # Zona, sucursal, precios y descuentos se calculan en la BD/API: nada de lo enviado
     # por el cliente es autoridad (solo producto, cantidad y el total que vio, para comparar).
     try:
@@ -462,13 +489,33 @@ def metrics(user: dict = Depends(require_staff)):
 # --------------------------------------------------------------- promociones (RBAC)
 @app.get("/v1/admin/promotions")
 def admin_promotions(user: dict = Depends(require_admin)):
-    return {"promotions": promos.listar("centro")}
+    return {"promotions": promos.listar("centro"), "alineacion": alineacion.revisar(aplicar=False)}
+
+
+@app.post("/v1/admin/promotions/reconciliar")
+def reconcile_promotions(user: dict = Depends(require_admin)):
+    """Copia la versión vigente de cada promoción a las zonas atrasadas (también ocurre solo)."""
+    resultado = alineacion.revisar(aplicar=True)
+    registrar("promociones_reconciliacion_manual", usuario_id=user["id"],
+              corregidas=resultado["corregidas"], alineadas=resultado["alineadas"])
+    return resultado
+
+
+def _completar_parcial(codigo: str, exc: promos.PromocionParcialError) -> dict:
+    """Una zona no confirmó: se intenta alinear de inmediato; si sigue caída, queda al vigilante."""
+    registrar("promocion_parcial", codigo=codigo, detalle=str(exc))
+    if not alineacion.revisar(aplicar=True)["alineadas"]:
+        raise exc
+    return next(p for p in promos.listar("centro") if p["codigo"] == codigo)
 
 
 def _guardar_promocion(body: PromotionInput, user: dict, crear: bool) -> dict:
     try:
-        promo = promos.guardar(body.codigo, body.nombre.strip(), body.porcentaje, body.inicio, body.fin,
-                               body.activa, body.categoria, body.sku, crear=crear)
+        try:
+            promo = promos.guardar(body.codigo, body.nombre.strip(), body.porcentaje, body.inicio, body.fin,
+                                   body.activa, body.categoria, body.sku, crear=crear)
+        except promos.PromocionParcialError as exc:
+            promo = _completar_parcial(body.codigo, exc)
     except promos.PromocionError as exc:
         raise HTTPException(exc.status, str(exc)) from None
     except PrecioInvalidoError as exc:
@@ -494,7 +541,11 @@ def update_promotion(codigo: str, body: PromotionInput, user: dict = Depends(req
 @app.patch("/v1/admin/promotions/{codigo}")
 def toggle_promotion(codigo: str, body: PromotionStateInput, user: dict = Depends(require_admin)):
     try:
-        promo = promos.cambiar_estado(codigo, body.activa)
+        alineacion.revisar(aplicar=True)   # se cambia el estado sobre la versión vigente
+        try:
+            promo = promos.cambiar_estado(codigo, body.activa)
+        except promos.PromocionParcialError as exc:
+            promo = _completar_parcial(codigo, exc)
     except promos.PromocionError as exc:
         raise HTTPException(exc.status, str(exc)) from None
     registrar("promocion_activada" if body.activa else "promocion_desactivada",
