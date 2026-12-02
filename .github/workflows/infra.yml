@@ -44,9 +44,10 @@ jobs:
           PY
       - name: ShellCheck de scripts de operación
         run: |
-          shellcheck -S warning scripts/respaldo_produccion.sh scripts/probar_restauracion.sh \
-            scripts/actualizar_produccion.sh scripts/validar_gateway.sh \
-            infra/certbot/*.sh infra/replicacion_remota/primario.sh
+          shellcheck -x -S warning scripts/lib_docker.sh scripts/respaldo_produccion.sh scripts/probar_restauracion.sh             scripts/actualizar_produccion.sh scripts/validar_gateway.sh             infra/certbot/*.sh infra/replicacion_remota/primario.sh             tests/infra/docker_falso.sh tests/infra/test_scripts_operacion.sh
+      - name: Pruebas de éxito y fallo de respaldo, restauración y actualización
+        # Docker simulado para el respaldo; PostgreSQL 16 y MongoDB 7 reales (sin red) para la restauración.
+        run: bash tests/infra/test_scripts_operacion.sh
       - name: Búsqueda de secretos (gitleaks, historial completo)
         run: |
           # Mismo UID que el checkout: si no, git rechaza el repo ("dubious ownership").
