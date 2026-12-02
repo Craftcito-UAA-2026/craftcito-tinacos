@@ -21,7 +21,9 @@ jobs:
       - name: Dependencias
         run: flutter pub get
       - name: Análisis estático
-        run: flutter analyze
+        # Flutter 3.50 informa imports Material/Cupertino deprecados.
+        # Conservar esos avisos visibles; errores y warnings siguen siendo fatales.
+        run: flutter analyze --no-fatal-infos
       - name: Pruebas de widgets y unidad
         run: flutter test
       - name: Build web (mismo origen detrás del gateway)

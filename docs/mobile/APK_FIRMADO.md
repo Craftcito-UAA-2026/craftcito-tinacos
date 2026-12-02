@@ -55,6 +55,8 @@ El workflow parte sin `key.properties`, compila debug, crea un keystore temporal
 
 Se usa Flutter 3.50.1, la versión del entorno de Salvador. Los resultados de una ejecución real de GitHub Actions deben revisarse antes de declarar completado CI.
 
+El primer intento de CI falló en análisis por 44 avisos informativos `deprecated_member_use` de los imports de Material/Cupertino del SDK, sin errores ni warnings en ese log. Se usa `flutter analyze --no-fatal-infos`: los avisos siguen mostrándose y los errores y warnings mantienen el fallo de CI. La migración de esas bibliotecas queda como mantenimiento separado del firmado de APK. El cambio requiere comprobar una nueva ejecución de Actions.
+
 ## Estado de esta actualización
 
 - [x] Reutilizar la configuración local de la llave existente, ignorada por Git.
