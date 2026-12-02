@@ -15,10 +15,16 @@ jobs:
         with: {fetch-depth: 0}
       - name: Compose local y de producción (valores ficticios)
         run: |
-          printf 'DB_USER=u\nDB_PASSWORD=p\nMONGO_USER=m\nMONGO_PASSWORD=mp\nDOMINIO=ejemplo.test\nCORS_ORIGINS=https://ejemplo.vercel.app\n' > /tmp/env.ficticio
+          printf 'DB_USER=u\nDB_PASSWORD=p\nMONGO_USER=m\nMONGO_PASSWORD=mp\nDOMINIO=ejemplo.test\nCORS_ORIGINS=https://ejemplo.vercel.app\nDB_APP_USER=api_ficticia\nDB_WORKER_USER=worker_ficticio\nMONGO_WORKER_USER=worker_ficticio\n' > /tmp/env.ficticio
           touch .env   # env_file: [.env] debe existir; queda vacío
           docker compose --env-file /tmp/env.ficticio -f compose.yaml config -q
           docker compose --env-file /tmp/env.ficticio -f compose.yaml -f compose.produccion.yaml config > /tmp/efectivo.yaml
+          # Mínimo privilegio obligatorio: sin la cuenta del worker, producción no debe validar.
+          grep -v '^DB_WORKER_USER=' /tmp/env.ficticio > /tmp/env.sin_worker
+          if docker compose --env-file /tmp/env.sin_worker -f compose.yaml -f compose.produccion.yaml config -q 2>/dev/null; then
+            echo "ERROR: producción aceptaría el worker sin su cuenta de servicio"; exit 1
+          fi
+          echo "OK: sin DB_WORKER_USER la configuración de producción se rechaza"
           n=$(grep -c 'restart: unless-stopped' /tmp/efectivo.yaml)
           echo "Servicios con restart: unless-stopped = $n"; test "$n" = 7
           # En producción solo el gateway publica puertos (80 y 443).
