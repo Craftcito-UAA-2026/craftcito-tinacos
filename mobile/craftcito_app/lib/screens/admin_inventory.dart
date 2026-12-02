@@ -51,7 +51,7 @@ class _AdminInventoryState extends State<AdminInventory> {
   Widget build(BuildContext context) {
     if (context.watch<AppState>().role != 'admin') return const Center(child: Text('Acceso restringido.'));
     return ListView(padding: const EdgeInsets.all(20), children: [
-      const Text('Inventario por zona', style: TextStyle(fontSize: 30, fontWeight: FontWeight.w900, color: Color(0xFF001933))),
+      const Text('Inventario por zona', style: TextStyle(fontSize: 30, fontWeight: FontWeight.w900, color: Color(0xFF0B2E3A))),
       const SizedBox(height: 5),
       const Text('Consulta existencias y precios del catálogo.', style: TextStyle(color: Color(0xFF526B7C))),
       const SizedBox(height: 18),

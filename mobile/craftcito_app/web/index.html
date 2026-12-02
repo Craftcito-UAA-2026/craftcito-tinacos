@@ -1,46 +1,51 @@
 <!DOCTYPE html>
-<html>
+<html lang="es">
 <head>
   <!--
-    If you are serving your web app in a path other than the root, change the
-    href value below to reflect the base path you are serving from.
-
-    The path provided below has to start and end with a slash "/" in order for
-    it to work correctly.
-
-    For more details:
-    * https://developer.mozilla.org/en-US/docs/Web/HTML/Element/base
-
-    This is a placeholder for base href that will be replaced by the value of
-    the `--base-href` argument provided to `flutter build`.
+    `--base-href` de `flutter build` reemplaza este valor.
+    Debe empezar y terminar con "/".
   -->
   <base href="$FLUTTER_BASE_HREF">
 
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
-  <meta name="description" content="Craftcito: materiales hidráulicos con entrega por zona.">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Craftcito: tinacos, tuberías y bombas con entrega por zona.">
+  <meta name="theme-color" content="#0B2E3A">
 
-  <!-- iOS meta tags & icons -->
+  <!-- iOS -->
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <meta name="apple-mobile-web-app-title" content="Craftcito">
   <link rel="apple-touch-icon" href="icons/Icon-192.png">
 
-  <!-- Favicon -->
   <link rel="icon" type="image/png" href="favicon.png"/>
+  <link rel="icon" type="image/svg+xml" href="logo.svg"/>
 
-  <title>Craftcito · Materiales hidráulicos</title>
+  <title>Craftcito · Todo para el agua</title>
   <link rel="manifest" href="manifest.json">
+
+  <!-- Estilos de la pantalla de entrada en hoja propia: la CSP no necesita
+       'unsafe-inline' para ellos (hallazgo ZAP 10055). -->
+  <link rel="stylesheet" href="splash.css">
 </head>
 <body>
-  <!--
-    You can customize the "flutter_bootstrap.js" script.
-    This is useful to provide a custom configuration to the Flutter loader
-    or to give the user feedback during the initialization process.
+  <div id="splash" role="status" aria-label="Cargando Craftcito">
+    <div class="escena">
+      <div class="onda"></div>
+      <div class="onda dos"></div>
+      <svg class="gota" viewBox="0 0 34 46" aria-hidden="true">
+        <path d="M17 0 C17 0 0 20 0 29 A17 17 0 0 0 34 29 C34 20 17 0 17 0 Z" fill="#7CF0D6"/>
+      </svg>
+      <img class="logo" src="logo.svg" alt="Logo de Craftcito">
+    </div>
+    <div class="marca" aria-hidden="true"></div>
+    <div class="lema">TODO PARA EL AGUA</div>
+    <div class="barra"></div>
+  </div>
 
-    For more details:
-    * https://docs.flutter.dev/platform-integration/web/initialization
-  -->
+  <!-- Sin scripts en línea: la CSP del gateway solo permite scripts propios. -->
+  <script src="splash.js"></script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>

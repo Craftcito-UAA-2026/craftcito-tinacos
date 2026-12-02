@@ -1,7 +1,7 @@
 name: Flutter CI - Craftcito
 on:
   push:
-    branches: [main, 'feature/**', 'fix/**', 'docs/**', 'test/**']
+    branches: [main, 'feature/**', 'fix/**', 'docs/**', 'test/**', 'build/**']
   pull_request:
     branches: [main]
 jobs:
@@ -15,7 +15,7 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
-          flutter-version: '3.47.0'
+          flutter-version: '3.50.1'
       - name: SQLite para pruebas de persistencia local (sqflite_common_ffi)
         run: sudo apt-get update -qq && sudo apt-get install -y -qq libsqlite3-dev
       - name: Dependencias
@@ -40,11 +40,47 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
-          flutter-version: '3.47.0'
+          flutter-version: '3.50.1'
       - run: flutter pub get
-      - name: APK release
+      - name: Compilar debug sin key.properties privado
+        run: |
+          test ! -e android/key.properties
+          flutter build apk --debug --dart-define=API_BASE_URL=http://localhost:8000
+      - name: Crear firma temporal exclusiva para CI
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          export CRAFTCITO_CI_KEY_PASSWORD="$(openssl rand -hex 32)"
+          echo "::add-mask::$CRAFTCITO_CI_KEY_PASSWORD"
+          keytool -genkeypair -noprompt \
+            -keystore "$RUNNER_TEMP/craftcito-ci.jks" -storetype JKS \
+            -alias craftcito-ci -keyalg RSA -keysize 2048 -validity 2 \
+            -dname "CN=Craftcito CI ONLY, O=Pruebas, C=MX" \
+            -storepass:env CRAFTCITO_CI_KEY_PASSWORD \
+            -keypass:env CRAFTCITO_CI_KEY_PASSWORD
+          printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=craftcito-ci\nkeyPassword=%s\n' \
+            "$RUNNER_TEMP/craftcito-ci.jks" "$CRAFTCITO_CI_KEY_PASSWORD" \
+            "$CRAFTCITO_CI_KEY_PASSWORD" > android/key.properties
+      - name: APK release con certificado de pruebas CI
         run: flutter build apk --release --dart-define=API_BASE_URL=http://localhost:8000
+      - name: Verificar firma del APK de pruebas
+        shell: bash
+        run: |
+          set -euo pipefail
+          apksigner_path="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)"
+          test -n "$apksigner_path"
+          "$apksigner_path" verify --verbose --print-certs \
+            build/app/outputs/flutter-apk/app-release.apk \
+            | tee build/app/outputs/flutter-apk/firma-ci.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: craftcito-apk
-          path: mobile/craftcito_app/build/app/outputs/flutter-apk/app-release.apk
+          name: craftcito-apk-pruebas-ci
+          path: |
+            mobile/craftcito_app/build/app/outputs/flutter-apk/app-release.apk
+            mobile/craftcito_app/build/app/outputs/flutter-apk/firma-ci.txt
+      - name: Eliminar firma temporal
+        if: always()
+        shell: bash
+        run: |
+          rm -f android/key.properties "$RUNNER_TEMP/craftcito-ci.jks"

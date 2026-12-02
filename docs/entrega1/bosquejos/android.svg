@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 560" font-family="Segoe UI, Arial, sans-serif" font-size="12">
+  <rect width="900" height="560" fill="#F4F8F8"/>
+  <text x="20" y="30" font-size="18" font-weight="bold" fill="#102F3F">Craftcito · Android (teléfono, vertical)</text>
+  <text x="20" y="48" fill="#555">Navegación inferior · tarjetas a una columna · cámara nativa para evidencia</text>
+
+  <!-- Pantalla 1: catálogo -->
+  <g transform="translate(20,65)">
+    <rect width="260" height="470" rx="22" fill="#fff" stroke="#102F3F" stroke-width="2"/>
+    <rect x="10" y="12" width="240" height="40" rx="8" fill="#102F3F"/>
+    <text x="22" y="37" fill="#fff" font-weight="bold">Craftcito</text>
+    <text x="160" y="37" fill="#78ECD4">Zona: Centro ▾</text>
+    <rect x="16" y="62" width="228" height="30" rx="15" fill="#EEF3F3" stroke="#bbb"/>
+    <text x="30" y="82" fill="#777">🔍 Buscar tinaco, tubo…</text>
+    <g fill="#E1F5F3" stroke="#008F8B"><rect x="16" y="100" width="60" height="22" rx="11"/><rect x="82" y="100" width="72" height="22" rx="11"/><rect x="160" y="100" width="80" height="22" rx="11"/></g>
+    <text x="24" y="115" fill="#008F8B">Tinacos</text><text x="88" y="115" fill="#008F8B">Tuberías</text><text x="166" y="115" fill="#008F8B">Accesorios</text>
+    <g>
+      <rect x="16" y="132" width="228" height="88" rx="10" fill="#fff" stroke="#ccc"/>
+      <rect x="24" y="140" width="72" height="72" rx="8" fill="#DCE6E6"/><text x="38" y="181" fill="#888">imagen</text>
+      <text x="106" y="158" font-weight="bold">Tinaco 1100 L</text><text x="106" y="176" fill="#555">Existencias: 12</text>
+      <text x="106" y="200" font-weight="bold" fill="#102F3F">$2,450</text>
+      <rect x="182" y="186" width="54" height="24" rx="6" fill="#008F8B"/><text x="192" y="202" fill="#fff">+ Añadir</text>
+    </g>
+    <g>
+      <rect x="16" y="228" width="228" height="88" rx="10" fill="#fff" stroke="#ccc"/>
+      <rect x="24" y="236" width="72" height="72" rx="8" fill="#DCE6E6"/><text x="38" y="277" fill="#888">imagen</text>
+      <text x="106" y="254" font-weight="bold">Tubo PPR 25 mm</text><text x="106" y="272" fill="#555">Existencias: 3</text>
+      <text x="106" y="296" font-weight="bold" fill="#102F3F">$189</text>
+      <rect x="182" y="282" width="54" height="24" rx="6" fill="#008F8B"/><text x="192" y="298" fill="#fff">+ Añadir</text>
+    </g>
+    <rect x="160" y="370" width="84" height="40" rx="20" fill="#102F3F"/><text x="176" y="395" fill="#fff">🛒 Carrito 2</text>
+    <line x1="10" y1="425" x2="250" y2="425" stroke="#ddd"/>
+    <text x="22" y="450" fill="#008F8B" font-weight="bold">Tienda</text><text x="90" y="450" fill="#777">Pedidos</text><text x="168" y="450" fill="#777">Cuenta</text>
+    <text x="0" y="490" font-weight="bold" fill="#102F3F">1 · Catálogo por zona</text>
+  </g>
+
+  <!-- Pantalla 2: carrito -->
+  <g transform="translate(320,65)">
+    <rect width="260" height="470" rx="22" fill="#fff" stroke="#102F3F" stroke-width="2"/>
+    <rect x="0" y="180" width="260" height="290" rx="22" fill="#fff" stroke="#008F8B" stroke-width="2"/>
+    <rect x="110" y="190" width="40" height="5" rx="2" fill="#bbb"/>
+    <rect x="10" y="12" width="240" height="40" rx="8" fill="#102F3F" opacity=".35"/>
+    <text x="20" y="100" fill="#999">(catálogo atenuado detrás)</text>
+    <text x="18" y="220" font-size="15" font-weight="bold">Tu carrito · Centro</text>
+    <text x="18" y="248">Tinaco 1100 L</text><text x="150" y="248">− 1 +</text><text x="200" y="248">$2,450</text>
+    <text x="18" y="274">Tubo PPR 25 mm</text><text x="150" y="274">− 2 +</text><text x="208" y="274">$378</text>
+    <line x1="18" y1="290" x2="242" y2="290" stroke="#ddd"/>
+    <text x="18" y="312" font-weight="bold">Total</text><text x="196" y="312" font-weight="bold">$2,828</text>
+    <text x="18" y="336" fill="#B85C00">Pago simulado: no se cobra dinero real</text>
+    <rect x="18" y="352" width="224" height="40" rx="10" fill="#008F8B"/><text x="76" y="377" fill="#fff" font-weight="bold">Confirmar compra</text>
+    <text x="18" y="414" fill="#555">Se guarda en SQLite: sobrevive al cierre</text>
+    <text x="0" y="490" font-weight="bold" fill="#102F3F">2 · Carrito (hoja inferior)</text>
+  </g>
+
+  <!-- Pantalla 3: seguimiento -->
+  <g transform="translate(620,65)">
+    <rect width="260" height="470" rx="22" fill="#fff" stroke="#102F3F" stroke-width="2"/>
+    <rect x="10" y="12" width="240" height="40" rx="8" fill="#102F3F"/>
+    <text x="22" y="37" fill="#fff" font-weight="bold">← Pedido centro-15</text>
+    <rect x="16" y="62" width="228" height="180" rx="10" fill="#DCEFEA"/>
+    <path d="M40 220 L80 190 L120 196 L150 150 L190 130 L220 90" fill="none" stroke="#008F8B" stroke-width="4" stroke-dasharray="6 4"/>
+    <circle cx="40" cy="220" r="7" fill="#102F3F"/><text x="50" y="232" font-size="10">Almacén</text>
+    <circle cx="150" cy="150" r="9" fill="#F2A900"/><text x="128" y="140" font-size="10">🛵 SIM-001</text>
+    <circle cx="220" cy="90" r="7" fill="#C0392B"/><text x="176" y="82" font-size="10">Cliente</text>
+    <text x="22" y="78" font-size="10" fill="#555">Mapa simulado · sin GPS real</text>
+    <text x="18" y="268" font-size="14" font-weight="bold">En camino al cliente</text>
+    <text x="18" y="288" fill="#555">Llegada estimada: 2 min (simulado)</text>
+    <g font-size="11">
+      <circle cx="26" cy="312" r="6" fill="#008F8B"/><text x="40" y="316">Repartidor asignado</text>
+      <circle cx="26" cy="334" r="6" fill="#008F8B"/><text x="40" y="338">Recogido en almacén</text>
+      <circle cx="26" cy="356" r="6" fill="#F2A900"/><text x="40" y="360" font-weight="bold">En ruta (semáforo 1 de 2)</text>
+      <circle cx="26" cy="378" r="6" fill="#fff" stroke="#999"/><text x="40" y="382" fill="#999">Entregado</text>
+    </g>
+    <rect x="18" y="400" width="224" height="34" rx="10" fill="#fff" stroke="#008F8B"/><text x="58" y="422" fill="#008F8B">📷 Evidencia (repartidor)</text>
+    <text x="0" y="490" font-weight="bold" fill="#102F3F">3 · Seguimiento del reparto ficticio</text>
+  </g>
+</svg>

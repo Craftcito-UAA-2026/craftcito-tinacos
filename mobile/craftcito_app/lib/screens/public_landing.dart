@@ -1,131 +1,166 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../design/craft_logo.dart';
+import '../design/design_system.dart';
+import '../design/reveal_on_scroll.dart';
 import '../state/app_state.dart';
 import 'login_dialog.dart';
+import 'shopping_sheets.dart';
+import 'storefront.dart';
 
-/// Entrada comercial pública; el catálogo sigue disponible sin cuenta.
+/// Portada pública estilo app de reparto: se puede comprar sin cuenta.
 class PublicLanding extends StatelessWidget {
   const PublicLanding({super.key, required this.onShop});
   final VoidCallback onShop;
 
-  static const ink = Color(0xFF001933);
-  static const blue = Color(0xFF0066CC);
-  static const pale = Color(0xFFEAF4FF);
-
   @override
   Widget build(BuildContext context) {
-    final width = MediaQuery.sizeOf(context).width;
-    final mobile = width < 1000;
     final app = context.watch<AppState>();
+    final width = MediaQuery.sizeOf(context).width;
+    final edge = storeEdge(width);
+    final narrow = width < 700;
+    final wide = width >= 960;
+
+    Future<void> search(String term) async {
+      onShop();
+      await app.searchProducts(term);
+    }
+
+    Future<void> category(String? name) async {
+      onShop();
+      await app.selectCategory(name);
+    }
+
     return Scaffold(
-      backgroundColor: Colors.white,
-      body: SafeArea(child: ListView(children: [
-        Padding(padding: EdgeInsets.symmetric(horizontal: mobile ? 18 : 42, vertical: 14),
-          child: Row(children: [
-            const Icon(Icons.water_drop, color: blue, size: 25),
-            const SizedBox(width: 7),
-            const Text('CRAFTCITO', style: TextStyle(color: ink, fontSize: 21, fontWeight: FontWeight.w900, letterSpacing: -0.7)),
-            const Spacer(),
-            if (!mobile) TextButton(onPressed: onShop, child: const Text('Materiales')),
-            if (!mobile) TextButton(onPressed: () => Navigator.of(context).pushNamed('/repartidores'), child: const Text('Repartidores')),
-            TextButton(onPressed: () => showLoginDialog(context), child: const Text('Ingresar')),
-          ])),
-        LayoutBuilder(builder: (context, constraints) {
-          final stacked = constraints.maxWidth < 1000;
-          final intro = Container(color: pale,
-            padding: EdgeInsets.fromLTRB(stacked ? 22 : 48, stacked ? 34 : 65, stacked ? 22 : 40, 42),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('SUMINISTROS HIDRÁULICOS', style: TextStyle(color: blue,
-                fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1.4)),
-              const SizedBox(height: 20),
-              Text('El agua empieza con buenos materiales.',
-                style: TextStyle(color: ink, fontSize: stacked ? 43 : 57,
-                  fontWeight: FontWeight.w800, height: 1.04, letterSpacing: -1.6)),
-              const SizedBox(height: 20),
-              const Text('Encuentra suministros para instalación, almacenamiento y conducción de agua.',
-                style: TextStyle(color: Color(0xFF486177), fontSize: 16, height: 1.5)),
-              const SizedBox(height: 25),
-              FilledButton.icon(onPressed: onShop,
-                style: FilledButton.styleFrom(backgroundColor: blue, foregroundColor: Colors.white,
-                  minimumSize: const Size(210, 54), shape: const RoundedRectangleBorder()),
-                icon: const Icon(Icons.arrow_forward), label: const Text('Comprar materiales')),
-              const SizedBox(height: 8),
-              TextButton.icon(onPressed: () => Navigator.of(context).pushNamed('/repartidores'),
-                icon: const Icon(Icons.local_shipping_outlined),
-                label: const Text('Soy repartidor'),
-                style: TextButton.styleFrom(foregroundColor: ink, minimumSize: const Size(0, 48))),
-              const SizedBox(height: 16),
-              const Text('Explora el catálogo sin necesidad de una cuenta.',
-                style: TextStyle(color: Color(0xFF486177), fontSize: 12)),
-            ]));
-          final photo = SizedBox(height: stacked ? 230 : 500, child: Image.network(
-            'https://images.pexels.com/photos/8556428/pexels-photo-8556428.jpeg?auto=compress&cs=tinysrgb&w=1100&q=80',
-            fit: BoxFit.cover, width: double.infinity,
-            semanticLabel: 'Azotea con depósito de agua',
-            errorBuilder: (_, __, ___) => Container(color: const Color(0xFFB7D7EC),
-              child: const Icon(Icons.water_outlined, color: ink, size: 64))));
-          return stacked ? Column(crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [intro, photo]) : IntrinsicHeight(child: Row(crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [Expanded(flex: 6, child: intro), Expanded(flex: 5, child: photo)]));
-        }),
-        Padding(padding: EdgeInsets.symmetric(horizontal: mobile ? 20 : 42, vertical: 38),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('Materiales para cada instalación', style: TextStyle(color: ink,
-              fontSize: 27, fontWeight: FontWeight.w800)),
-            const SizedBox(height: 9),
-            const Text('Consulta las familias disponibles en tu zona.', style: TextStyle(color: Color(0xFF526B7C))),
-            const SizedBox(height: 20),
-            if (app.categories.isEmpty)
-              OutlinedButton(onPressed: onShop, child: const Text('Explorar materiales'))
-            else Wrap(spacing: 10, runSpacing: 10, children: [
-              for (final category in app.categories.take(6)) OutlinedButton.icon(
-                onPressed: () { app.selectCategory(category); onShop(); },
-                icon: const Icon(Icons.north_east, size: 17), label: Text(category),
-                style: OutlinedButton.styleFrom(foregroundColor: ink,
-                  minimumSize: const Size(130, 48), shape: const RoundedRectangleBorder())),
-            ]),
-            const SizedBox(height: 42),
-            const Divider(),
-            const SizedBox(height: 24),
-            const Text('Cómo funciona', style: TextStyle(color: ink, fontSize: 27, fontWeight: FontWeight.w800)),
-            const SizedBox(height: 16),
-            Wrap(spacing: 35, runSpacing: 15, children: const [
-              _Step('01', 'Elige tu zona', 'Consulta el catálogo de tu sucursal.'),
-              _Step('02', 'Arma tu pedido', 'Agrega materiales y revisa existencias.'),
-              _Step('03', 'Sigue la entrega', 'Revisa el estado de tu pedido.'),
-            ]),
-          ])),
-        Container(color: const Color(0xFF001933), padding: EdgeInsets.all(mobile ? 22 : 42),
-          child: Wrap(spacing: 30, runSpacing: 16, alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center, children: [
-              const Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                Text('¿Formas parte del equipo?', style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w800)),
-                SizedBox(height: 6), Text('Accede a tu espacio de trabajo.', style: TextStyle(color: Color(0xFFB7CFE1))),
-              ]),
-              OutlinedButton(onPressed: () => Navigator.of(context).pushNamed('/repartidores'),
-                style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white)),
-                child: const Text('Soy repartidor')),
-              TextButton(onPressed: () => Navigator.of(context).pushNamed('/administracion'),
-                style: TextButton.styleFrom(foregroundColor: const Color(0xFFB7CFE1)),
-                child: const Text('Administración')),
-            ])),
-      ])),
+      backgroundColor: context.craftBackground,
+      body: CustomScrollView(slivers: [
+        SliverAppBar(
+          pinned: true,
+          toolbarHeight: 68,
+          backgroundColor: context.craftSurface.withValues(alpha: 0.97),
+          foregroundColor: context.craftText,
+          titleSpacing: edge,
+          title: CraftBrand(compact: narrow),
+          actions: [
+            if (wide) ...[
+              TextButton(onPressed: onShop, child: Text('Tienda', style: _nav(context))),
+              TextButton(onPressed: () => Navigator.of(context).pushNamed('/repartidores'),
+                child: Text('Repartidores', style: _nav(context))),
+            ],
+            IconButton(
+              tooltip: 'Carrito (${app.cartCount})',
+              onPressed: () => showCartDetails(context, onShop),
+              icon: Badge(isLabelVisible: app.cartCount > 0, label: Text('${app.cartCount}'),
+                backgroundColor: CraftPalette.coral,
+                child: const Icon(Icons.shopping_bag_outlined)),
+            ),
+            Padding(
+              padding: EdgeInsets.only(right: edge - 8, left: 4),
+              child: FilledButton(
+                onPressed: () => showLoginDialog(context),
+                style: FilledButton.styleFrom(backgroundColor: CraftPalette.copper,
+                  minimumSize: Size(wide ? 120 : 80, 42),
+                  shape: const StadiumBorder()),
+                child: Text(wide ? 'Entrar / Registrarme' : 'Entrar'),
+              ),
+            ),
+          ],
+        ),
+        SliverToBoxAdapter(child: StoreHero(onSearch: search)),
+        SliverPadding(
+          padding: EdgeInsets.fromLTRB(edge, 30, edge, 0),
+          sliver: SliverList.list(children: [
+            PromoCarousel(onCategory: category),
+            const SizedBox(height: 34),
+            SectionTitle('Explora por categoría', subtitle: 'Todo lo que tu instalación necesita',
+              action: 'Ver tienda', onAction: onShop),
+            const SizedBox(height: 14),
+            CategoryRail(onCategory: category),
+            const SizedBox(height: 30),
+            SectionTitle('Populares en tu zona', subtitle: 'Con existencias en la sucursal más cercana',
+              action: 'Ver todo', onAction: () => category(null)),
+            const SizedBox(height: 14),
+            const PopularRail(),
+            const SizedBox(height: 34),
+            const SectionTitle('Así de fácil', subtitle: 'Tu pedido en tres pasos'),
+            const SizedBox(height: 14),
+            const HowItWorks(),
+            const SizedBox(height: 40),
+          ]),
+        ),
+        SliverToBoxAdapter(child: _StaffBanner(edge: edge)),
+        SliverToBoxAdapter(child: _Footer(edge: edge)),
+      ]),
     );
   }
+
+  TextStyle _nav(BuildContext context) =>
+      CraftType.body(size: 14, weight: FontWeight.w700, color: context.craftText);
 }
 
-class _Step extends StatelessWidget {
-  const _Step(this.number, this.title, this.detail);
-  final String number, title, detail;
+class _StaffBanner extends StatelessWidget {
+  const _StaffBanner({required this.edge});
+  final double edge;
+
   @override
-  Widget build(BuildContext context) => SizedBox(width: 230, child: Row(
-    crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(number, style: const TextStyle(color: PublicLanding.blue, fontWeight: FontWeight.w800)),
-      const SizedBox(width: 12),
-      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(title, style: const TextStyle(color: PublicLanding.ink, fontWeight: FontWeight.w800)),
-        const SizedBox(height: 4), Text(detail, style: const TextStyle(color: Color(0xFF526B7C), fontSize: 13)),
-      ])),
-    ]));
+  Widget build(BuildContext context) => Padding(
+    padding: EdgeInsets.symmetric(horizontal: edge),
+    child: RevealOnScroll(child: Container(
+      padding: const EdgeInsets.all(28),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(26),
+        gradient: const LinearGradient(colors: [CraftPalette.petroleum, Color(0xFF134B57)]),
+      ),
+      child: Wrap(spacing: 24, runSpacing: 18, alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center, children: [
+          Row(mainAxisSize: MainAxisSize.min, children: [
+            Container(
+              width: 58, height: 58,
+              decoration: BoxDecoration(color: CraftPalette.sun, borderRadius: BorderRadius.circular(18)),
+              child: const Icon(Icons.delivery_dining_rounded, color: CraftPalette.petroleum, size: 34),
+            ),
+            const SizedBox(width: 16),
+            Flexible(child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+              Text('¿Repartes con Craftcito?', style: CraftType.body(size: 21, weight: FontWeight.w800, color: Colors.white)),
+              const SizedBox(height: 4),
+              Text('Entra a tu panel para ver y completar tus entregas.',
+                style: CraftType.body(size: 14, color: const Color(0xFFB9DCD6))),
+            ])),
+          ]),
+          Wrap(spacing: 10, runSpacing: 10, children: [
+            FilledButton.icon(
+              onPressed: () => Navigator.of(context).pushNamed('/repartidores'),
+              style: FilledButton.styleFrom(backgroundColor: CraftPalette.sun, foregroundColor: CraftPalette.petroleum,
+                shape: const StadiumBorder(), minimumSize: const Size(170, 48)),
+              icon: const Icon(Icons.arrow_forward_rounded),
+              label: const Text('Soy repartidor'),
+            ),
+            OutlinedButton(
+              onPressed: () => Navigator.of(context).pushNamed('/administracion'),
+              style: OutlinedButton.styleFrom(foregroundColor: Colors.white,
+                side: const BorderSide(color: Color(0x66FFFFFF)), shape: const StadiumBorder(),
+                minimumSize: const Size(150, 48)),
+              child: const Text('Administración'),
+            ),
+          ]),
+        ]),
+    )),
+  );
+}
+
+class _Footer extends StatelessWidget {
+  const _Footer({required this.edge});
+  final double edge;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: EdgeInsets.fromLTRB(edge, 34, edge, 30),
+    child: Wrap(spacing: 20, runSpacing: 14, alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center, children: [
+        const CraftBrand(compact: true),
+        Text('Proyecto integrador UAA 2026 · Pagos, repartidores y rutas son simulados.',
+          style: CraftType.body(size: 12, color: context.craftQuiet)),
+      ]),
+  );
 }

@@ -17,7 +17,7 @@ class _RoleApi extends ApiClient {
 }
 
 void main() {
-  for (final entry in {'cliente': 'Materiales para tu proyecto', 'admin': 'Operación', 'repartidor': 'Mis entregas'}.entries) {
+  for (final entry in {'cliente': '¿Qué necesitas hoy? Tinaco, bomba, tubo…', 'admin': 'Operación', 'repartidor': 'Mis entregas'}.entries) {
     testWidgets('la sesión ${entry.key} abre su área', (tester) async {
       final state = AppState(api: _RoleApi())..token = 'sesion'..role = entry.key;
       await tester.pumpWidget(ChangeNotifierProvider.value(value: state,

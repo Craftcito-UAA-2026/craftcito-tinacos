@@ -1,15 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
+import '../sim/driver_sim.dart';
 
 import '../design/money.dart';
 import '../services/device_media.dart';
 import '../state/app_state.dart';
 import 'driver_route_screen.dart';
 
-const _ink = Color(0xFF001933);
-const _steel = Color(0xFFEAF4FF);
-const _gold = Color(0xFF99CCFF);
+const _ink = Color(0xFF0B2E3A);
+const _steel = Color(0xFFE3F6F3);
+const _gold = Color(0xFF7CF0D6);
 const _quiet = Color(0xFF526C71);
 
 /// Vista operativa para el repartidor autenticado.
@@ -226,6 +227,9 @@ class _DriverPanelState extends State<DriverPanel> {
                   icon: const Icon(Icons.refresh_rounded, color: _ink)),
             ]),
             const SizedBox(height: 22),
+            // Simulador: conexión, ofertas, navegación y entrega con código.
+            DriverSimPanel(onDelivered: _refresh),
+            const SizedBox(height: 18),
             Container(
                 padding:
                     const EdgeInsets.symmetric(horizontal: 20, vertical: 18),

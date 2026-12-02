@@ -1,11 +1,11 @@
 {
-    "name": "Craftcito · Materiales hidráulicos",
+    "name": "Craftcito · Todo para el agua",
     "short_name": "Craftcito",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "Materiales hidráulicos con entrega por zona.",
+    "background_color": "#0B2E3A",
+    "theme_color": "#0B2E3A",
+    "description": "Tinacos, tuberías y bombas con entrega por zona.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

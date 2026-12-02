@@ -1,0 +1,55 @@
+# PLANTILLA DESACTIVADA — no está en .github/workflows/, así que GitHub no la ejecuta.
+# Activarla requiere autorización del equipo y estos pasos MANUALES en GitHub:
+#   1. Settings > Environments > "produccion": revisores obligatorios (2 personas),
+#      rama permitida solo `main`, sin bypass de administradores.
+#   2. Secretos SOLO dentro del environment (nunca de repositorio):
+#        VERCEL_TOKEN (token de alcance mínimo, con vencimiento), VERCEL_ORG_ID, VERCEL_PROJECT_ID
+#   3. Copiar este archivo a .github/workflows/despliegue-produccion.yml en un PR revisado.
+# Ver docs/infra/CI_CD.md (alternativas, costos y riesgos).
+#
+# Diseño de seguridad:
+# - Solo workflow_dispatch: nunca corre por push ni por pull_request (el repositorio es
+#   público; el código de un PR de un fork jamás llega a un job con secretos).
+# - Corre en runners de GitHub (efímeros), no en la VM de producción.
+# - El backend de Azure NO se toca desde aquí: SSH solo es accesible por WireGuard y no
+#   se entregan llaves de la VPN a GitHub. El backend se actualiza a mano con
+#   scripts/actualizar_produccion.sh (respaldo + health check + rollback).
+name: Despliegue web (manual)
+on:
+  workflow_dispatch:
+    inputs:
+      confirmar:
+        description: 'Escribe DESPLEGAR para publicar la web en Vercel'
+        required: true
+permissions:
+  contents: read
+concurrency: {group: produccion, cancel-in-progress: false}
+jobs:
+  web-vercel:
+    if: github.ref == 'refs/heads/main' && inputs.confirmar == 'DESPLEGAR'
+    runs-on: ubuntu-latest
+    environment: produccion          # aquí se detiene hasta que los revisores aprueben
+    env:
+      API_URL: https://craftcito.duckdns.org/api
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: {channel: stable, flutter-version: '3.47.0'}
+      - name: Pruebas antes de publicar
+        working-directory: mobile/craftcito_app
+        run: flutter pub get && flutter analyze && flutter test
+      - name: Compilar web y generar vercel.json (CSP con el origen de la API)
+        run: bash scripts/preparar_vercel.sh "$API_URL"
+      - name: Verificar que la API responde antes de publicar
+        run: curl -fsS "$API_URL/health" | grep -q '"ready":true'
+      - name: Publicar en Vercel
+        working-directory: mobile/craftcito_app/build/web
+        run: npx --yes vercel@39 deploy --prod --token "${{ secrets.VERCEL_TOKEN }}" --yes
+      - name: Verificación posterior (cabeceras)
+        run: |
+          h=$(curl -sI https://craftcito.vercel.app/ | tr -d '\r')
+          grep -qi '^content-security-policy:.*tile.openstreetmap.org' <<<"$h"
+          grep -qi '^strict-transport-security:' <<<"$h"
+          echo "Web publicada. Rollback: en Vercel > Deployments > (anterior) > Promote to Production"

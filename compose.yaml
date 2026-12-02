@@ -69,6 +69,10 @@ services:
       DB_SUR_HOST: pg_sur
       DB_PORT: "5432"
       MONGO_HOST: mongo
+      # Simulador de entregas (repartidores ficticios). Una sola réplica de la API:
+      # el motor vive en memoria de este proceso.
+      SIM_ACTIVO: ${SIM_ACTIVO:-1}
+      TZ: America/Mexico_City   # hora del simulador y bitácoras en hora local
     depends_on:
       pg_norte: {condition: service_healthy}
       pg_centro: {condition: service_healthy}
@@ -85,6 +89,7 @@ services:
     volumes:
       - ./infra/gateway/nginx.conf:/etc/nginx/conf.d/default.conf:ro
       - ./infra/gateway/proxy_comun.conf:/etc/nginx/proxy_comun.conf:ro
+      - ./infra/gateway/redireccion_local.conf:/etc/nginx/redireccion_https.conf:ro
       - ./infra/tls/certs/servidor.crt:/etc/nginx/certs/servidor.crt:ro
       - ./infra/tls/certs/servidor.key:/etc/nginx/certs/servidor.key:ro
       - ./mobile/craftcito_app/build/web:/usr/share/nginx/html:ro

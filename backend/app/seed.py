@@ -1,5 +1,7 @@
 """Semillas reproducibles e idempotentes para un entorno nuevo."""
 import os
+import secrets
+
 from app.auth import hash_password
 from app.config import ZONES
 from app.db import connect
@@ -29,6 +31,7 @@ def seed():
                 cur.execute("""INSERT INTO inventario_sucursal(sucursal_id,producto_id,existencias)
                             VALUES (1,%s,%s) ON CONFLICT DO NOTHING""", (row["id"],existencias))
             cur.execute("INSERT INTO repartidores(alias) VALUES ('SIM-001') ON CONFLICT DO NOTHING")
+    seed_simulacion()
     email = os.environ.get("ADMIN_EMAIL", "").strip().lower()
     password = os.environ.get("ADMIN_PASSWORD", "")
     if email and len(password) >= 10:
@@ -36,6 +39,22 @@ def seed():
             cur.execute("INSERT INTO usuarios(nombre,email,password_hash,rol) VALUES (%s,%s,%s,'admin') ON CONFLICT (email) DO NOTHING",
                         ("Administración demo", email, hash_password(password)))
     print("Semillas listas (zonas: norte, centro, sur)")
+
+def seed_simulacion():
+    """Repartidores ficticios y cliente demo del simulador de entregas.
+
+    Son cuentas sin acceso: la contraseña es aleatoria y no se guarda en ningún lado.
+    """
+    from app.simulacion.repositorio import BOTS, CLIENTE_DEMO
+    with connect("centro") as conn, conn.cursor() as cur:
+        for email, nombre, _, _ in BOTS:
+            cur.execute("""INSERT INTO usuarios(nombre,email,password_hash,rol)
+                           VALUES (%s,%s,%s,'repartidor') ON CONFLICT (email) DO NOTHING""",
+                        (nombre, email, hash_password(secrets.token_urlsafe(32))))
+        cur.execute("""INSERT INTO usuarios(nombre,email,password_hash,rol)
+                       VALUES (%s,%s,%s,'cliente') ON CONFLICT (email) DO NOTHING""",
+                    (CLIENTE_DEMO[1], CLIENTE_DEMO[0], hash_password(secrets.token_urlsafe(32))))
+
 
 if __name__ == "__main__":
     seed()

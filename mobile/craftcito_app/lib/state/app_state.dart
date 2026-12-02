@@ -2,9 +2,12 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import '../sim/sim_map.dart';
 import '../models/product.dart';
 import '../services/api_client.dart';
 import '../services/cache.dart' as cache;
+import '../services/token_store.dart';
 
 class AppState extends ChangeNotifier {
   final ApiClient api;
@@ -15,6 +18,12 @@ class AppState extends ChangeNotifier {
   }
 
   String zone = 'centro';
+
+  /// Esquina de entrega elegida en el mapa del simulador (0–48) y su nombre.
+  int? deliveryNode;
+  String? deliveryLabel;
+  SimMapData? simMap;
+  Future<SimMapData?>? _simMapLoad;
   String? token;
   String? role;
   String? userName;
@@ -56,6 +65,8 @@ class AppState extends ChangeNotifier {
     restoringSession = true;
     final prefs = await SharedPreferences.getInstance();
     zone = prefs.getString('zone') ?? 'centro';
+    deliveryNode = prefs.getInt('deliveryNode');
+    deliveryLabel = prefs.getString('deliveryLabel');
     lastOrderId = prefs.getInt('lastOrderId');
     lastOrderZone = prefs.getString('lastOrderZone');
     await restoreSession();
@@ -71,7 +82,7 @@ class AppState extends ChangeNotifier {
     sessionRestoreError = null;
     notifyListeners();
     final prefs = await SharedPreferences.getInstance();
-    final savedToken = prefs.getString('token');
+    final savedToken = await TokenStore.read();
     final savedRole = prefs.getString('role');
     token = null;
     role = null;
@@ -98,7 +109,7 @@ class AppState extends ChangeNotifier {
         if (failure.statusCode == 401 || failure.statusCode == 403) {
           expiredRole = const ['cliente', 'repartidor', 'admin'].contains(savedRole)
               ? savedRole : 'cliente';
-          await prefs.remove('token');
+          await TokenStore.delete();
           await prefs.remove('role');
           await prefs.remove('lastOrderId');
           await prefs.remove('lastOrderZone');
@@ -306,7 +317,53 @@ class AppState extends ChangeNotifier {
   /// Ciclo de vida: al volver al primer plano se revalida sesión y catálogo.
   Future<void> onAppResumed() async {
     if (token != null) await restoreSession();
-    if (offlineCache) await loadCatalog();
+    if (offlineCache) {
+      await loadCatalog();
+    } else {
+      await refreshStock();
+    }
+  }
+
+  /// Disponibilidad casi en tiempo real: vuelve a pedir la página visible sin
+  /// mostrar carga ni mover la vista, y actualiza existencias (también en el carrito).
+  Future<void> refreshStock() async {
+    if (loading || offlineCache || products.isEmpty) return;
+    final requestId = _catalogRequestId;
+    final parameters = <String, String>{
+      'zona': zone,
+      'page': currentPage.toString(),
+      'page_size': pageSize.toString(),
+      if (searchQuery.isNotEmpty) 'q': searchQuery,
+      if (selectedCategory != null) 'categoria': selectedCategory!,
+    };
+    try {
+      final response = await api.request(
+          '/v1/products?${Uri(queryParameters: parameters).query}') as Map<String, dynamic>;
+      // Si mientras tanto cambió la búsqueda, zona o página, se descarta.
+      if (requestId != _catalogRequestId || loading) return;
+      final fresh = {
+        for (final entry in response['products'] as List)
+          (entry as Map)['id'] as int:
+              (entry['existencias'] as num).toInt(),
+      };
+      bool differs(Product p) => fresh[p.id] != null && fresh[p.id] != p.stock;
+      var changed = products.any(differs);
+      if (changed) {
+        products = [
+          for (final p in products) differs(p) ? p.withStock(fresh[p.id]!) : p,
+        ];
+      }
+      for (final id in _cartProducts.keys.toList()) {
+        final stock = fresh[id];
+        if (stock != null && stock != _cartProducts[id]!.stock) {
+          _cartProducts[id] = _cartProducts[id]!.withStock(stock);
+          changed = true;
+        }
+      }
+      if (changed) notifyListeners();
+    } catch (_) {
+      // Sin red: se conserva lo mostrado; la próxima recarga normal lo resuelve.
+    }
   }
 
   /// Ciclo de vida: antes de pasar a segundo plano se asegura el carrito.
@@ -363,7 +420,7 @@ class AppState extends ChangeNotifier {
       expiredRole = null;
       _scheduleExpiry(token!);
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setString('token', token!);
+      await TokenStore.write(token!);
       await prefs.setString('role', role!);
     } catch (e) {
       error = e.toString();
@@ -393,10 +450,35 @@ class AppState extends ChangeNotifier {
     lastOrderZone = null;
     notifyListeners();
     final prefs = await SharedPreferences.getInstance();
-    await prefs.remove('token');
+    await TokenStore.delete();
     await prefs.remove('role');
     await prefs.remove('lastOrderId');
     await prefs.remove('lastOrderZone');
+  }
+
+  /// Geometría del mapa del simulador (se descarga una sola vez).
+  Future<SimMapData?> ensureSimMap() {
+    if (simMap != null) return Future.value(simMap);
+    return _simMapLoad ??= () async {
+      try {
+        final data = await api.request('/v1/sim/mapa') as Map;
+        simMap = SimMapData.fromJson(Map<String, dynamic>.from(data));
+        notifyListeners();
+        return simMap;
+      } catch (_) {
+        _simMapLoad = null;   // se reintenta la próxima vez
+        return null;
+      }
+    }();
+  }
+
+  Future<void> setDelivery(int node, String label) async {
+    deliveryNode = node;
+    deliveryLabel = label;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt('deliveryNode', node);
+    await prefs.setString('deliveryLabel', label);
   }
 
   Future<int> checkout() async {
@@ -408,7 +490,10 @@ class AppState extends ChangeNotifier {
     notifyListeners();
     try {
       final data = await api.request('/v1/orders', method: 'POST', token: token,
-        body: {'zona': zone, 'sucursal_id': 1,
+        // Sucursal de la zona que surte los productos del carrito.
+        body: {'zona': zone,
+          'sucursal_id': _cartProducts.isEmpty ? 1 : _cartProducts.values.first.branchId,
+          if (deliveryNode != null) 'destino_nodo': deliveryNode,
           'items': cart.entries.map((e) => {'producto_id': e.key,'cantidad': e.value}).toList()})
         as Map<String, dynamic>;
       lastOrderId = (data['id'] as num).toInt();
@@ -423,6 +508,12 @@ class AppState extends ChangeNotifier {
       return lastOrderId!;
     } catch (e) {
       error = e.toString();
+      // 409: otro cliente se llevó las últimas unidades; se muestran las existencias reales.
+      if (e is ApiFailure && e.statusCode == 409) {
+        loading = false;
+        await loadCatalog();
+        error = e.toString();
+      }
       rethrow;
     } finally {
       loading = false;

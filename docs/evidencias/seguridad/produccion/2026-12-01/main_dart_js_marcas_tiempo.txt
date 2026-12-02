@@ -1,0 +1,28 @@
+Archivo: https://craftcito.vercel.app/main.dart.js (descargado 2026-12-01)
+SHA-256 del archivo: 452a266f00a5b845ce4d5ec1bf5783e51af7e70ac2d28a4f43822fc90c2117dd
+Criterio: enteros de 9-10 dígitos entre 2000 y 2030, que es lo que ZAP 10096 interpreta como marca de tiempo.
+
+ 1073741823  x27  2004-01-10  2^30-1: máscara de bits (enteros SMI de Dart)
+ 1073741824  x4   2004-01-10  2^30: bandera de bits
+ 1431655765  x3   2015-05-15  0x55555555: conteo de bits (popcount)
+ 1056964608  x2   2003-06-30  0x3F000000: patrón de bits de float32
+ 1779033703  x1   2026-05-17  valor inicial H0..H7 de SHA-256
+ 1013904242  x1   2002-02-17  valor inicial H0..H7 de SHA-256
+ 1359893119  x1   2013-02-03  valor inicial H0..H7 de SHA-256
+ 1541459225  x1   2018-11-05  valor inicial H0..H7 de SHA-256
+ 1116352408  x1   2005-05-17  constante K[] de SHA-256
+  961987163  x1   2000-06-26  constante K[] de SHA-256
+ 1508970993  x1   2017-10-25  constante K[] de SHA-256
+ 1426881987  x1   2015-03-20  constante K[] de SHA-256
+ 1249150122  x1   2009-08-01  constante K[] de SHA-256
+ 1555081692  x1   2019-04-12  constante K[] de SHA-256
+ 1294757372  x1   2011-01-11  constante K[] de SHA-256
+ 1396182291  x1   2014-03-30  constante K[] de SHA-256
+ 1695183700  x1   2023-09-20  constante K[] de SHA-256
+  958139571  x1   2000-05-12  constante K[] de SHA-256
+ 1322822218  x1   2011-12-02  constante K[] de SHA-256
+ 1537002063  x1   2018-09-15  constante K[] de SHA-256
+ 1747873779  x1   2025-05-22  constante K[] de SHA-256
+
+Conclusión: ningún valor es una fecha de la aplicación, del servidor ni del equipo;
+son constantes del código compilado de Dart/Flutter. ZAP 10096 = falso positivo.

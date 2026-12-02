@@ -72,8 +72,31 @@ def test_busqueda_categorias_y_paginacion(fake_db):
     assert " ILIKE " in fake_db.executions[0][0]
     assert " LIMIT %s OFFSET %s" in fake_db.executions[1][0]
     assert fake_db.executions[1][1] == [
-        "centro", "%tubo%", "%tubo%", "Tubería PVC hidráulico", 10, 10,
+        "centro", "%tubo%", "%tubo%", "%tubo%", "%tubo%", "Tubería PVC hidráulico", 10, 10,
     ]
+    assert "p.marca ILIKE" in fake_db.executions[0][0]
+
+
+def test_busqueda_escapa_comodines(fake_db):
+    TestClient(main.app).get("/v1/products", params={"zona": "sur", "q": "50%_x"})
+    assert fake_db.executions[0][1][1] == r"%50\%\_x%"
+
+
+def test_respuesta_incluye_ficha(fake_db):
+    fake_db.rows = []
+    original = fake_db.execute
+
+    def con_ficha(sql, params):
+        original(sql, params)
+        if "SELECT p.id" in sql:
+            fake_db.rows[0].update(descripcion="Tubo", marca="Tubonorte",
+                                   imagen="assets/productos/tub-pvc12.svg",
+                                   especificaciones=[["Diámetro", "1/2 pulg"]])
+    fake_db.execute = con_ficha
+    producto = TestClient(main.app).get("/v1/products?zona=centro").json()["products"][0]
+    assert producto["marca"] == "Tubonorte"
+    assert producto["especificaciones"] == [["Diámetro", "1/2 pulg"]]
+    assert "p.descripcion" in fake_db.executions[0][0]
 
 
 @pytest.mark.parametrize("query", ["page=0", "page_size=101", "zona=oriente"])
