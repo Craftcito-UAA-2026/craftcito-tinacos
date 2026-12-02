@@ -21,7 +21,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Tu carrito'), findsOneWidget);
     expect(find.text('Tinaco 1100 L'), findsOneWidget);
-    expect(find.text('MXN 2,899.00'), findsOneWidget);
+    // Precio de la línea y total estimado.
+    expect(find.text('MXN 2,899.00'), findsNWidgets(2));
+    expect(find.text('Revisar pedido'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }
