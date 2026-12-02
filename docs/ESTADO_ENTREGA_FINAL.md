@@ -101,12 +101,39 @@ falta confirmarlo con el equipo.
 | Actualizaciones de seguridad del SO | PROD · EVID | `unattended-upgrades` activo y temporizadores configurados (reportado por el equipo) | — | Luis | Agregar la salida | P3 | — |
 | Riesgos residuales web (CSP de estilos, `sessionStorage`, CORS `*` en estáticos) | DOC ✅ | Aprobados por el equipo como D1–D3 (auditoría §8) | — | Equipo | Mejoras después de la entrega | P3 | — |
 
+## 4b. Ampliación comercial: catálogo de 1,000 productos, promociones, vista previa y UX
+
+Detalle técnico, comandos y rollback en `docs/CATALOGO_PROMOCIONES_CHECKOUT.md`. Estados de esta tabla:
+**Implementado** (código en la rama), **Probado localmente** (pruebas automáticas o ensayo local),
+**Integrado** (fusionado en `main`), **Desplegado** (Azure/Vercel), **Verificado en producción**,
+**Pendiente**. Nada de esta sección está integrado ni desplegado todavía.
+
+| Requisito | Materia | Estado | Evidencia | Pendiente |
+|---|---|---|---|---|
+| 1,000 productos en 10 categorías (952 nuevos), SKU y nombres únicos, ficha completa, sin certificaciones | Datos / Python | Implementado · Probado localmente | `catalogo_variantes.py`; `test_catalogo_demo.py` (10) | Revisión del equipo; integración |
+| 1,000 imágenes SVG propias con respaldo | Móviles | Implementado · Probado localmente | `assets/productos/` (1,000, < 8 KB); prueba de imágenes huérfanas | Publicar la app **antes** de cargar el catálogo |
+| 3,000 registros de inventario, niveles distintos por zona, sin reiniciar existencias | Datos | Implementado · Probado localmente | Carga local: +952 por zona, 2.ª corrida +0, 100,011 pedidos conservados | Carga en producción (equipo, con autorización) |
+| Carga segura: simulacro, `--apply`, `--verify`, idempotente, transacción por zona, cuenta admin | Datos / Seguridad | Implementado · Probado localmente | `scripts/catalogo_demo.py`; `test_catalogo_demo_integracion.py` | — |
+| Promociones con Decimal, vigencia, no acumulación, 0 < % ≤ 90, replicadas en 3 zonas | Python / Datos | Implementado · Probado localmente | `precios.py` (99 %), `promociones.py` (90 %); `test_precios.py` (14) | Riesgo R1 (sin 2PC) aceptado por el equipo |
+| Promoción inicial 10 % en Bombas de agua | Python | Implementado · Probado localmente | Migración idempotente; visible en catálogo, ficha, carrito, vista previa, historial y métricas | Desplegar |
+| Panel de promociones (RBAC admin) y bitácora de seguridad | Seguridad / Móviles | Implementado · Probado localmente | `require_admin`; 401/403 probados; eventos `promocion_*` | Capturas |
+| Cotización sin efectos y confirmación idempotente con revalidación | Python / Datos | Implementado · Probado localmente | `test_promociones_pedidos_integracion.py` (27), incluida concurrencia | — |
+| Vista previa del pedido (Carrito → Destino → Vista previa → Confirmación) | Móviles | Implementado · Probado localmente | `checkout_preview_test.dart` (8) | Capturas |
+| Modo oscuro WCAG AA, colores centralizados, tema persistente | Móviles | Implementado · Probado localmente | `CraftColorsTheme`; `textContrastGuideline` en claro y oscuro | Revisión visual en Android físico |
+| Logo al inicio, flechas con respaldo, botón Atrás, sin callejones | Móviles | Implementado · Probado localmente | `theme_navigation_test.dart` | Probar Atrás en Android físico |
+| Responsivo (incluida la barra superior de Windows) | Móviles | Implementado · Probado localmente | 18 combinaciones de tamaño sin desbordes; build Windows release | Captura en Windows |
+| Rendimiento con 1,000 productos | Datos | Probado localmente | `medir_catalogo.py`: p95 ≤ 176 ms (HTTP local), 7.3 ms en PostgreSQL | Medición en un entorno autorizado |
+| Compatibilidad con mínimo privilegio, Outbox, CORS/CSP/HSTS, JWT, CI | Seguridad | Probado localmente | `test_minimo_privilegio.sh` 40/40; pytest 170; bandit y pip-audit limpios | CI del PR |
+| Compilaciones | Móviles | Probado localmente | `flutter build web` y `flutter build windows` correctos | APK en GitHub Actions; Android físico |
+| Despliegue en Azure/Vercel y carga en producción | Comunes | **Pendiente** | — | Lo ejecuta el equipo con un SHA aprobado |
+
 ## 5. Comunes
 
 | Actividad | Estado | Responsable | Prio | Depende de |
 |---|---|---|---|---|
 | Revisar y aprobar el PR de mínimo privilegio, nombre de MongoDB y TLS preparado (los PR #24–#37 ya están fusionados en `main`) | Pendiente | Salvador | P1 | — |
 | Desplegar en Azure un SHA exacto de `main` y publicar en Vercel (`docs/infra/PROCEDIMIENTO_DESPLIEGUE.md`); después, opcionalmente, TLS interno (`docs/infra/TLS_POSTGRES.md`) | Pendiente | Luis (con WireGuard) | P1 | Aprobación del PR nuevo |
+| Revisar el PR de catálogo masivo, promociones y vista previa; publicar la app y luego cargar el catálogo (`CATALOGO_PROMOCIONES_CHECKOUT.md` §7) | Pendiente | Salvador (revisión), Luis (despliegue) | P1 | PR de mínimo privilegio |
 | Carta de uso de IA firmada | DOC | Ambos (#8) | P1 | — |
 | Reporte técnico: introducción, conclusiones, bibliografía e integrantes | DOC [EQUIPO] | Ambos | P1 | Evidencias |
 | Bitácora de IA: revisor humano por entrada | DOC | Salvador | P2 | Revisiones |

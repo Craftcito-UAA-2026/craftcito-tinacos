@@ -1,6 +1,6 @@
 # Documentación de la API (OpenAPI)
 
-`openapi.json` es el contrato de la API de Craftcito: 28 rutas, versión 0.2.0. En producción
+`openapi.json` es el contrato de la API de Craftcito: 33 rutas, versión 0.2.0. En producción
 `/docs` y `/openapi.json` están desactivados a propósito (`ENTORNO=produccion`), así que la
 especificación se publica aquí como evidencia.
 
