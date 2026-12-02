@@ -1,0 +1,52 @@
+# TLS interno de PostgreSQL — FASE 1 (opcional; NO está activo en producción).
+# Se combina DESPUÉS de los demás archivos:
+#   docker compose -f compose.yaml -f compose.produccion.yaml -f compose.tls-postgres.yaml --env-file .env ...
+#
+# - Los tres nodos aceptan TLS (ssl=on, TLS 1.2 como mínimo) con el certificado de
+#   infra/tls/certs/postgres/ (bash infra/tls/generar_certificados_postgres.sh).
+# - La API (incluidas sus migraciones al arrancar) y el worker se conectan con
+#   sslmode=verify-full: cifrado + cadena validada contra la CA interna + nombre del host
+#   (pg_norte, pg_centro, pg_sur) comprobado en el certificado.
+# - En esta fase el servidor TODAVÍA acepta conexiones sin TLS (rollback sencillo).
+#   La fase 2 (compose.tls-postgres-estricto.yaml) las rechaza.
+# - Respaldos, aplicar_seguridad_bd.sh y psql administrativo usan el socket local dentro
+#   del contenedor (docker compose exec): no pasan por la red y no cambian.
+# Procedimiento, riesgos y rollback: docs/infra/TLS_POSTGRES.md
+x-pg-tls: &pg-tls
+  # La llave se copia con dueño postgres y permisos 600 (PostgreSQL rechaza llaves
+  # legibles por otros); PG_TLS_EXTRA lo usa la fase 2 para exigir TLS.
+  command:
+    - sh
+    - -c
+    - >-
+      install -o postgres -g postgres -m 600 /etc/craftcito-tls/servidor.key /var/lib/postgresql/servidor.key &&
+      install -o postgres -g postgres -m 644 /etc/craftcito-tls/servidor.crt /var/lib/postgresql/servidor.crt &&
+      exec docker-entrypoint.sh postgres -c ssl=on
+      -c ssl_cert_file=/var/lib/postgresql/servidor.crt -c ssl_key_file=/var/lib/postgresql/servidor.key
+      -c ssl_min_protocol_version=TLSv1.2 $${PG_TLS_EXTRA:-}
+
+x-cliente-tls: &cliente-tls
+  DB_SSLMODE: verify-full
+  DB_SSLROOTCERT: /run/craftcito-tls/ca.crt
+
+services:
+  pg_norte:
+    <<: *pg-tls
+    volumes:
+      - ./infra/tls/certs/postgres:/etc/craftcito-tls:ro
+  pg_centro:
+    <<: *pg-tls
+    volumes:
+      - ./infra/tls/certs/postgres:/etc/craftcito-tls:ro
+  pg_sur:
+    <<: *pg-tls
+    volumes:
+      - ./infra/tls/certs/postgres:/etc/craftcito-tls:ro
+  api:
+    environment: *cliente-tls
+    volumes:
+      - ./infra/tls/certs/postgres/ca.crt:/run/craftcito-tls/ca.crt:ro
+  mongo_worker:
+    environment: *cliente-tls
+    volumes:
+      - ./infra/tls/certs/postgres/ca.crt:/run/craftcito-tls/ca.crt:ro
