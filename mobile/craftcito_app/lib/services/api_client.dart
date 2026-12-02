@@ -5,7 +5,10 @@ import 'package:http_parser/http_parser.dart';
 class ApiFailure implements Exception {
   final String message;
   final int? statusCode;
-  ApiFailure(this.message, {this.statusCode});
+  /// Detalle estructurado de la API (p. ej. {"codigo": "cotizacion_cambiada", ...}).
+  final Map<String, dynamic>? detail;
+  ApiFailure(this.message, {this.statusCode, this.detail});
+  String? get code => detail?['codigo']?.toString();
   @override
   String toString() => message;
 }
@@ -20,14 +23,17 @@ class ApiClient {
   Future<dynamic> request(String path, {String method = 'GET',
       String? token, Map<String, dynamic>? body}) async {
     final headers = <String, String>{
-      if (method == 'POST') 'Content-Type': 'application/json',
+      if (method != 'GET') 'Content-Type': 'application/json',
     };
     if (token != null && token.isNotEmpty) headers['Authorization'] = 'Bearer $token';
     try {
       final uri = Uri.parse('$baseUrl$path');
-      final response = await (method == 'POST'
-        ? client.post(uri, headers: headers, body: jsonEncode(body)).timeout(const Duration(seconds: 8))
-        : client.get(uri, headers: headers).timeout(const Duration(seconds: 8)));
+      final response = await switch (method) {
+        'POST' => client.post(uri, headers: headers, body: jsonEncode(body)),
+        'PUT' => client.put(uri, headers: headers, body: jsonEncode(body)),
+        'PATCH' => client.patch(uri, headers: headers, body: jsonEncode(body)),
+        _ => client.get(uri, headers: headers),
+      }.timeout(const Duration(seconds: 8));
       dynamic data;
       try {
         data = jsonDecode(utf8.decode(response.bodyBytes, allowMalformed: true));
@@ -38,8 +44,14 @@ class ApiClient {
         if (response.statusCode == 401 && token != null && token.isNotEmpty) {
           onUnauthorized?.call(token);
         }
-        throw ApiFailure(data is Map && data['detail'] != null
-            ? data['detail'].toString() : 'Error HTTP ${response.statusCode}',
+        final detail = data is Map ? data['detail'] : null;
+        if (detail is Map) {
+          throw ApiFailure(detail['mensaje']?.toString() ?? 'Error HTTP ${response.statusCode}',
+              statusCode: response.statusCode, detail: Map<String, dynamic>.from(detail));
+        }
+        throw ApiFailure(detail is List
+            ? 'Revisa los datos enviados (${response.statusCode}).'
+            : detail != null ? detail.toString() : 'Error HTTP ${response.statusCode}',
             statusCode: response.statusCode);
       }
       return data;
