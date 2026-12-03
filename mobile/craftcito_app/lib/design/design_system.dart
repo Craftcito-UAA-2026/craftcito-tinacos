@@ -41,7 +41,7 @@ abstract final class CraftPalette {
 abstract final class CraftType {
   static TextStyle display({
     double size = 46,
-    Color color = CraftPalette.ink,
+    Color? color,   // sin color hereda el del tema (claro u oscuro)
     double height = 1.0,
   }) => GoogleFonts.barlowCondensed(
     fontSize: size,
@@ -53,7 +53,7 @@ abstract final class CraftType {
 
   static TextStyle label({
     double size = 12,
-    Color color = CraftPalette.ink,
+    Color? color,   // sin color hereda el del tema (claro u oscuro)
     FontWeight weight = FontWeight.w800,
     double spacing = 0.7,
   }) => GoogleFonts.manrope(
@@ -65,7 +65,7 @@ abstract final class CraftType {
 
   static TextStyle body({
     double size = 14,
-    Color color = CraftPalette.ink,
+    Color? color,   // sin color hereda el del tema (claro u oscuro)
     FontWeight weight = FontWeight.w500,
     double height = 1.4,
   }) => GoogleFonts.manrope(
@@ -74,15 +74,83 @@ abstract final class CraftType {
   );
 }
 
-/// Colores de superficie que cambian con el modo claro/oscuro.
+/// Colores SEMÁNTICOS de Craftcito para cada tema (claro y oscuro).
+///
+/// Es la única fuente de color de las pantallas del cliente: fondo, superficies, texto,
+/// bordes, acciones, estados (éxito, advertencia, error), promociones y disponibilidad.
+/// Los pares texto/fondo cumplen WCAG AA (4.5:1 texto normal; 3:1 texto grande e íconos),
+/// verificado con `textContrastGuideline` en las pruebas de widgets.
+@immutable
+class CraftColorsTheme extends ThemeExtension<CraftColorsTheme> {
+  const CraftColorsTheme({
+    required this.background, required this.surface, required this.soft,
+    required this.text, required this.quiet, required this.line,
+    required this.action, required this.onAction, required this.actionText,
+    required this.success, required this.onSuccess, required this.warning, required this.onWarning,
+    required this.error, required this.onError, required this.promo, required this.onPromo,
+    required this.promoText, required this.stockOk, required this.stockLow, required this.stockOut,
+  });
+
+  final Color background, surface, soft, text, quiet, line;
+  /// Botón principal (relleno) y su texto; [actionText] es el color de enlaces y acentos de texto.
+  final Color action, onAction, actionText;
+  final Color success, onSuccess, warning, onWarning, error, onError;
+  /// Promociones: fondo de la etiqueta, su texto y el color del precio rebajado.
+  final Color promo, onPromo, promoText;
+  /// Disponibilidad (siempre acompañada de texto e ícono, nunca solo color).
+  final Color stockOk, stockLow, stockOut;
+
+  static const light = CraftColorsTheme(
+    background: CraftPalette.bone, surface: CraftPalette.cream, soft: CraftPalette.parchment,
+    text: CraftPalette.ink, quiet: CraftPalette.quiet, line: CraftPalette.line,
+    action: CraftPalette.petroleum, onAction: CraftPalette.cream, actionText: Color(0xFF00696A),
+    success: Color(0xFF1B7F4C), onSuccess: Colors.white, warning: Color(0xFF9A5B00), onWarning: Colors.white,
+    error: Color(0xFFB3261E), onError: Colors.white, promo: Color(0xFFC2410C), onPromo: Colors.white,
+    promoText: Color(0xFFB3401A), stockOk: Color(0xFF1B7F4C), stockLow: Color(0xFF9A5B00),
+    stockOut: Color(0xFFB3261E),
+  );
+
+  static const dark = CraftColorsTheme(
+    background: CraftPalette.night, surface: CraftPalette.nightCard, soft: Color(0xFF12363F),
+    text: CraftPalette.nightText, quiet: CraftPalette.nightQuiet, line: CraftPalette.nightLine,
+    action: CraftPalette.aqua, onAction: CraftPalette.night, actionText: CraftPalette.mint,
+    success: Color(0xFF5BD69A), onSuccess: CraftPalette.night, warning: CraftPalette.sun,
+    onWarning: CraftPalette.night, error: Color(0xFFFF8A80), onError: CraftPalette.night,
+    promo: Color(0xFFFF8A65), onPromo: CraftPalette.night, promoText: Color(0xFFFFAB91),
+    stockOk: Color(0xFF5BD69A), stockLow: CraftPalette.sun, stockOut: Color(0xFFFF8A80),
+  );
+
+  @override
+  CraftColorsTheme copyWith() => this;
+
+  @override
+  CraftColorsTheme lerp(ThemeExtension<CraftColorsTheme>? other, double t) {
+    if (other is! CraftColorsTheme) return this;
+    Color c(Color a, Color b) => Color.lerp(a, b, t)!;
+    return CraftColorsTheme(
+      background: c(background, other.background), surface: c(surface, other.surface),
+      soft: c(soft, other.soft), text: c(text, other.text), quiet: c(quiet, other.quiet),
+      line: c(line, other.line), action: c(action, other.action), onAction: c(onAction, other.onAction),
+      actionText: c(actionText, other.actionText), success: c(success, other.success),
+      onSuccess: c(onSuccess, other.onSuccess), warning: c(warning, other.warning),
+      onWarning: c(onWarning, other.onWarning), error: c(error, other.error), onError: c(onError, other.onError),
+      promo: c(promo, other.promo), onPromo: c(onPromo, other.onPromo), promoText: c(promoText, other.promoText),
+      stockOk: c(stockOk, other.stockOk), stockLow: c(stockLow, other.stockLow), stockOut: c(stockOut, other.stockOut),
+    );
+  }
+}
+
+/// Acceso corto a los colores semánticos del tema activo.
 extension CraftColors on BuildContext {
+  CraftColorsTheme get craft => Theme.of(this).extension<CraftColorsTheme>()
+      ?? (Theme.of(this).brightness == Brightness.dark ? CraftColorsTheme.dark : CraftColorsTheme.light);
   bool get isDark => Theme.of(this).brightness == Brightness.dark;
-  Color get craftBackground => isDark ? CraftPalette.night : CraftPalette.bone;
-  Color get craftSurface => isDark ? CraftPalette.nightCard : CraftPalette.cream;
-  Color get craftText => isDark ? CraftPalette.nightText : CraftPalette.ink;
-  Color get craftQuiet => isDark ? CraftPalette.nightQuiet : CraftPalette.quiet;
-  Color get craftLine => isDark ? CraftPalette.nightLine : CraftPalette.line;
-  Color get craftSoft => isDark ? const Color(0xFF12363F) : CraftPalette.parchment;
+  Color get craftBackground => craft.background;
+  Color get craftSurface => craft.surface;
+  Color get craftText => craft.text;
+  Color get craftQuiet => craft.quiet;
+  Color get craftLine => craft.line;
+  Color get craftSoft => craft.soft;
 }
 
 ThemeData craftcitoTheme() => _theme(Brightness.light);
@@ -96,7 +164,9 @@ ThemeData _theme(Brightness brightness) {
   final background = dark ? CraftPalette.night : CraftPalette.bone;
   final surface = dark ? CraftPalette.nightCard : CraftPalette.cream;
   final line = dark ? CraftPalette.nightLine : CraftPalette.line;
+  final colors = dark ? CraftColorsTheme.dark : CraftColorsTheme.light;
   return base.copyWith(
+    extensions: [colors],
     scaffoldBackgroundColor: background,
     canvasColor: background,
     colorScheme: ColorScheme(
@@ -108,9 +178,14 @@ ThemeData _theme(Brightness brightness) {
       tertiary: CraftPalette.sun,
       surface: surface,
       onSurface: ink,
-      error: const Color(0xFFD64545),
-      onError: Colors.white,
+      error: colors.error,
+      onError: colors.onError,
       outline: line,
+      outlineVariant: line,
+      surfaceContainerHighest: colors.soft,
+      onSurfaceVariant: colors.quiet,
+      inverseSurface: dark ? CraftPalette.nightText : CraftPalette.petroleum,
+      onInverseSurface: dark ? CraftPalette.night : CraftPalette.cream,
     ),
     textTheme: text.copyWith(
       displayLarge: CraftType.display(size: 60, color: ink),
@@ -135,6 +210,18 @@ ThemeData _theme(Brightness brightness) {
       backgroundColor: surface,
       indicatorColor: dark ? CraftPalette.copperDark : CraftPalette.lime,
     ),
+    navigationRailTheme: NavigationRailThemeData(
+      backgroundColor: colors.soft,
+      indicatorColor: colors.action,
+      selectedIconTheme: IconThemeData(color: colors.onAction),
+      unselectedIconTheme: IconThemeData(color: ink),
+      selectedLabelTextStyle: CraftType.label(size: 13, spacing: 0.1, color: ink),
+      unselectedLabelTextStyle: CraftType.label(size: 13, spacing: 0.1, weight: FontWeight.w600, color: ink),
+    ),
+    segmentedButtonTheme: SegmentedButtonThemeData(style: SegmentedButton.styleFrom(
+      backgroundColor: surface, foregroundColor: ink,
+      selectedBackgroundColor: colors.action, selectedForegroundColor: colors.onAction,
+      side: BorderSide(color: line))),
     cardTheme: CardThemeData(
       color: surface,
       elevation: 0,
@@ -144,9 +231,65 @@ ThemeData _theme(Brightness brightness) {
       ),
     ),
     dividerTheme: DividerThemeData(color: line),
+    iconTheme: IconThemeData(color: ink),
+    // Componentes que antes heredaban colores de Material 3 sin ajustar al modo oscuro.
+    snackBarTheme: SnackBarThemeData(
+      backgroundColor: dark ? CraftPalette.nightText : CraftPalette.petroleum,
+      contentTextStyle: CraftType.body(size: 14, color: dark ? CraftPalette.night : CraftPalette.cream),
+      actionTextColor: dark ? CraftPalette.copperDark : CraftPalette.mint,
+      behavior: SnackBarBehavior.floating,
+    ),
+    dialogTheme: DialogThemeData(
+      backgroundColor: surface,
+      surfaceTintColor: Colors.transparent,
+      titleTextStyle: CraftType.body(size: 20, weight: FontWeight.w800, color: ink),
+      contentTextStyle: CraftType.body(size: 14, color: ink),
+    ),
+    bottomSheetTheme: BottomSheetThemeData(
+      backgroundColor: surface, modalBackgroundColor: surface, surfaceTintColor: Colors.transparent,
+      dragHandleColor: colors.quiet),
+    popupMenuTheme: PopupMenuThemeData(
+      color: surface, surfaceTintColor: Colors.transparent,
+      textStyle: CraftType.body(size: 14, color: ink)),
+    menuTheme: MenuThemeData(style: MenuStyle(backgroundColor: WidgetStatePropertyAll(surface))),
+    tooltipTheme: TooltipThemeData(
+      decoration: BoxDecoration(
+        color: dark ? CraftPalette.nightText : CraftPalette.petroleum,
+        borderRadius: BorderRadius.circular(8)),
+      textStyle: CraftType.body(size: 12, color: dark ? CraftPalette.night : CraftPalette.cream),
+    ),
+    chipTheme: ChipThemeData(
+      backgroundColor: surface,
+      selectedColor: colors.action,
+      labelStyle: CraftType.label(size: 12, spacing: 0.1, color: ink),
+      secondaryLabelStyle: CraftType.label(size: 12, spacing: 0.1, color: colors.onAction),
+      side: BorderSide(color: line),
+      checkmarkColor: colors.onAction,
+    ),
+    progressIndicatorTheme: ProgressIndicatorThemeData(
+      color: colors.action, linearTrackColor: colors.soft, circularTrackColor: colors.soft),
+    scrollbarTheme: ScrollbarThemeData(
+      thumbColor: WidgetStatePropertyAll(colors.quiet.withValues(alpha: 0.6)),
+      radius: const Radius.circular(8)),
+    listTileTheme: ListTileThemeData(textColor: ink, iconColor: colors.quiet),
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(foregroundColor: colors.actionText)),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: OutlinedButton.styleFrom(
+        foregroundColor: ink, side: BorderSide(color: line),
+        minimumSize: const Size(50, 48),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)))),
+    dropdownMenuTheme: DropdownMenuThemeData(
+      textStyle: CraftType.body(size: 14, color: ink),
+      menuStyle: MenuStyle(backgroundColor: WidgetStatePropertyAll(surface))),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: surface,
+      hintStyle: CraftType.body(size: 14, color: colors.quiet),
+      labelStyle: CraftType.body(size: 14, color: colors.quiet),
+      errorStyle: CraftType.body(size: 12, color: colors.error),
+      prefixIconColor: colors.quiet,
+      suffixIconColor: colors.quiet,
       contentPadding: const EdgeInsets.symmetric(horizontal: 17, vertical: 16),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
@@ -160,10 +303,12 @@ ThemeData _theme(Brightness brightness) {
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
-        backgroundColor: dark ? CraftPalette.copper : CraftPalette.petroleum,
-        foregroundColor: CraftPalette.cream,
+        backgroundColor: colors.action,
+        foregroundColor: colors.onAction,
+        disabledBackgroundColor: colors.soft,
+        disabledForegroundColor: colors.quiet,
         minimumSize: const Size(50, 48),
-        textStyle: CraftType.label(size: 13, color: CraftPalette.cream),
+        textStyle: CraftType.label(size: 13, color: colors.onAction),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       ),
     ),

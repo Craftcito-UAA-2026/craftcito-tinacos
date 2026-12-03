@@ -7,6 +7,9 @@ Rama: `feature/ampliacion-catalogo-inventario` (parte de `feature/seguridad-inte
 > cotizaciones oficiales**, y la app lo indica en la ficha de cada producto. Las imágenes son
 > ilustraciones propias (SVG), no fotos de fabricantes.
 
+> **Actualización (2026-12-02):** el catálogo creció a **1,000 productos** con promociones y vista previa
+> del pedido. Ver `docs/CATALOGO_PROMOCIONES_CHECKOUT.md`. Este documento describe la primera etapa (48).
+
 ## 1. Qué se agregó
 
 48 productos en 10 categorías: **44 nuevos** y 4 de la semilla original (`TIN-1100`, `TIN-750`,

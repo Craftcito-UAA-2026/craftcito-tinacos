@@ -11,6 +11,8 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
+from xml.sax.saxutils import escape
+
 from app.catalogo_demo import PRODUCTOS, ProductoDemo
 
 DESTINO = Path(__file__).resolve().parents[2] / "mobile" / "craftcito_app" / "assets" / "productos"
@@ -237,6 +239,32 @@ def conexion(tipo: str, color: str, piezas: str | None) -> str:
         s.append(path("M150 105 L250 105 L265 145 L250 185 L150 185 L135 145 Z", fill=color, stroke=STEEL_DARK, w=3))
         for x in (165, 185, 205, 225):
             s.append(line(x, 110, x, 180, STEEL_DARK, 2))
+    elif tipo == "codo45":
+        s.append(path("M100 210 L180 130 L290 130", stroke=color, w=46))
+        s.append(path("M100 210 L180 130 L290 130", stroke="#FFFFFF", w=8, extra='opacity="0.5"'))
+        s.append(rect(270, 104, 30, 52, color, 6, borde))
+        s.append(path("M70 200 L110 240 L130 220 L90 180 Z", fill=color, stroke=STEEL_DARK, w=3))
+    elif tipo == "cople":
+        s.append(rect(110, 115, 180, 64, color, 12, borde))
+        s.append(line(200, 112, 200, 182, STEEL_DARK, 3))
+        s.append(rect(122, 124, 156, 10, "#FFFFFF", 5, 'opacity="0.5"'))
+    elif tipo == "tapon":
+        s.append(rect(140, 105, 110, 84, color, 14, borde))
+        s.append(ellipse(250, 147, 18, 42, color, f'stroke="{STEEL_DARK}" stroke-width="3"'))
+        s.append(rect(150, 114, 86, 10, "#FFFFFF", 5, 'opacity="0.5"'))
+    elif tipo == "cruz":
+        s.append(rect(70, 122, 260, 46, color, 10, borde))
+        s.append(rect(177, 50, 46, 190, color, 10, borde))
+        for x, y, w, h in ((62, 114, 26, 62), (312, 114, 26, 62), (169, 42, 62, 26), (169, 222, 62, 26)):
+            s.append(rect(x, y, w, h, color, 6, borde))
+    elif tipo == "reduccion":
+        s.append(rect(90, 108, 120, 78, color, 10, borde))
+        s.append(rect(205, 124, 110, 46, color, 8, borde))
+        s.append(path("M210 108 L235 124 L235 170 L210 186 Z", fill=color, stroke=STEEL_DARK, w=3))
+    elif tipo == "adaptador_hembra":
+        s.append(rect(80, 115, 110, 60, color, 10, borde))
+        s.append(path("M190 104 L245 104 L262 145 L245 186 L190 186 Z", fill=color, stroke=STEEL_DARK, w=3))
+        s.append(ellipse(262, 145, 10, 30, "#5D7680"))
     else:  # adaptador macho
         s.append(rect(80, 115, 110, 60, color, 10, borde))
         s.append(path("M190 108 L230 108 L245 145 L230 182 L190 182 Z", fill=color, stroke=STEEL_DARK, w=3))
@@ -438,19 +466,34 @@ def dibujo(p: ProductoDemo) -> tuple[str, str]:
     return kit(contenido), f'{specs["Piezas"]} piezas'
 
 
+FIGURAS = {"tinaco": tinaco, "cisterna": cisterna, "bomba": bomba, "presurizador": presurizador,
+           "tubo": tubo, "conexion": conexion, "valvula": valvula, "filtro": filtro,
+           "accesorio": accesorio, "kit": lambda contenido: kit(list(contenido))}
+
+
+def codigo(sku: str) -> str:
+    """SKU discreto en la esquina: distingue variantes que comparten silueta."""
+    return (f'<text x="388" y="22" text-anchor="end" font-family="sans-serif" font-size="11" '
+            f'font-weight="700" fill="{INK}" opacity="0.55">{sku}</text>')
+
+
 def svg(p: ProductoDemo) -> str:
     claro, oscuro = FONDOS[p.categoria]
-    figura, texto = dibujo(p)
+    if p.figura:
+        figura, texto = FIGURAS[p.figura](*p.figura_args), p.rotulo
+        figura += codigo(p.sku)
+    else:
+        figura, texto = dibujo(p)
     return (
         '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" width="400" height="300">'
-        f'<title>{p.nombre}</title>'
+        f'<title>{escape(p.nombre)}</title>'
         '<defs><linearGradient id="f" x1="0" y1="0" x2="1" y2="1">'
         f'<stop offset="0" stop-color="{claro}"/><stop offset="1" stop-color="{oscuro}"/>'
         '</linearGradient></defs>'
         '<rect width="400" height="300" fill="url(#f)"/>'
         + circle(352, 40, 70, "#FFFFFF", 'opacity="0.22"')
         + circle(40, 270, 60, "#FFFFFF", 'opacity="0.18"')
-        + figura + etiqueta(texto) + "</svg>\n"
+        + figura + etiqueta(escape(texto)) + "</svg>\n"
     )
 
 
@@ -461,6 +504,10 @@ def main() -> int:
         contenido = svg(p)
         contenidos[p.sku] = contenido
         (DESTINO / Path(p.imagen).name).write_text(contenido, encoding="utf-8", newline="\n")
+    validos = {Path(p.imagen).name for p in PRODUCTOS}
+    for archivo in DESTINO.glob("*.svg"):
+        if archivo.name not in validos:
+            archivo.unlink()
     repetidas = len(contenidos) - len(set(contenidos.values()))
     print(f"{len(contenidos)} ilustraciones en {DESTINO} ({repetidas} repetidas)")
     return 1 if repetidas else 0

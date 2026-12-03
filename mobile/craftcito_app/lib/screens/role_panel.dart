@@ -197,9 +197,7 @@ class _RolePanelState extends State<RolePanel> {
       ]));
 
   Widget _adminDashboard() {
-    const ink = Color(0xFF0B2E3A);
-    const steel = Color(0xFFE3F6F3);
-    const quiet = Color(0xFF526C71);
+    final c = context.craft;
     final zones = (stats['zonas'] as Map?) ?? {};
     final users = (stats['usuarios_por_rol'] as Map?) ?? {};
     final filteredOrders = orders.where((order) {
@@ -220,15 +218,15 @@ class _RolePanelState extends State<RolePanel> {
     Widget summary(String label, String value) => Expanded(child: Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(label, style: const TextStyle(color: quiet, fontSize: 12)),
+        Text(label, style: TextStyle(color: c.quiet, fontSize: 12)),
         const SizedBox(height: 5),
-        Text(value, style: const TextStyle(color: ink, fontSize: 25,
+        Text(value, style: TextStyle(color: c.text, fontSize: 25,
           fontWeight: FontWeight.w900)),
       ])));
 
     Widget zoneSection() => Container(
       padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(color: ink, borderRadius: BorderRadius.circular(14)),
+      decoration: BoxDecoration(color: CraftPalette.petroleum, borderRadius: BorderRadius.circular(14)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         const Text('Operación por zona', style: TextStyle(color: Colors.white,
           fontSize: 21, fontWeight: FontWeight.w900)),
@@ -255,6 +253,15 @@ class _RolePanelState extends State<RolePanel> {
                 Text(sales == null ? '—' : formatMxn(sales),
                   style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 12)),
               ]),
+              if (data?['descuentos_otorgados'] != null) ...[
+                const SizedBox(height: 6),
+                Wrap(spacing: 12, runSpacing: 4, children: [
+                  const Text('Descuentos otorgados', style: TextStyle(color: Color(0xFFCCE0E2), fontSize: 12)),
+                  Text('${formatMxn((data!['descuentos_otorgados'] as num).toDouble())} · '
+                      '${number(data['pedidos_con_descuento'])} pedidos',
+                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 12)),
+                ]),
+              ],
             ]);
           }),
         ],
@@ -267,57 +274,56 @@ class _RolePanelState extends State<RolePanel> {
       final canAssign = order['repartidor_usuario_id'] == null && order['estado'] == 'confirmado';
       return Container(
         padding: const EdgeInsets.symmetric(vertical: 15),
-        decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Color(0xFFE2EAEA)))),
+        decoration: BoxDecoration(border: Border(bottom: BorderSide(color: c.line))),
         child: LayoutBuilder(builder: (context, constraints) => Wrap(
           alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center,
           spacing: 16, runSpacing: 10, children: [
             SizedBox(width: constraints.maxWidth < 550 ? constraints.maxWidth : 210,
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('Pedido #$id · ${order['zona']}', style: const TextStyle(color: ink, fontWeight: FontWeight.w800)),
+                Text('Pedido #$id · ${order['zona']}', style: TextStyle(color: c.text, fontWeight: FontWeight.w800)),
                 if (order['cliente_nombre'] != null) Text(order['cliente_nombre'].toString(),
-                  style: const TextStyle(color: quiet, fontSize: 12)),
+                  style: TextStyle(color: c.quiet, fontSize: 12)),
               ])),
-            Text(_stageLabel(status), style: const TextStyle(color: quiet, fontSize: 12)),
+            Text(_stageLabel(status), style: TextStyle(color: c.quiet, fontSize: 12)),
             if (total != null) Text(formatMxn(total),
-              style: const TextStyle(color: ink, fontWeight: FontWeight.w800)),
+              style: TextStyle(color: c.text, fontWeight: FontWeight.w800)),
             if (canAssign) FilledButton(onPressed: loading ? null : () => assign(order),
-              style: FilledButton.styleFrom(backgroundColor: ink, foregroundColor: Colors.white),
               child: const Text('Asignar repartidor'))
             else if (order['repartidor_usuario_id'] != null)
               Text('Repartidor #${order['repartidor_usuario_id']}',
-                style: const TextStyle(color: quiet, fontSize: 12)),
+                style: TextStyle(color: c.quiet, fontSize: 12)),
           ])));
     }
 
     Widget orderSections() => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Container(padding: const EdgeInsets.all(20),
-        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: const Color(0xFFD7E2E2))),
+        decoration: BoxDecoration(color: c.surface, borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: c.line)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [const Expanded(child: Text('Por asignar', style: TextStyle(
-            color: ink, fontSize: 22, fontWeight: FontWeight.w900))),
-            Text('${pending.length}', style: const TextStyle(color: ink, fontSize: 23, fontWeight: FontWeight.w900))]),
+          Row(children: [Expanded(child: Text('Por asignar', style: TextStyle(
+            color: c.text, fontSize: 22, fontWeight: FontWeight.w900))),
+            Text('${pending.length}', style: TextStyle(color: c.text, fontSize: 23, fontWeight: FontWeight.w900))]),
           const SizedBox(height: 8),
-          const Text('Pedidos recientes confirmados sin repartidor',
-            style: TextStyle(color: quiet, fontSize: 12)),
+          Text('Pedidos recientes confirmados sin repartidor',
+            style: TextStyle(color: c.quiet, fontSize: 12)),
           if (pending.isEmpty) Padding(padding: const EdgeInsets.symmetric(vertical: 18),
             child: Text(loading ? 'Cargando pedidos...' : error != null && orders.isEmpty
               ? 'No se pudieron consultar los pedidos.' : 'No hay pedidos por asignar.',
-              style: const TextStyle(color: quiet)))
+              style: TextStyle(color: c.quiet)))
           else for (final order in pending) orderRow(order),
         ])),
       const SizedBox(height: 16),
       Container(padding: const EdgeInsets.all(20),
-        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: const Color(0xFFD7E2E2))),
+        decoration: BoxDecoration(color: c.surface, borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: c.line)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text('Pedidos recientes', style: TextStyle(color: ink, fontSize: 22, fontWeight: FontWeight.w900)),
+          Text('Pedidos recientes', style: TextStyle(color: c.text, fontSize: 22, fontWeight: FontWeight.w900)),
           const SizedBox(height: 4),
-          const Text('Últimos 50 pedidos por zona', style: TextStyle(color: quiet, fontSize: 12)),
+          Text('Últimos 50 pedidos por zona', style: TextStyle(color: c.quiet, fontSize: 12)),
           if (filteredOrders.isEmpty) Padding(padding: const EdgeInsets.symmetric(vertical: 22),
             child: Text(loading ? 'Cargando pedidos...' : error != null
               ? 'No se pudieron consultar los pedidos.' : 'Sin pedidos por mostrar.',
-              style: const TextStyle(color: quiet)))
+              style: TextStyle(color: c.quiet)))
           else for (final order in filteredOrders) orderRow(order),
         ])),
     ]);
@@ -346,13 +352,13 @@ class _RolePanelState extends State<RolePanel> {
       return RefreshIndicator(onRefresh: refresh, child: ListView(
         physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.all(20), children: [
           Wrap(spacing: 12, runSpacing: 10, crossAxisAlignment: WrapCrossAlignment.center,
-            children: [Text(title, style: const TextStyle(color: ink, fontSize: 30, fontWeight: FontWeight.w900)),
+            children: [Text(title, style: TextStyle(color: c.text, fontSize: 30, fontWeight: FontWeight.w900)),
               OutlinedButton.icon(onPressed: loading ? null : refresh, icon: const Icon(Icons.refresh), label: const Text('Actualizar')),
               if (widget.section == 'repartidores') FilledButton.icon(onPressed: loading ? null : createDriver,
                 icon: const Icon(Icons.person_add_alt_1_outlined), label: const Text('Nuevo repartidor'))]),
           const SizedBox(height: 16),
           if (loading) const LinearProgressIndicator(),
-          if (error != null) Text(error!, style: const TextStyle(color: Color(0xFF9F3D2D))),
+          if (error != null) Text(error!, style: TextStyle(color: c.error)),
           if (widget.section == 'pedidos') ...[filters(), const SizedBox(height: 16), orderSections()],
           if (widget.section == 'zonas') zoneSection(),
           if (widget.section == 'repartidores') ...[
@@ -373,23 +379,22 @@ class _RolePanelState extends State<RolePanel> {
         padding: EdgeInsets.fromLTRB(padding, 24, padding, 36), children: [
           Wrap(spacing: 18, runSpacing: 14, alignment: WrapAlignment.spaceBetween,
             crossAxisAlignment: WrapCrossAlignment.center, children: [
-              const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('Operación', style: TextStyle(color: ink, fontSize: 32, fontWeight: FontWeight.w900)),
-                Text('Pedidos, entregas y operación por zona.', style: TextStyle(color: quiet)),
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('Operación', style: TextStyle(color: c.text, fontSize: 32, fontWeight: FontWeight.w900)),
+                Text('Pedidos, entregas y operación por zona.', style: TextStyle(color: c.quiet)),
               ]),
               Wrap(spacing: 8, children: [
                 OutlinedButton.icon(onPressed: loading ? null : refresh,
                   icon: const Icon(Icons.refresh_rounded), label: const Text('Actualizar datos')),
                 FilledButton.icon(onPressed: loading ? null : createDriver,
-                  style: FilledButton.styleFrom(backgroundColor: ink, foregroundColor: Colors.white),
                   icon: const Icon(Icons.person_add_alt_1_outlined), label: const Text('Nuevo repartidor')),
               ]),
             ]),
           const SizedBox(height: 22),
-          if (loading) const LinearProgressIndicator(color: ink),
+          if (loading) LinearProgressIndicator(color: c.action),
           if (error != null) Padding(padding: const EdgeInsets.symmetric(vertical: 10),
-            child: Text(error!, style: const TextStyle(color: Color(0xFF9F3D2D)))),
-          Container(color: steel, padding: const EdgeInsets.symmetric(vertical: 10),
+            child: Text(error!, style: TextStyle(color: c.error))),
+          Container(color: c.soft, padding: const EdgeInsets.symmetric(vertical: 10),
             child: wide ? Row(children: [
               summary('Clientes', number(users['cliente'])), summary('Repartidores', number(users['repartidor'])),
               summary('Pedidos', number(orderCount)), summary('Entregas pendientes', number(pendingCount)),
@@ -561,6 +566,10 @@ class _RolePanelState extends State<RolePanel> {
                       Text("${(zone.value as Map)['productos']} productos  ·  ${(zone.value as Map)['pedidos']} pedidos",
                         style: const TextStyle(
                           color: muted, fontSize: 12)),
+                      if ((zone.value as Map)['descuentos_otorgados'] != null)
+                        Text('Descuentos: ${formatMxn(((zone.value as Map)['descuentos_otorgados'] as num).toDouble())}'
+                            ' en ${(zone.value as Map)['pedidos_con_descuento']} pedidos',
+                          style: const TextStyle(color: muted, fontSize: 12)),
                     ]),
                 ),
             ]),

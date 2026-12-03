@@ -42,6 +42,8 @@ class _AdminFleetState extends State<AdminFleet> {
     super.dispose();
   }
 
+  CraftColorsTheme get c => context.craft;
+
   Future<void> _poll() async {
     if (_polling || !mounted) return;
     final app = context.read<AppState>();
@@ -101,7 +103,7 @@ class _AdminFleetState extends State<AdminFleet> {
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('Flota en vivo', style: CraftType.body(size: 28, weight: FontWeight.w800)),
           Text('Pedidos reales de las tres zonas atendidos por repartidores ficticios.',
-            style: CraftType.body(size: 13, color: CraftPalette.quiet)),
+            style: CraftType.body(size: 13, color: c.quiet)),
         ])),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
@@ -114,7 +116,7 @@ class _AdminFleetState extends State<AdminFleet> {
       ]),
       if (d['error'] != null) ...[
         const SizedBox(height: 10),
-        Text('Aviso de base de datos: ${d['error']}', style: const TextStyle(color: Color(0xFFB8301F))),
+        Text('Aviso de base de datos: ${d['error']}', style: TextStyle(color: c.error)),
       ],
       const SizedBox(height: 14),
       if (wide)
@@ -165,11 +167,11 @@ class _AdminFleetState extends State<AdminFleet> {
     final k = d['indicadores'] as Map;
     final closed = (d['cerrados'] as List).length;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      LayoutBuilder(builder: (context, c) => GridView.count(
-        crossAxisCount: c.maxWidth >= 560 ? 4 : 2, shrinkWrap: true, physics: const NeverScrollableScrollPhysics(),
+      LayoutBuilder(builder: (context, caja) => GridView.count(
+        crossAxisCount: caja.maxWidth >= 560 ? 4 : 2, shrinkWrap: true, physics: const NeverScrollableScrollPhysics(),
         mainAxisSpacing: 8, crossAxisSpacing: 8,
         // Altura fija de ~74 px sin importar el ancho disponible.
-        childAspectRatio: ((c.maxWidth - (c.maxWidth >= 560 ? 24 : 8)) / (c.maxWidth >= 560 ? 4 : 2)) / 74,
+        childAspectRatio: ((caja.maxWidth - (caja.maxWidth >= 560 ? 24 : 8)) / (caja.maxWidth >= 560 ? 4 : 2)) / 74,
         children: [
           _Kpi('${k['pedidos_activos']}', 'pedidos activos'),
           _Kpi('${k['entregados']}', 'entregados'),
@@ -182,7 +184,7 @@ class _AdminFleetState extends State<AdminFleet> {
       const SizedBox(height: 12),
       Card(child: Padding(padding: const EdgeInsets.all(14), child: Column(
         crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('SIMULACIÓN', style: CraftType.label(size: 11, color: CraftPalette.quiet, spacing: 1)),
+          Text('SIMULACIÓN', style: CraftType.label(size: 11, color: c.quiet, spacing: 1)),
           Row(children: [
             const Text('Velocidad'),
             const SizedBox(width: 12),
@@ -205,8 +207,7 @@ class _AdminFleetState extends State<AdminFleet> {
           const SizedBox(height: 6),
           Wrap(spacing: 8, runSpacing: 8, children: [
             FilledButton.icon(onPressed: _busy ? null : () => _control('generar_pedido'),
-              icon: const Icon(Icons.add_shopping_cart_rounded, size: 18), label: const Text('Generar pedido'),
-              style: FilledButton.styleFrom(backgroundColor: CraftPalette.copper)),
+              icon: const Icon(Icons.add_shopping_cart_rounded, size: 18), label: const Text('Generar pedido')),
             OutlinedButton.icon(onPressed: _busy ? null : () => _control('cerrar_calle'),
               icon: const Icon(Icons.construction_rounded, size: 18), label: const Text('Cerrar una calle')),
             OutlinedButton(onPressed: _busy || closed == 0 ? null : () => _control('abrir_calles'),
@@ -222,21 +223,21 @@ class _AdminFleetState extends State<AdminFleet> {
       ]),
       const SizedBox(height: 6),
       Text('Los pedidos generados son reales (cliente demo) y descuentan existencias.',
-        style: CraftType.body(size: 12, color: CraftPalette.quiet)),
+        style: CraftType.body(size: 12, color: c.quiet)),
     ]);
   }
 
   Widget _legend(Color color, String text) => Row(mainAxisSize: MainAxisSize.min, children: [
     Container(width: 10, height: 10, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
     const SizedBox(width: 5),
-    Text(text, style: CraftType.body(size: 12, color: CraftPalette.quiet)),
+    Text(text, style: CraftType.body(size: 12, color: c.quiet)),
   ]);
 
   Widget _section(String title, Widget child, double width) => SizedBox(
     width: width == double.infinity ? null : width,
     child: Card(child: Padding(padding: const EdgeInsets.all(14), child: Column(
       crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(title.toUpperCase(), style: CraftType.label(size: 11, color: CraftPalette.quiet, spacing: 1)),
+        Text(title.toUpperCase(), style: CraftType.label(size: 11, color: c.quiet, spacing: 1)),
         const SizedBox(height: 8),
         child,
       ]))),
@@ -255,7 +256,7 @@ class _AdminFleetState extends State<AdminFleet> {
         cells: [
           DataCell(Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(o['clave'] as String, style: const TextStyle(fontWeight: FontWeight.w800)),
-            Text(o['cliente'] as String, style: CraftType.body(size: 11.5, color: CraftPalette.quiet)),
+            Text(o['cliente'] as String, style: CraftType.body(size: 11.5, color: c.quiet)),
           ])),
           DataCell(_StateChip(o['estado'] as String, o['estado_texto'] as String)),
           DataCell(Text((o['repartidor'] as Map?)?['nombre'] as String? ?? (o['ofrecido_a'] != null ? '→ ${o['ofrecido_a']}' : '—'))),
@@ -286,7 +287,7 @@ class _AdminFleetState extends State<AdminFleet> {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       for (final l in lines.take(14))
         Padding(padding: const EdgeInsets.symmetric(vertical: 2), child: Text.rich(TextSpan(children: [
-          TextSpan(text: '${l['hora']}  ', style: const TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF07566E))),
+          TextSpan(text: '${l['hora']}  ', style: TextStyle(fontWeight: FontWeight.w800, color: c.actionText)),
           TextSpan(text: l['mensaje'] as String),
         ]), style: CraftType.body(size: 13))),
     ]);
@@ -299,12 +300,12 @@ class _Kpi extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-    decoration: BoxDecoration(color: Colors.white, border: Border.all(color: CraftPalette.line),
+    decoration: BoxDecoration(color: context.craftSurface, border: Border.all(color: context.craftLine),
       borderRadius: BorderRadius.circular(14)),
     child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
       FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft,
         child: Text(value, style: CraftType.body(size: 22, weight: FontWeight.w800))),
-      Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: CraftType.body(size: 12, color: CraftPalette.quiet)),
+      Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: CraftType.body(size: 12, color: context.craftQuiet)),
     ]),
   );
 }
@@ -314,16 +315,17 @@ class _StateChip extends StatelessWidget {
   final String state, text;
   @override
   Widget build(BuildContext context) {
+    final c = context.craft;
     final color = switch (state) {
-      'buscando' => const Color(0xFF8A5D00),
-      'a_sucursal' || 'cargando' => const Color(0xFF07566E),
-      'en_camino' || 'en_puerta' => const Color(0xFF1B8449),
-      'cancelado' => const Color(0xFFB8301F),
-      _ => CraftPalette.quiet,
+      'buscando' => c.warning,
+      'a_sucursal' || 'cargando' => c.actionText,
+      'en_camino' || 'en_puerta' => c.success,
+      'cancelado' => c.error,
+      _ => c.quiet,
     };
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-      decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(20)),
+      decoration: BoxDecoration(border: Border.all(color: color), borderRadius: BorderRadius.circular(20)),
       child: Text(text, style: CraftType.label(size: 11, color: color, spacing: 0.1)),
     );
   }

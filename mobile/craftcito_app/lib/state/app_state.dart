@@ -1,10 +1,13 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart' show ThemeMode;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../sim/sim_map.dart';
 import '../models/product.dart';
+import '../models/quote.dart';
 import '../services/api_client.dart';
 import '../services/cache.dart' as cache;
 import '../services/token_store.dart';
@@ -40,6 +43,26 @@ class AppState extends ChangeNotifier {
   List<String> categories = [];
   String searchQuery = '';
   String? selectedCategory;
+  /// Filtros del catálogo masivo: solo con descuento, solo disponibles y orden.
+  bool promoOnly = false;
+  bool availableOnly = false;
+  String sortOrder = 'relevancia';
+  static const sortOrders = ['relevancia', 'precio_asc', 'precio_desc', 'nombre'];
+  /// Promociones vigentes (banner de la portada).
+  List<Map<String, dynamic>> promotions = [];
+
+  /// Tema elegido por la persona (se conserva entre sesiones).
+  ThemeMode themeMode = ThemeMode.system;
+
+  /// Pestaña del área de cliente (0 inicio, 1 tienda, 2 pedidos, 3 seguimiento) y si
+  /// un visitante sin sesión ya pasó de la portada a la tienda. Viven aquí para que el
+  /// logo pueda volver al inicio desde cualquier pantalla sin perder carrito ni sesión.
+  int homeTab = 0;
+  bool browsing = false;
+
+  /// Vista previa vigente y clave de idempotencia del intento de compra actual.
+  Quote? quote;
+  String? _checkoutKey;
   int currentPage = 1;
   final int pageSize = 24;
   int totalProducts = 0;
@@ -50,8 +73,12 @@ class AppState extends ChangeNotifier {
   final Map<int, Product> _cartProducts = {};
 
   int get cartCount => cart.values.fold(0, (a, b) => a + b);
+  /// Total estimado con promociones (solo informativo: la API calcula el definitivo).
   double get cartTotal => cart.entries.fold<double>(
-    0, (sum, item) => sum + (_cartProducts[item.key]?.price ?? 0) * item.value,
+    0, (sum, item) => sum + (_cartProducts[item.key]?.finalPrice ?? 0) * item.value,
+  );
+  double get cartSavings => cart.entries.fold<double>(
+    0, (sum, item) => sum + (_cartProducts[item.key]?.savings ?? 0) * item.value,
   );
 
   /// Detalle del carrito conservado al cambiar de página del catálogo.
@@ -65,6 +92,7 @@ class AppState extends ChangeNotifier {
     restoringSession = true;
     final prefs = await SharedPreferences.getInstance();
     zone = prefs.getString('zone') ?? 'centro';
+    themeMode = _themeFrom(prefs.getString('theme'));
     deliveryNode = prefs.getInt('deliveryNode');
     deliveryLabel = prefs.getString('deliveryLabel');
     lastOrderId = prefs.getInt('lastOrderId');
@@ -74,7 +102,95 @@ class AppState extends ChangeNotifier {
     notifyListeners();
     await loadCategories();
     await loadCatalog();
+    await loadPromotions();
   }
+
+  static ThemeMode _themeFrom(String? value) => switch (value) {
+    'light' => ThemeMode.light,
+    'dark' => ThemeMode.dark,
+    _ => ThemeMode.system,
+  };
+
+  Future<void> setThemeMode(ThemeMode mode) async {
+    themeMode = mode;
+    notifyListeners();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('theme', mode.name);
+    } catch (_) {
+      // Si no se puede guardar, el tema elegido sigue aplicado en esta sesión.
+    }
+  }
+
+  /// Logo: vuelve al inicio del rol sin cerrar sesión ni vaciar el carrito.
+  void goHome({bool toLanding = false}) {
+    homeTab = 0;
+    if (toLanding && token == null) browsing = false;
+    notifyListeners();
+  }
+
+  void setHomeTab(int tab) {
+    homeTab = tab;
+    notifyListeners();
+  }
+
+  void startBrowsing({int tab = 1}) {
+    browsing = true;
+    homeTab = tab;
+    notifyListeners();
+  }
+
+  Future<void> loadPromotions() async {
+    try {
+      final response = await api.request('/v1/promotions?zona=$zone') as Map<String, dynamic>;
+      promotions = [for (final p in response['promotions'] as List) Map<String, dynamic>.from(p as Map)];
+      notifyListeners();
+    } catch (_) {
+      promotions = [];   // el banner muestra sus textos informativos sin promociones
+    }
+  }
+
+  /// Banner de promociones: lleva al catálogo filtrado por productos con descuento.
+  Future<void> showDiscounted() async {
+    promoOnly = true;
+    searchQuery = '';
+    selectedCategory = null;
+    currentPage = 1;
+    homeTab = 1;
+    browsing = true;
+    notifyListeners();
+    await loadCatalog();
+  }
+
+  Future<void> setPromoOnly(bool value) async {
+    promoOnly = value;
+    currentPage = 1;
+    await loadCatalog();
+  }
+
+  Future<void> setAvailableOnly(bool value) async {
+    availableOnly = value;
+    currentPage = 1;
+    await loadCatalog();
+  }
+
+  Future<void> setSortOrder(String value) async {
+    if (!sortOrders.contains(value) || value == sortOrder) return;
+    sortOrder = value;
+    currentPage = 1;
+    await loadCatalog();
+  }
+
+  Map<String, String> _catalogQuery(String zona, int page) => {
+    'zona': zona,
+    'page': page.toString(),
+    'page_size': pageSize.toString(),
+    if (searchQuery.isNotEmpty) 'q': searchQuery,
+    if (selectedCategory != null) 'categoria': selectedCategory!,
+    if (promoOnly) 'promocion': 'true',
+    if (availableOnly) 'disponible': 'true',
+    if (sortOrder != 'relevancia') 'orden': sortOrder,
+  };
 
   /// La identidad restaurada siempre se consulta al servidor, no al rol local.
   Future<void> restoreSession() async {
@@ -161,12 +277,15 @@ class AppState extends ChangeNotifier {
     await _persistCart();
     searchQuery = '';
     selectedCategory = null;
+    promoOnly = false;
     currentPage = 1;
+    quote = null;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('zone', zone);
     notifyListeners();
     await loadCategories();
     await loadCatalog();
+    await loadPromotions();
   }
 
   Future<void> loadCategories() async {
@@ -207,16 +326,11 @@ class AppState extends ChangeNotifier {
     final requestedSearch = searchQuery;
     final requestedCategory = selectedCategory;
     final requestedPage = currentPage;
+    final requestedFilters = promoOnly || availableOnly || sortOrder != 'relevancia';
     loading = true;
     error = null;
     notifyListeners();
-    final parameters = <String, String>{
-      'zona': requestedZone,
-      'page': requestedPage.toString(),
-      'page_size': pageSize.toString(),
-      if (requestedSearch.isNotEmpty) 'q': requestedSearch,
-      if (requestedCategory != null) 'categoria': requestedCategory,
-    };
+    final parameters = _catalogQuery(requestedZone, requestedPage);
     final query = Uri(queryParameters: parameters).query;
     try {
       final response = await api.request('/v1/products?$query')
@@ -235,7 +349,8 @@ class AppState extends ChangeNotifier {
       // Solo la primera página, sin filtros, se conserva para uso sin red.
       if (requestedPage == 1 &&
           requestedSearch.isEmpty &&
-          requestedCategory == null) {
+          requestedCategory == null &&
+          !requestedFilters) {
         try {
           await cache.saveProductCache(
               requestedZone, jsonEncode(response['products']));
@@ -260,6 +375,8 @@ class AppState extends ChangeNotifier {
             .toList();
         searchQuery = '';
         selectedCategory = null;
+        promoOnly = false;
+        availableOnly = false;
         currentPage = 1;
         totalProducts = products.length;
         totalPages = 1;
@@ -329,13 +446,7 @@ class AppState extends ChangeNotifier {
   Future<void> refreshStock() async {
     if (loading || offlineCache || products.isEmpty) return;
     final requestId = _catalogRequestId;
-    final parameters = <String, String>{
-      'zona': zone,
-      'page': currentPage.toString(),
-      'page_size': pageSize.toString(),
-      if (searchQuery.isNotEmpty) 'q': searchQuery,
-      if (selectedCategory != null) 'categoria': selectedCategory!,
-    };
+    final parameters = _catalogQuery(zone, currentPage);
     try {
       final response = await api.request(
           '/v1/products?${Uri(queryParameters: parameters).query}') as Map<String, dynamic>;
@@ -379,9 +490,16 @@ class AppState extends ChangeNotifier {
       cart[p.id] = current + 1;
       _cartProducts[p.id] = p;
       error = null;
-      _persistCart();
+      _cartChanged();
     }
     notifyListeners();
+  }
+
+  /// Un carrito distinto invalida la vista previa y el intento de compra anterior.
+  void _cartChanged() {
+    quote = null;
+    _checkoutKey = null;
+    _persistCart();
   }
 
   void removeFromCart(int productId) {
@@ -392,7 +510,7 @@ class AppState extends ChangeNotifier {
     } else {
       cart[productId] = qty - 1;
     }
-    _persistCart();
+    _cartChanged();
     notifyListeners();
   }
 
@@ -443,6 +561,10 @@ class AppState extends ChangeNotifier {
     role = null;
     userName = null;
     sessionRestoreError = null;
+    quote = null;
+    _checkoutKey = null;
+    homeTab = 0;
+    browsing = false;
     cart.clear();
     _cartProducts.clear();
     _persistCart();
@@ -481,21 +603,50 @@ class AppState extends ChangeNotifier {
     await prefs.setString('deliveryLabel', label);
   }
 
-  Future<int> checkout() async {
+  Map<String, dynamic> _orderBody() => {
+    'zona': zone,
+    // Sucursal de la zona que surte los productos del carrito.
+    'sucursal_id': _cartProducts.isEmpty ? 1 : _cartProducts.values.first.branchId,
+    'items': cart.entries.map((e) => {'producto_id': e.key, 'cantidad': e.value}).toList(),
+  };
+
+  static String _newKey() {
+    final random = Random.secure();
+    return List.generate(32, (_) => random.nextInt(16).toRadixString(16)).join();
+  }
+
+  /// Vista previa calculada por la API: no crea el pedido ni aparta inventario.
+  Future<Quote> requestQuote() async {
+    if (token == null) throw ApiFailure('Inicia sesión para revisar tu pedido.');
+    if (cart.isEmpty) throw ApiFailure('Tu carrito está vacío.');
+    if (offlineCache) throw ApiFailure('Necesitas conexión para calcular tu pedido.');
+    final data = await api.request('/v1/orders/quote', method: 'POST', token: token, body: _orderBody())
+        as Map<String, dynamic>;
+    quote = Quote.fromJson(data);
+    // Misma clave para todos los reintentos de ESTA confirmación.
+    _checkoutKey ??= _newKey();
+    notifyListeners();
+    return quote!;
+  }
+
+  /// Confirma exactamente lo que el cliente vio. Si la API calcula otro total
+  /// (promoción o precio cambió), no registra nada: actualiza [quote] y lanza el error
+  /// para pedir una nueva confirmación. El carrito solo se vacía si el pedido se creó.
+  Future<int> confirmOrder() async {
+    final shown = quote;
+    if (shown == null) throw ApiFailure('Revisa la vista previa antes de confirmar.');
     if (token == null) throw ApiFailure('Inicia sesión para comprar.');
-    if (cart.isEmpty) throw ApiFailure('Carrito vacío.');
     if (offlineCache) throw ApiFailure('Necesitas conexión para confirmar.');
     loading = true;
     error = null;
     notifyListeners();
     try {
-      final data = await api.request('/v1/orders', method: 'POST', token: token,
-        // Sucursal de la zona que surte los productos del carrito.
-        body: {'zona': zone,
-          'sucursal_id': _cartProducts.isEmpty ? 1 : _cartProducts.values.first.branchId,
-          if (deliveryNode != null) 'destino_nodo': deliveryNode,
-          'items': cart.entries.map((e) => {'producto_id': e.key,'cantidad': e.value}).toList()})
-        as Map<String, dynamic>;
+      final data = await api.request('/v1/orders', method: 'POST', token: token, body: {
+        ..._orderBody(),
+        if (deliveryNode != null) 'destino_nodo': deliveryNode,
+        'total_esperado': shown.total,
+        'clave_idempotencia': _checkoutKey ??= _newKey(),
+      }) as Map<String, dynamic>;
       lastOrderId = (data['id'] as num).toInt();
       lastOrderZone = zone;
       final prefs = await SharedPreferences.getInstance();
@@ -503,13 +654,19 @@ class AppState extends ChangeNotifier {
       await prefs.setString('lastOrderZone', zone);
       cart.clear();
       _cartProducts.clear();
+      quote = null;
+      _checkoutKey = null;
       await _persistCart();
-      await loadCatalog();
+      // Las existencias se actualizan en segundo plano: el pedido ya quedó registrado.
+      unawaited(loadCatalog());
       return lastOrderId!;
-    } catch (e) {
+    } on ApiFailure catch (e) {
       error = e.toString();
-      // 409: otro cliente se llevó las últimas unidades; se muestran las existencias reales.
-      if (e is ApiFailure && e.statusCode == 409) {
+      if (e.code == 'cotizacion_cambiada' && e.detail?['cotizacion'] is Map) {
+        quote = Quote.fromJson(Map<String, dynamic>.from(e.detail!['cotizacion'] as Map));
+      } else if (e.statusCode == 409) {
+        // Otro cliente se llevó las últimas unidades: se muestran existencias reales
+        // y se conserva el carrito para que la persona ajuste cantidades.
         loading = false;
         await loadCatalog();
         error = e.toString();
@@ -519,5 +676,14 @@ class AppState extends ChangeNotifier {
       loading = false;
       notifyListeners();
     }
+  }
+
+  /// Compra en un paso (compatibilidad): cotiza y confirma ese mismo total.
+  Future<int> checkout() async {
+    if (token == null) throw ApiFailure('Inicia sesión para comprar.');
+    if (cart.isEmpty) throw ApiFailure('Carrito vacío.');
+    if (offlineCache) throw ApiFailure('Necesitas conexión para confirmar.');
+    await requestQuote();
+    return confirmOrder();
   }
 }

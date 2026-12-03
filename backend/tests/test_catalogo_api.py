@@ -32,6 +32,8 @@ class FakeDb:
                 "nombre": "Tubo PVC hidráulico 1/2 pulg",
                 "precio": Decimal("90.00"), "existencias": 50,
                 "sucursal_id": 1, "categoria": "Tubería PVC hidráulico",
+                "precio_final": Decimal("90.00"), "promo_codigo": None, "promo_nombre": None,
+                "promo_porcentaje": None,
             }]
 
     def fetchone(self):
@@ -54,7 +56,7 @@ def test_catalogo_antiguo_sin_paginacion(fake_db):
     assert "pagination" not in response.json()
     assert response.json()["products"][0]["precio"] == 90.0
     assert len(fake_db.executions) == 1
-    assert " LIMIT " not in fake_db.executions[0][0]
+    assert "LIMIT %s OFFSET" not in fake_db.executions[0][0]   # sin paginación (LIMIT 1 es de la promoción)
 
 
 def test_busqueda_categorias_y_paginacion(fake_db):

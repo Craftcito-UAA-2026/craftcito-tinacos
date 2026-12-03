@@ -5,6 +5,7 @@ administrativa). No elimina datos ni pedidos.
 """
 from app.config import ZONES
 from app.db import connect
+from app import promociones
 from scripts.catalogo_demo import migrar_ficha
 
 
@@ -43,6 +44,8 @@ def migrate() -> None:
             )
             # Ficha de producto (descripción, marca, imagen, especificaciones): solo ADD COLUMN.
             migrar_ficha(cur)
+            # Promociones, precios históricos por línea e idempotencia de pedidos (solo ADD).
+            promociones.migrar(cur)
         print(f"Migración de roles terminada: {zone}")
 
 

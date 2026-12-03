@@ -5,6 +5,8 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
 
+import '../design/back_navigation.dart';
+import '../design/design_system.dart';
 import '../state/app_state.dart';
 
 /// Mapa de entrega académica: coordenadas simuladas, nunca GPS real.
@@ -67,10 +69,11 @@ class _DriverRouteScreenState extends State<DriverRouteScreen> {
   Widget build(BuildContext context) {
     final session = context.watch<AppState>();
     if (session.token == null || session.role != 'repartidor') {
-      return Scaffold(appBar: AppBar(), body: const Center(
+      return Scaffold(appBar: AppBar(leading: const CraftBackButton()), body: const Center(
         child: Text('Inicia sesión como repartidor para consultar el recorrido.')));
     }
-    const navy = Color(0xFF0B2E3A);
+    final c = context.craft;
+    const navy = CraftPalette.petroleum;
     const teal = Color(0xFF00A99D);
     final route = (_tracking?['route'] as List?)?.map((entry) {
           final item = Map<String, dynamic>.from(entry as Map);
@@ -86,9 +89,11 @@ class _DriverRouteScreenState extends State<DriverRouteScreen> {
     final fraction = (_tracking?['progress'] as num?)?.toDouble() ?? 0.0;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF4F8F8),
+      backgroundColor: c.background,
       appBar: AppBar(
+        leading: const CraftBackButton(),
         backgroundColor: navy,
+        foregroundColor: Colors.white,
         title: Text('Pedido #${widget.orderId} · ${widget.zone.toUpperCase()}',
             style: const TextStyle(fontWeight: FontWeight.w900)),
         actions: [
@@ -197,15 +202,15 @@ class _DriverRouteScreenState extends State<DriverRouteScreen> {
                   )),
         Container(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 15),
-          color: Colors.white,
-          child: const Row(children: [
-            Icon(Icons.info_outline, color: teal, size: 20),
+          color: c.surface,
+          child: Row(children: [
+            Icon(Icons.info_outline, color: c.actionText, size: 20),
             SizedBox(width: 10),
             Expanded(
                 child: Text(
                     'Mapa de demostración. Las rutas, paradas y posiciones '
                     'son ficticias; no se obtiene GPS real.',
-                    style: TextStyle(fontSize: 12, color: navy))),
+                    style: TextStyle(fontSize: 12, color: c.text))),
           ]),
         ),
       ]),
