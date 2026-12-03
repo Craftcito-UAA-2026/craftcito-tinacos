@@ -1,14 +1,18 @@
 """Craftcito API MVP: una API, tres fragmentos físicos, eventos para analítica."""
 import uuid
+from typing import Literal
 from contextlib import asynccontextmanager
 from pathlib import Path
 
 import psycopg
 from fastapi import Depends, FastAPI, File, HTTPException, Query, Request, UploadFile
+from fastapi.exception_handlers import request_validation_exception_handler
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from app.auth import (
-    current_user, hash_password, issue_token, require_staff, verify_password,
+    current_user, hash_password, issue_token, require_admin, require_staff, verify_password,
 )
 from app.bitacora import registrar, seudonimo_correo
 from app.cifrado import CifradoError, cifrar
@@ -16,8 +20,14 @@ from app.config import ZONES, cors_origins, en_produccion
 from app.db import connect
 from app.domain import PedidoInvalidoError
 from app.limite import cuenta_bloqueada, fallos_por_cuenta, proteger_autenticacion
-from app.pedidos import PedidoError, cancelar_pedido, registrar_pedido
-from app.schemas import LoginInput, OrderInput, RegisterInput, StockAdjustment, Zone
+from app import alineacion_promociones as alineacion
+from app import promociones as promos
+from app.pedidos import PedidoError, cancelar_pedido, cotizar_pedido, registrar_pedido
+from app.precios import PrecioInvalidoError, dinero
+from app.schemas import (
+    LoginInput, OrderInput, PromotionInput, PromotionStateInput, QuoteInput, RegisterInput,
+    StockAdjustment, Zone,
+)
 from app.tracking import PATH, tracking_since
 from app.roles import router as roles_router
 from app.simulacion import rutas as simulador
@@ -26,7 +36,12 @@ from app.simulacion import rutas as simulador
 @asynccontextmanager
 async def ciclo_de_vida(_app):
     simulador.iniciar()   # solo si SIM_ACTIVO=1
+    vigilante = alineacion.vigilante_del_entorno()   # solo si PROMOCIONES_REVISION_SEG > 0
+    if vigilante:
+        vigilante.iniciar()
     yield
+    if vigilante:
+        vigilante.detener()
     simulador.detener()
 
 
@@ -40,7 +55,8 @@ app = FastAPI(
     **_docs,
 )
 app.add_middleware(CORSMiddleware, allow_origins=cors_origins(), allow_credentials=False,
-                   allow_methods=["GET", "POST"], allow_headers=["Authorization", "Content-Type"])
+                   # PUT y PATCH: edición y activación de promociones desde la web de administración.
+                   allow_methods=["GET", "POST", "PUT", "PATCH"], allow_headers=["Authorization", "Content-Type"])
 
 
 @app.middleware("http")
@@ -99,18 +115,41 @@ def login(body: LoginInput):
     registrar("login_exitoso", usuario_id=user["id"], rol=user["rol"])
     return {"token": issue_token(user["id"], user["rol"]), "role": user["rol"]}
 
+# Mejor promoción vigente por producto (una sola, sin acumular): la de mayor porcentaje.
+_PROMO_LATERAL = """LEFT JOIN LATERAL (
+        SELECT pr.codigo, pr.nombre, pr.porcentaje FROM promociones pr
+        WHERE pr.activa AND pr.inicio <= now() AND now() < pr.fin
+          AND (pr.producto_id = p.id OR pr.categoria_id = p.categoria_id)
+        ORDER BY pr.porcentaje DESC, pr.codigo LIMIT 1) promo ON TRUE"""
+# Mismo redondeo que app/precios.py (ROUND_HALF_UP a centavos; round() de NUMERIC en
+# PostgreSQL redondea las mitades alejándose de cero). La API recalcula al cotizar.
+_PRECIO_FINAL = "round(p.precio * (100 - COALESCE(promo.porcentaje, 0)) / 100, 2)"
+_ORDENES = {
+    "relevancia": "(p.imagen IS NULL), p.id",
+    "precio_asc": _PRECIO_FINAL + " ASC, p.id",
+    "precio_desc": _PRECIO_FINAL + " DESC, p.id",
+    "nombre": "p.nombre, p.id",
+}
+
+
 @app.get("/v1/products")
 def products(
     zona: Zone = "centro",
     q: str | None = Query(default=None, max_length=100),
     categoria: str | None = Query(default=None, max_length=100),
+    promocion: bool = Query(default=False, description="Solo productos con descuento vigente"),
+    disponible: bool = Query(default=False, description="Solo con existencias en la zona"),
+    orden: Literal["relevancia", "precio_asc", "precio_desc", "nombre"] = "relevancia",
     page: int | None = Query(default=None, ge=1),
     page_size: int = Query(default=24, ge=1, le=100),
 ):
-    """Busca y pagina productos. Sin parámetros nuevos conserva el contrato anterior."""
+    """Busca, filtra, ordena y pagina productos. Precio original y final calculados por la API.
+
+    Sin ``page`` ni filtros conserva el contrato anterior (lista completa, sin paginación).
+    """
     termino = q.strip() if q else ""
     categoria = categoria.strip() if categoria else ""
-    filtrado = bool(termino or categoria)
+    filtrado = bool(termino or categoria or promocion or disponible or orden != "relevancia")
     paginar = page is not None or filtrado
     pagina = page or 1
 
@@ -125,10 +164,14 @@ def products(
     if categoria:
         condiciones.append("c.nombre=%s")
         parametros.append(categoria)
-    origen = """FROM productos p JOIN categorias c ON c.id=p.categoria_id
+    if promocion:
+        condiciones.append("promo.codigo IS NOT NULL")
+    if disponible:
+        condiciones.append("i.existencias > 0")
+    origen = ("""FROM productos p JOIN categorias c ON c.id=p.categoria_id
                 JOIN inventario_sucursal i ON p.id=i.producto_id
-                JOIN sucursales s ON s.id=i.sucursal_id
-                WHERE """ + " AND ".join(condiciones)
+                JOIN sucursales s ON s.id=i.sucursal_id """ + _PROMO_LATERAL
+              + " WHERE " + " AND ".join(condiciones))
 
     with connect(zona) as conn, conn.cursor() as cur:
         if paginar:
@@ -136,9 +179,11 @@ def products(
             total = cur.fetchone()["total"]
         consulta = ("""SELECT p.id,p.sku,p.nombre,p.precio, i.existencias,
                               s.id AS sucursal_id, c.nombre AS categoria,
-                              p.descripcion, p.marca, p.imagen, p.especificaciones """
-                    # Primero los productos con ficha e ilustración (catálogo curado).
-                    + origen + " ORDER BY (p.imagen IS NULL), p.id")
+                              p.descripcion, p.marca, p.imagen, p.especificaciones,
+                              promo.codigo AS promo_codigo, promo.nombre AS promo_nombre,
+                              promo.porcentaje AS promo_porcentaje, """
+                    + _PRECIO_FINAL + " AS precio_final "
+                    + origen + " ORDER BY " + _ORDENES[orden])
         if paginar:
             consulta += " LIMIT %s OFFSET %s"
             cur.execute(consulta, [*parametros, page_size, (pagina - 1) * page_size])
@@ -146,8 +191,17 @@ def products(
             cur.execute(consulta, parametros)
         data = cur.fetchall()
 
-    respuesta = {"zona": zona,
-                 "products": [dict(x, precio=float(x["precio"])) for x in data]}
+    productos = []
+    for x in data:
+        fila = {k: v for k, v in x.items() if not k.startswith("promo_")}
+        fila["precio"] = float(x["precio"])              # precio original (contrato anterior)
+        fila["precio_final"] = float(x["precio_final"])
+        fila["descuento_pct"] = float(x["promo_porcentaje"] or 0)
+        fila["ahorro"] = float(x["precio"] - x["precio_final"])
+        fila["promocion"] = ({"codigo": x["promo_codigo"], "nombre": x["promo_nombre"],
+                              "porcentaje": float(x["promo_porcentaje"])} if x["promo_codigo"] else None)
+        productos.append(fila)
+    respuesta = {"zona": zona, "products": productos}
     if paginar:
         respuesta["pagination"] = {
             "page": pagina,
@@ -157,6 +211,14 @@ def products(
             "has_next": pagina * page_size < total,
         }
     return respuesta
+
+
+@app.get("/v1/promotions")
+def promotions(zona: Zone = "centro"):
+    """Promociones vigentes (para el banner de la portada)."""
+    with connect(zona) as conn, conn.cursor() as cur:
+        vigentes = promos.vigentes(cur)
+    return {"zona": zona, "promotions": [promos.serializar(p) for p in vigentes]}
 
 
 @app.get("/v1/categories")
@@ -173,21 +235,65 @@ def categories(zona: Zone = "centro"):
         data = cur.fetchall()
     return {"zona": zona, "categories": data}
 
-@app.post("/v1/orders", status_code=201)
-def create_order(body: OrderInput, user: dict = Depends(current_user)):
+def _error_pedido(exc: PedidoError) -> HTTPException:
+    if exc.detalle:
+        return HTTPException(exc.status, {"mensaje": str(exc), **exc.detalle})
+    return HTTPException(exc.status, str(exc))
+
+
+def solo_cliente(user: dict = Depends(current_user)) -> dict:
     if user["rol"] != "cliente":
         raise HTTPException(403, "Solo las cuentas cliente pueden comprar")
-    # Zona y sucursal se validan en la BD: los datos enviados por el cliente no son autoridad.
+    return user
+
+
+CAMPOS_CONFIRMACION = {"total_esperado", "clave_idempotencia"}
+
+
+@app.exception_handler(RequestValidationError)
+async def validacion(request: Request, exc: RequestValidationError):
+    """Las versiones anteriores de la app confirman sin vista previa. No se les acepta el pedido,
+    pero reciben un texto que ya saben mostrar en lugar de la lista de errores de validación."""
+    errores = exc.errors()
+    if request.scope.get("endpoint") is create_order and all(
+            e["type"] == "missing" and e["loc"][-1] in CAMPOS_CONFIRMACION for e in errores):
+        return JSONResponse(status_code=426, content={
+            "detail": "Actualiza Craftcito para confirmar tu pedido (en la web, recarga la página). "
+                      "No se registró nada y tu carrito se conserva."})
+    return await request_validation_exception_handler(request, exc)
+
+
+@app.post("/v1/orders/quote")
+def quote_order(body: QuoteInput, user: dict = Depends(solo_cliente)):
+    """Vista previa del pedido calculada por la API. No crea pedidos ni toca inventario."""
+    try:
+        return cotizar_pedido(body.zona, body.sucursal_id,
+                              [(x.producto_id, x.cantidad) for x in body.items])
+    except PedidoError as exc:
+        raise _error_pedido(exc) from None
+    except PrecioInvalidoError as exc:
+        raise HTTPException(422, str(exc)) from None
+
+
+@app.post("/v1/orders", status_code=201,
+          responses={409: {"description": "Cambió el precio o no hay existencias"},
+                     426: {"description": "App anterior sin total_esperado o clave_idempotencia"}})
+def create_order(body: OrderInput, user: dict = Depends(solo_cliente)):
+    # Zona, sucursal, precios y descuentos se calculan en la BD/API: nada de lo enviado
+    # por el cliente es autoridad (solo producto, cantidad y el total que vio, para comparar).
     try:
         pedido = registrar_pedido(body.zona, body.sucursal_id,
                                   [(x.producto_id, x.cantidad) for x in body.items],
-                                  user["id"], body.destino_nodo)
+                                  user["id"], body.destino_nodo,
+                                  total_esperado=body.total_esperado,
+                                  clave=body.clave_idempotencia)
     except PedidoError as exc:
-        raise HTTPException(exc.status, str(exc)) from None
-    except PedidoInvalidoError as exc:
+        raise _error_pedido(exc) from None
+    except (PedidoInvalidoError, PrecioInvalidoError) as exc:
         raise HTTPException(422, str(exc)) from None
-    total = pedido["total"]
-    return {"id": pedido["id"], "zona": body.zona, "total": float(total),
+    return {"id": pedido["id"], "zona": body.zona, "total": float(pedido["total"]),
+            "total_texto": dinero(pedido["total"]), "subtotal": dinero(pedido["subtotal"]),
+            "descuento": dinero(pedido["descuento"]), "repetido": pedido["repetido"],
             "estado": "confirmado", "pagado": "simulado", "simulation": True}
 
 
@@ -208,9 +314,11 @@ def my_orders(user: dict = Depends(current_user)):
     result = []
     for zone in ZONES:
         with connect(zone) as conn, conn.cursor() as cur:
-            cur.execute("""SELECT id,zona,estado,total,creado_en FROM pedidos
+            cur.execute("""SELECT id,zona,estado,total,COALESCE(subtotal,total) AS subtotal,
+                                  descuento_total,creado_en FROM pedidos
                            WHERE cliente_usuario_id=%s ORDER BY creado_en DESC LIMIT 50""", (user["id"],))
-            result.extend({**row,"total":float(row["total"])} for row in cur.fetchall())
+            result.extend({**row, "total": float(row["total"]), "subtotal": float(row["subtotal"]),
+                           "descuento_total": float(row["descuento_total"])} for row in cur.fetchall())
     return sorted(result, key=lambda r: r["creado_en"], reverse=True)
 
 def owned_order(zone: str, order_id: int, user: dict) -> dict:
@@ -233,6 +341,36 @@ def owned_order(zone: str, order_id: int, user: dict) -> dict:
     if not (is_owner or is_staff or is_assigned_driver):
         raise HTTPException(404, "Pedido no encontrado")
     return order
+
+@app.get("/v1/orders/{zona}/{order_id}")
+def order_detail(zona: Zone, order_id: int, user: dict = Depends(current_user)):
+    """Detalle con los precios HISTÓRICOS de cada línea (no cambian con promociones nuevas)."""
+    order = owned_order(zona, order_id, user)
+    with connect(zona) as conn, conn.cursor() as cur:
+        cur.execute("""SELECT p.estado, COALESCE(p.subtotal,p.total) AS subtotal, p.descuento_total,
+                              s.nombre AS sucursal
+                       FROM pedidos p JOIN sucursales s ON s.id=p.sucursal_id WHERE p.id=%s""",
+                    (order_id,))
+        cabecera = cur.fetchone()
+        cur.execute("""SELECT d.producto_id, pr.sku, pr.nombre, pr.imagen, d.cantidad,
+                              COALESCE(d.precio_original, d.precio_unitario) AS precio_original,
+                              d.precio_unitario, d.descuento_pct, d.promocion_codigo
+                       FROM detalle_pedido d JOIN productos pr ON pr.id=d.producto_id
+                       WHERE d.pedido_id=%s ORDER BY d.id""", (order_id,))
+        lineas = cur.fetchall()
+    return {
+        "id": order_id, "zona": zona, "estado": cabecera["estado"], "sucursal": cabecera["sucursal"],
+        "creado_en": order["creado_en"].isoformat(),
+        "subtotal": dinero(cabecera["subtotal"]), "descuento": dinero(cabecera["descuento_total"]),
+        "total": dinero(order["total"]),
+        "lineas": [{**{k: v for k, v in x.items() if k not in ("precio_original", "precio_unitario",
+                                                                "descuento_pct")},
+                    "precio_original": dinero(x["precio_original"]),
+                    "precio_unitario": dinero(x["precio_unitario"]),
+                    "descuento_pct": float(x["descuento_pct"]),
+                    "importe": dinero(x["precio_unitario"] * x["cantidad"])} for x in lineas],
+    }
+
 
 @app.get("/v1/orders/{zona}/{order_id}/tracking")
 def tracking(zona: Zone, order_id: int, user: dict = Depends(current_user)):
@@ -332,13 +470,84 @@ def metrics(user: dict = Depends(require_staff)):
     result = {}
     for zone in ZONES:
         with connect(zone) as conn, conn.cursor() as cur:
-            cur.execute("""SELECT COUNT(*) AS pedidos,
-                           COALESCE(SUM(total),0) AS ventas FROM pedidos""")
+            cur.execute("""SELECT COUNT(*) AS pedidos, COALESCE(SUM(total),0) AS ventas,
+                                  COALESCE(SUM(descuento_total),0) AS descuentos,
+                                  COUNT(*) FILTER (WHERE descuento_total > 0) AS con_descuento
+                           FROM pedidos WHERE estado <> 'cancelado'""")
             row = cur.fetchone()
             cur.execute("SELECT COUNT(*) AS conexiones FROM pg_stat_activity WHERE datname=current_database()")
             row2 = cur.fetchone()
             cur.execute("SELECT pg_database_size(current_database()) AS bytes")
             row3 = cur.fetchone()
             result[zone] = {"pedidos": row["pedidos"],"ventas_simuladas":float(row["ventas"]),
+                            "descuentos_otorgados": float(row["descuentos"]),
+                            "pedidos_con_descuento": row["con_descuento"],
                             "conexiones":row2["conexiones"],"almacenamiento_bytes":row3["bytes"]}
     return result
+
+
+# --------------------------------------------------------------- promociones (RBAC)
+@app.get("/v1/admin/promotions")
+def admin_promotions(user: dict = Depends(require_admin)):
+    return {"promotions": promos.listar("centro"), "alineacion": alineacion.revisar(aplicar=False)}
+
+
+@app.post("/v1/admin/promotions/reconciliar")
+def reconcile_promotions(user: dict = Depends(require_admin)):
+    """Copia la versión vigente de cada promoción a las zonas atrasadas (también ocurre solo)."""
+    resultado = alineacion.revisar(aplicar=True)
+    registrar("promociones_reconciliacion_manual", usuario_id=user["id"],
+              corregidas=resultado["corregidas"], alineadas=resultado["alineadas"])
+    return resultado
+
+
+def _completar_parcial(codigo: str, exc: promos.PromocionParcialError) -> dict:
+    """Una zona no confirmó: se intenta alinear de inmediato; si sigue caída, queda al vigilante."""
+    registrar("promocion_parcial", codigo=codigo, detalle=str(exc))
+    if not alineacion.revisar(aplicar=True)["alineadas"]:
+        raise exc
+    return next(p for p in promos.listar("centro") if p["codigo"] == codigo)
+
+
+def _guardar_promocion(body: PromotionInput, user: dict, crear: bool) -> dict:
+    try:
+        try:
+            promo = promos.guardar(body.codigo, body.nombre.strip(), body.porcentaje, body.inicio, body.fin,
+                                   body.activa, body.categoria, body.sku, crear=crear)
+        except promos.PromocionParcialError as exc:
+            promo = _completar_parcial(body.codigo, exc)
+    except promos.PromocionError as exc:
+        raise HTTPException(exc.status, str(exc)) from None
+    except PrecioInvalidoError as exc:
+        raise HTTPException(422, str(exc)) from None
+    # Bitácora de seguridad: quién y qué cambió (sin datos personales).
+    registrar("promocion_creada" if crear else "promocion_modificada", usuario_id=user["id"],
+              codigo=promo["codigo"], porcentaje=promo["porcentaje"], activa=promo["activa"])
+    return promo
+
+
+@app.post("/v1/admin/promotions", status_code=201)
+def create_promotion(body: PromotionInput, user: dict = Depends(require_admin)):
+    return _guardar_promocion(body, user, crear=True)
+
+
+@app.put("/v1/admin/promotions/{codigo}")
+def update_promotion(codigo: str, body: PromotionInput, user: dict = Depends(require_admin)):
+    if codigo != body.codigo:
+        raise HTTPException(422, "El código no se puede cambiar")
+    return _guardar_promocion(body, user, crear=False)
+
+
+@app.patch("/v1/admin/promotions/{codigo}")
+def toggle_promotion(codigo: str, body: PromotionStateInput, user: dict = Depends(require_admin)):
+    try:
+        alineacion.revisar(aplicar=True)   # se cambia el estado sobre la versión vigente
+        try:
+            promo = promos.cambiar_estado(codigo, body.activa)
+        except promos.PromocionParcialError as exc:
+            promo = _completar_parcial(codigo, exc)
+    except promos.PromocionError as exc:
+        raise HTTPException(exc.status, str(exc)) from None
+    registrar("promocion_activada" if body.activa else "promocion_desactivada",
+              usuario_id=user["id"], codigo=codigo)
+    return promo

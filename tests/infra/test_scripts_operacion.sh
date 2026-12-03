@@ -52,6 +52,10 @@ done
 [ -z "$faltan" ] && ok "A1 contiene dumps, MongoDB, SHA256SUMS, VERIFICACION y LECTURA" || mal "A1 faltan:$faltan"
 contiene "A1 VERIFICACION incluye conteos de MongoDB" "== mongo" "$nuevo/VERIFICACION.txt"
 
+d="$TMP/r_mismo"; respaldar "$d"; c1=$?; respaldar "$d"; c2=$?
+n_dirs=$(find "$d" -mindepth 1 -maxdepth 1 -type d | wc -l)
+[ "$c1$c2" = 00 ] && [ "$n_dirs" = 2 ] && ok "A1b dos respaldos seguidos (mismo segundo) usan carpetas distintas y ambos validan"   || mal "A1b respaldos seguidos: salidas $c1/$c2, carpetas $n_dirs"
+
 respaldar "$TMP/r_pg" FALLA_PG_RESTORE=centro; espera_codigo "A2 pg_restore --list falla en centro" no0 $?
 no_contiene "A2 no declara el respaldo listo" "Respaldo listo" "$TMP/salida.txt"
 ls -d "$TMP"/r_pg/*.INVALIDO >/dev/null 2>&1 && ok "A2 el respaldo quedó marcado .INVALIDO" || mal "A2 no se marcó .INVALIDO"
@@ -91,6 +95,107 @@ env CRAFTCITO_DIR="$proyecto" bash "$RAIZ/scripts/actualizar_produccion.sh" --ap
 espera_codigo "A10 actualizar_produccion rechaza un nombre de rama (exige SHA completo)" no0 $?
 env CRAFTCITO_DIR="$proyecto" bash "$RAIZ/scripts/actualizar_produccion.sh" --aplicar 87ac2e0 > "$TMP/salida.txt" 2>&1
 espera_codigo "A10 actualizar_produccion rechaza un SHA abreviado" no0 $?
+
+# ---------------------------------------------------------------------------
+echo "== D. actualizar_produccion.sh (historial divergente, nginx -t, .env y worker)"
+origen="$TMP/origen.git"; servidor="$TMP/servidor"
+git init -q --bare "$origen"
+git clone -q "$origen" "$servidor" 2>/dev/null
+mkdir -p "$servidor/scripts" "$servidor/infra/gateway" "$servidor/database"
+cp "$RAIZ/compose.yaml" "$RAIZ/compose.produccion.yaml" "$servidor/"
+cp "$RAIZ"/infra/gateway/*.conf "$servidor/infra/gateway/"
+cp "$RAIZ"/scripts/{lib_docker,respaldo_produccion,actualizar_produccion,aplicar_seguridad_bd}.sh "$servidor/scripts/"
+cp "$RAIZ"/database/002_seguridad.sql "$RAIZ"/database/003_mongo_worker.js "$servidor/database/"
+printf '.env
+' > "$servidor/.gitignore"
+gitc() { git -C "$servidor" -c user.name=prueba -c user.email=prueba@example.invalid "$@"; }
+gitc add -A && gitc commit -qm desplegado && gitc push -q origin HEAD:refs/heads/main 2>/dev/null
+desplegado=$(git -C "$servidor" rev-parse HEAD)
+# Historia reescrita: el commit nuevo NO desciende del desplegado (rama huérfana).
+gitc checkout -q --orphan reescrita && gitc add -A && echo "# nuevo" >> "$servidor/compose.yaml"   && gitc commit -qam reescrito && gitc push -q origin reescrita 2>/dev/null
+nuevo_sha=$(git -C "$servidor" rev-parse HEAD)
+gitc checkout -q --detach "$desplegado"
+cat > "$servidor/.env" <<'ENV'
+DB_USER=adm
+DB_PASSWORD=p
+MONGO_USER=root
+MONGO_PASSWORD=r
+DB_APP_USER=craftcito_api
+DB_APP_PASSWORD=a
+DB_ANA_USER=craftcito_analitica
+DB_ANA_PASSWORD=b
+SEUDONIMO_SAL=s
+DB_WORKER_USER=craftcito_worker
+DB_WORKER_PASSWORD=w
+MONGO_WORKER_USER=craftcito_worker
+MONGO_WORKER_PASSWORD=mw
+JWT_SECRET=j
+CORS_ORIGINS=https://a.vercel.app
+DOMINIO=x.test
+ENV
+curl_falso="$TMP/curlbin"; mkdir -p "$curl_falso"
+cat > "$curl_falso/curl" <<'CURL'
+#!/bin/sh
+case "$*" in *-sI*) echo "strict-transport-security: max-age=31536000" ;; *) echo '{"ready":true}' ;; esac
+CURL
+chmod +x "$curl_falso/curl"
+actualizar() {  # actualizar [VAR=valor...] -> salida en $TMP/salida.txt
+  : > "$TMP/docker.log"
+  env PATH="$curl_falso:$PATH" CRAFTCITO_DOCKER="bash $FALSO" CRAFTCITO_DIR="$servidor" DESTINO_RESPALDOS="$TMP/r_act"       DOCKER_FALSO_LOG="$TMP/docker.log" ESPERA_WORKER=5 "$@"       bash "$servidor/scripts/actualizar_produccion.sh" --aplicar "$nuevo_sha" > "$TMP/salida.txt" 2>&1
+}
+actualizar FALLA_NGINX=1; espera_codigo "D1 nginx -t fallido detiene el despliegue" no0 $?
+contiene "D1 muestra el error de nginx" "nginx -t FALLÓ" "$TMP/salida.txt"
+no_contiene "D1 no declara éxito" "DESPLIEGUE CORRECTO" "$TMP/salida.txt"
+no_contiene "D1 no recrea contenedores" " up " "$TMP/docker.log"
+[ "$(git -C "$servidor" rev-parse HEAD)" = "$desplegado" ] && ok "D1 el código regresó al commit desplegado" || mal "D1 el código quedó en otro commit"
+
+sed -i '/^DB_WORKER_PASSWORD=/d' "$servidor/.env"
+actualizar; espera_codigo "D2 falta DB_WORKER_PASSWORD en .env" no0 $?
+contiene "D2 nombra la variable faltante" "DB_WORKER_PASSWORD" "$TMP/salida.txt"
+[ "$(git -C "$servidor" rev-parse HEAD)" = "$desplegado" ] && ok "D2 no cambió el código" || mal "D2 cambió el código"
+echo "DB_WORKER_PASSWORD=w" >> "$servidor/.env"
+
+# Cuentas: distintas entre sí y de la administrativa, con contraseña y sin valores de ejemplo.
+cp "$servidor/.env" "$TMP/env.bueno"
+cuenta_mala() {  # cuenta_mala <nombre> <VARIABLE> <valor> <texto esperado>
+  sed -i "s|^$2=.*|$2=$3|" "$servidor/.env"
+  actualizar; espera_codigo "D2b $1" no0 $?
+  contiene "D2b $1: explica el motivo" "$4" "$TMP/salida.txt"
+  no_contiene "D2b $1: no toca Docker" "." "$TMP/docker.log"
+  cp "$TMP/env.bueno" "$servidor/.env"
+}
+cuenta_mala "la API usa la cuenta administrativa" DB_APP_USER adm "DB_USER y DB_APP_USER deben ser cuentas distintas"
+cuenta_mala "la API y el worker comparten cuenta" DB_WORKER_USER craftcito_api "DB_APP_USER y DB_WORKER_USER deben ser cuentas distintas"
+cuenta_mala "el worker usa root de MongoDB" MONGO_WORKER_USER root "MONGO_USER y MONGO_WORKER_USER deben ser cuentas distintas"
+cuenta_mala "contraseña administrativa reutilizada" DB_APP_PASSWORD p "DB_PASSWORD y DB_APP_PASSWORD deben ser contraseñas distintas"
+cuenta_mala "contraseña vacía entre comillas" MONGO_WORKER_PASSWORD '""' "MONGO_WORKER_PASSWORD falta o está vacía"
+cuenta_mala "contraseña de ejemplo" DB_WORKER_PASSWORD CAMBIAR_PASSWORD_WORKER "DB_WORKER_PASSWORD conserva el valor de ejemplo"
+
+actualizar FALLA_MIGRACIONES=1; espera_codigo "D2c migraciones fallidas detienen el despliegue" no0 $?
+no_contiene "D2c no recrea contenedores" " up " "$TMP/docker.log"
+no_contiene "D2c no declara éxito" "DESPLIEGUE CORRECTO" "$TMP/salida.txt"
+[ "$(git -C "$servidor" rev-parse HEAD)" = "$desplegado" ] && ok "D2c el código regresó al commit desplegado" || mal "D2c el código quedó en otro commit"
+
+actualizar WORKER_SIN_PERMISO=1; espera_codigo "D3 worker sin permisos se detecta" no0 $?
+no_contiene "D3 no declara éxito" "DESPLIEGUE CORRECTO" "$TMP/salida.txt"
+gitc checkout -q --detach "$desplegado"
+
+actualizar FALLA_UP=1; espera_codigo "D4 docker compose up fallido" no0 $?
+no_contiene "D4 no declara éxito" "DESPLIEGUE CORRECTO" "$TMP/salida.txt"
+gitc checkout -q --detach "$desplegado"
+
+actualizar; espera_codigo "D5 despliegue correcto con historial divergente" 0 $?
+contiene "D5 declara éxito solo al final" "DESPLIEGUE CORRECTO" "$TMP/salida.txt"
+[ "$(git -C "$servidor" rev-parse HEAD)" = "$nuevo_sha" ] && ok "D5 quedó en el SHA exacto" || mal "D5 SHA distinto"
+contiene "D5 recrea solo api, mongo_worker y gateway" "up -d --build --no-deps api mongo_worker gateway" "$TMP/docker.log"
+no_contiene "D5 nunca usa down ni volúmenes" "compose.* down\|volume " "$TMP/docker.log"
+contiene "D5 migra en un contenedor aparte" "run --rm --no-deps -T migraciones" "$TMP/docker.log"
+orden=$(grep -nE 'run --rm --no-deps -T migraciones| up -d ' "$TMP/docker.log" | sed -n '1s/.*migraciones$/primero/p')
+[ "$orden" = primero ] && ok "D5 migra antes de recrear los servicios" || mal "D5 orden de migraciones incorrecto"
+
+gitc checkout -q --detach "$desplegado"
+actualizar SIN_MIGRACIONES=1; espera_codigo "D6 commit sin servicio de migraciones (rollback) se despliega" 0 $?
+no_contiene "D6 no intenta ejecutar migraciones" " run --rm --no-deps -T migraciones" "$TMP/docker.log"
 
 # ---------------------------------------------------------------------------
 echo "== C. Reglas estáticas de seguridad"

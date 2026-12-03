@@ -10,7 +10,7 @@
 
 ```text
 CRAFTCITO_tinacos/
-├── compose.yaml                   # 3 PostgreSQL + Mongo + API + worker de eventos
+├── compose.yaml                   # 3 PostgreSQL + Mongo + migraciones + API + worker de eventos
 ├── .env.example                   # secretos: copiar a .env, nunca subir .env
 ├── database/001_schema.sql        # 12 tablas, FK, CHECK, índices, función, procedimiento, trigger
 ├── backend/
@@ -80,9 +80,11 @@ Copy-Item .env.example .env
 notepad .env
 ```
 
-**Antes de continuar**, en `.env` reemplaza `DB_PASSWORD`, `MONGO_PASSWORD` y `JWT_SECRET` por secretos propios. Para JWT utiliza al menos 32 caracteres aleatorios. No compartas estos valores ni los subas a GitHub.
+**Antes de continuar**, en `.env` reemplaza todos los valores `CAMBIAR_*` por secretos propios y **distintos entre sí** (las cuentas de la API, la analítica y el worker son obligatorias). Para JWT utiliza al menos 32 caracteres aleatorios. No compartas estos valores ni los subas a GitHub. Si tu `.env` es anterior, agrega las cuatro variables `DB_WORKER_*` y `MONGO_WORKER_*` de `.env.example`.
 
 ```powershell
+docker compose up -d pg_norte pg_centro pg_sur mongo --wait
+bash scripts/aplicar_seguridad_bd.sh
 docker compose up --build -d
 docker compose ps
 docker compose logs --tail=70 api
@@ -90,7 +92,7 @@ docker compose logs --tail=70 api
 
 Abre **http://localhost:8000/docs** (OpenAPI) y **http://localhost:8000/health**.
 
-Resultado esperado: 3 contenedores PostgreSQL `healthy`, y API + Mongo + worker en ejecución. El backend crea cuatro productos demo y un almacén en cada zona la primera vez. Si cambias SQL tras inicializar volúmenes, **no** se vuelve a ejecutar automáticamente; necesitas migraciones, no borrar los datos indiscriminadamente.
+Resultado esperado: 3 contenedores PostgreSQL `healthy`, API + Mongo + worker en ejecución y `migraciones` terminado con código 0. El backend crea cuatro productos demo y un almacén en cada zona la primera vez. Si cambias SQL tras inicializar volúmenes, **no** se vuelve a ejecutar automáticamente; necesitas migraciones, no borrar los datos indiscriminadamente.
 
 ### Probar desde la documentación interactiva
 

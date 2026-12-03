@@ -701,7 +701,7 @@
     "/v1/products": {
       "get": {
         "summary": "Products",
-        "description": "Busca y pagina productos. Sin parámetros nuevos conserva el contrato anterior.",
+        "description": "Busca, filtra, ordena y pagina productos. Precio original y final calculados por la API.\n\nSin ``page`` ni filtros conserva el contrato anterior (lista completa, sin paginación).",
         "operationId": "products_v1_products_get",
         "parameters": [
           {
@@ -754,6 +754,46 @@
             }
           },
           {
+            "name": "promocion",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Solo productos con descuento vigente",
+              "default": false,
+              "title": "Promocion"
+            },
+            "description": "Solo productos con descuento vigente"
+          },
+          {
+            "name": "disponible",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Solo con existencias en la zona",
+              "default": false,
+              "title": "Disponible"
+            },
+            "description": "Solo con existencias en la zona"
+          },
+          {
+            "name": "orden",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "relevancia",
+                "precio_asc",
+                "precio_desc",
+                "nombre"
+              ],
+              "type": "string",
+              "default": "relevancia",
+              "title": "Orden"
+            }
+          },
+          {
             "name": "page",
             "in": "query",
             "required": false,
@@ -780,6 +820,50 @@
               "minimum": 1,
               "default": 24,
               "title": "Page Size"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/promotions": {
+      "get": {
+        "summary": "Promotions",
+        "description": "Promociones vigentes (para el banner de la portada).",
+        "operationId": "promotions_v1_promotions_get",
+        "parameters": [
+          {
+            "name": "zona",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "norte",
+                "centro",
+                "sur"
+              ],
+              "type": "string",
+              "default": "centro",
+              "title": "Zona"
             }
           }
         ],
@@ -849,6 +933,48 @@
         }
       }
     },
+    "/v1/orders/quote": {
+      "post": {
+        "summary": "Quote Order",
+        "description": "Vista previa del pedido calculada por la API. No crea pedidos ni toca inventario.",
+        "operationId": "quote_order_v1_orders_quote_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QuoteInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/v1/orders": {
       "post": {
         "summary": "Create Order",
@@ -871,6 +997,12 @@
                 "schema": {}
               }
             }
+          },
+          "409": {
+            "description": "Cambió el precio o no hay existencias"
+          },
+          "426": {
+            "description": "App anterior sin total_esperado o clave_idempotencia"
           },
           "422": {
             "description": "Validation Error",
@@ -966,6 +1098,63 @@
             "HTTPBearer": []
           }
         ]
+      }
+    },
+    "/v1/orders/{zona}/{order_id}": {
+      "get": {
+        "summary": "Order Detail",
+        "description": "Detalle con los precios HISTÓRICOS de cada línea (no cambian con promociones nuevas).",
+        "operationId": "order_detail_v1_orders__zona___order_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "zona",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "norte",
+                "centro",
+                "sur"
+              ],
+              "type": "string",
+              "title": "Zona"
+            }
+          },
+          {
+            "name": "order_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Order Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/v1/orders/{zona}/{order_id}/tracking": {
@@ -1151,6 +1340,190 @@
           }
         ]
       }
+    },
+    "/v1/admin/promotions": {
+      "get": {
+        "summary": "Admin Promotions",
+        "operationId": "admin_promotions_v1_admin_promotions_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "post": {
+        "summary": "Create Promotion",
+        "operationId": "create_promotion_v1_admin_promotions_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PromotionInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/v1/admin/promotions/reconciliar": {
+      "post": {
+        "summary": "Reconcile Promotions",
+        "description": "Copia la versión vigente de cada promoción a las zonas atrasadas (también ocurre solo).",
+        "operationId": "reconcile_promotions_v1_admin_promotions_reconciliar_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/v1/admin/promotions/{codigo}": {
+      "put": {
+        "summary": "Update Promotion",
+        "operationId": "update_promotion_v1_admin_promotions__codigo__put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "codigo",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Codigo"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PromotionInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "summary": "Toggle Promotion",
+        "operationId": "toggle_promotion_v1_admin_promotions__codigo__patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "codigo",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Codigo"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PromotionStateInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1210,6 +1583,7 @@
             "title": "Cantidad"
           }
         },
+        "additionalProperties": false,
         "type": "object",
         "required": [
           "producto_id",
@@ -1408,15 +1782,158 @@
               }
             ],
             "title": "Destino Nodo"
+          },
+          "total_esperado": {
+            "type": "string",
+            "pattern": "^\\d{1,10}\\.\\d{2}$",
+            "title": "Total Esperado"
+          },
+          "clave_idempotencia": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9-]{16,64}$",
+            "title": "Clave Idempotencia"
           }
         },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "zona",
+          "sucursal_id",
+          "items",
+          "total_esperado",
+          "clave_idempotencia"
+        ],
+        "title": "OrderInput",
+        "description": "Confirmación. ``total_esperado`` y ``clave_idempotencia`` son obligatorios: sin ellos no se\npuede garantizar que el cliente acepta el precio vigente ni que un reintento no duplique."
+      },
+      "PromotionInput": {
+        "properties": {
+          "codigo": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{2,40}$",
+            "title": "Codigo"
+          },
+          "nombre": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 3,
+            "title": "Nombre"
+          },
+          "porcentaje": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 90.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Porcentaje"
+          },
+          "categoria": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100,
+                "minLength": 2
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Categoria"
+          },
+          "sku": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40,
+                "minLength": 2
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sku"
+          },
+          "inicio": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Inicio"
+          },
+          "fin": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Fin"
+          },
+          "activa": {
+            "type": "boolean",
+            "title": "Activa",
+            "default": true
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "codigo",
+          "nombre",
+          "porcentaje",
+          "inicio",
+          "fin"
+        ],
+        "title": "PromotionInput"
+      },
+      "PromotionStateInput": {
+        "properties": {
+          "activa": {
+            "type": "boolean",
+            "title": "Activa"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "activa"
+        ],
+        "title": "PromotionStateInput"
+      },
+      "QuoteInput": {
+        "properties": {
+          "zona": {
+            "type": "string",
+            "enum": [
+              "norte",
+              "centro",
+              "sur"
+            ],
+            "title": "Zona"
+          },
+          "sucursal_id": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "Sucursal Id"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CartLine"
+            },
+            "type": "array",
+            "maxItems": 30,
+            "minItems": 1,
+            "title": "Items"
+          }
+        },
+        "additionalProperties": false,
         "type": "object",
         "required": [
           "zona",
           "sucursal_id",
           "items"
         ],
-        "title": "OrderInput"
+        "title": "QuoteInput",
+        "description": "Vista previa: solo producto y cantidad. Precios y descuentos los calcula la API."
       },
       "RegisterInput": {
         "properties": {

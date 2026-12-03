@@ -8,6 +8,8 @@ import uuid
 
 import pytest
 
+from tests.ayudas import comprar
+
 pytestmark = pytest.mark.skipif(
     os.getenv("CRAFTCITO_TEST_DB") != "1",
     reason="Requiere el entorno PostgreSQL efímero de compose.test.yaml",
@@ -81,13 +83,13 @@ def _entrega(zona, pedido_id):
 def test_pedido_con_destino_mapa_publico_y_simulador_apagado(client):
     token = _cliente(client)
     producto = _producto(client)
-    r = client.post("/v1/orders", headers=_auth(token), json={
+    r = comprar(client, headers=_auth(token), json={
         "zona": "centro", "sucursal_id": 1, "destino_nodo": 40,
         "items": [{"producto_id": producto["id"], "cantidad": 1}]})
     assert r.status_code == 201, r.text
     fila = _entrega("centro", r.json()["id"])
     assert fila["destino_nodo"] == 40 and len(fila["codigo_entrega"]) == 4
-    assert client.post("/v1/orders", headers=_auth(token), json={
+    assert comprar(client, headers=_auth(token), json={
         "zona": "centro", "sucursal_id": 1, "destino_nodo": 99,
         "items": [{"producto_id": producto["id"], "cantidad": 1}]}).status_code == 422
     seguimiento = client.get(f"/v1/orders/centro/{r.json()['id']}/tracking", headers=_auth(token)).json()
@@ -104,7 +106,7 @@ def test_cancelar_repone_existencias_y_solo_el_duenio(client):
     token, otro = _cliente(client), _cliente(client)
     producto = _producto(client, "sur")
     antes = _existencias("sur", producto["id"])
-    pedido = client.post("/v1/orders", headers=_auth(token), json={
+    pedido = comprar(client, headers=_auth(token), json={
         "zona": "sur", "sucursal_id": 1, "items": [{"producto_id": producto["id"], "cantidad": 2}]}).json()
     assert _existencias("sur", producto["id"]) == antes - 2
     url = f"/v1/orders/sur/{pedido['id']}/cancel"
@@ -129,7 +131,7 @@ def test_flujo_completo_con_motor_y_repositorio_real(client):
         _, admin = _staff("admin")
         token = _cliente(client)
         producto = _producto(client, "norte")
-        pedido = client.post("/v1/orders", headers=_auth(token), json={
+        pedido = comprar(client, headers=_auth(token), json={
             "zona": "norte", "sucursal_id": 1, "destino_nodo": 33,
             "items": [{"producto_id": producto["id"], "cantidad": 1}]}).json()
         clave = ("norte", pedido["id"])

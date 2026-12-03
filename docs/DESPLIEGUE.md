@@ -50,7 +50,9 @@ git clone https://github.com/Craftcito-UAA-2026/craftcito-tinacos.git ~/craftcit
 cp .env.example .env && nano .env        # secretos NUEVOS, distintos a los locales
 ```
 
-En `.env`, además de los secretos (contraseñas de BD y Mongo, `JWT_SECRET` ≥ 32
+Cada contenedor recibe solo las variables de su servicio
+([`SEPARACION_CREDENCIALES.md`](security/SEPARACION_CREDENCIALES.md)): las cuentas y sus contraseñas deben
+ser distintas entre sí o los scripts se detienen. En `.env`, además de los secretos (contraseñas de BD y Mongo, `JWT_SECRET` ≥ 32
 caracteres, `EVIDENCE_KEY`, `SEUDONIMO_SAL`):
 
 ```
@@ -116,6 +118,6 @@ réplica remota en [`infra/REPLICACION_REMOTA.md`](infra/REPLICACION_REMOTA.md) 
 | Variable | Para qué |
 |---|---|
 | `ENTORNO=produccion` | Sin `/docs`, CORS estricto (lo pone `compose.produccion.yaml`) |
-| `DB_SSLMODE=require` | Obliga TLS hacia PostgreSQL cuando la base está en otra máquina o es un servicio administrado. **Cifra, pero no verifica la identidad del servidor**: para eso hace falta `verify-full` con el certificado de la CA (`sslrootcert`), pendiente de configurar y probar |
-| `DB_<ZONA>_URL` / `MONGO_URL` | Cadena completa si alguna base se mueve a un servicio administrado |
+| `DB_SSLMODE` | Se configura con `compose.tls-postgres.yaml`, no en `.env`. En producción solo se acepta `verify-full` |
+| `DB_<ZONA>_URL` / `MONGO_URL` | Solo desarrollo fuera de Compose. **En producción se rechazan**: traen su propia cuenta y parámetros TLS. Usar un servicio administrado exigiría agregar soporte explícito para su cuenta y su CA |
 | `LIMITE_LOGIN_POR_MINUTO`, `LIMITE_FALLOS_CUENTA` | Ajustar los límites de intentos (por defecto 5 y 10) |

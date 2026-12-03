@@ -16,14 +16,14 @@ En la carpeta local `CRAFTCITO_tinacos`, sobre la rama `feature/base-integrador-
 git status
 git pull origin feature/base-integrador-4-materias
 docker compose up -d --build api
-docker compose exec api python -m scripts.ampliar_catalogo
+docker compose run --rm migraciones python -m scripts.ampliar_catalogo
 ```
 
 El último comando **solo muestra un resumen, NO escribe en las bases**. Si el total indicado es 715 y se autoriza cargar datos de prueba:
 
 ```powershell
-docker compose exec api python -m scripts.ampliar_catalogo --apply
-docker compose exec api python -m scripts.ampliar_catalogo --verify
+docker compose run --rm migraciones python -m scripts.ampliar_catalogo --apply
+docker compose run --rm migraciones python -m scripts.ampliar_catalogo --verify
 ```
 
 Se insertan SKU e inventarios inexistentes en las tres bases `pg_norte`, `pg_centro` y `pg_sur`. La carga es **idempotente**: repetirla NO duplica SKU y NO restaura ni altera precios/stocks ya existentes. Tampoco elimina ni modifica pedidos. Se confirma por transacción en cada zona; si una zona falla puede reintentarse la carga, sin duplicar las otras.
@@ -58,7 +58,7 @@ docker cp craftcito-api-1:/app/outputs/pedidos_sinteticos_100k.csv .\pedidos_sin
 Si cambia el nombre del contenedor, consultar `docker compose ps`. Para descargar una lista de 715 SKU desde el contenedor:
 
 ```powershell
-docker compose exec -T api python -m scripts.ampliar_catalogo --csv > catalogo_hidraulico.csv
+docker compose run --rm -T migraciones python -m scripts.ampliar_catalogo --csv > catalogo_hidraulico.csv
 ```
 
 ## Evolución posterior del modelo de datos

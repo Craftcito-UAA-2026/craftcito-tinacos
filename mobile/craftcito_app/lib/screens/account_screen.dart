@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../design/back_navigation.dart';
+
 import '../state/app_state.dart';
 
 class AccountScreen extends StatefulWidget {
@@ -38,10 +40,10 @@ class _AccountScreenState extends State<AccountScreen> {
   Widget build(BuildContext context) {
     final session = context.watch<AppState>();
     if (session.token == null || session.role != 'cliente') {
-      return Scaffold(appBar: AppBar(), body: const Center(child: Text('Inicia sesión para ver tu cuenta.')));
+      return Scaffold(appBar: AppBar(leading: const CraftBackButton()), body: const Center(child: Text('Inicia sesión para ver tu cuenta.')));
     }
     return Scaffold(
-    appBar: AppBar(title: const Text('Mi cuenta')),
+    appBar: AppBar(leading: const CraftBackButton(), title: const Text('Mi cuenta')),
     body: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 620),
       child: ListView(padding: const EdgeInsets.all(24), children: [
         const Text('Mi cuenta', style: TextStyle(fontSize: 30, fontWeight: FontWeight.w800)),

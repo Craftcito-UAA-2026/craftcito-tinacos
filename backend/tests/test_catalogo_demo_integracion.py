@@ -8,6 +8,10 @@ import uuid
 
 import pytest
 
+from tests.ayudas import comprar
+
+from app.catalogo_variantes import OBJETIVO
+
 pytestmark = pytest.mark.skipif(
     os.getenv("CRAFTCITO_TEST_DB") != "1",
     reason="Requiere el entorno PostgreSQL efímero de compose.test.yaml",
@@ -152,7 +156,7 @@ def test_inventario_independiente_por_zona(estado):
     stocks = {z: _stock(z, "TIN-600") for z in ZONAS}
     assert stocks == {"norte": 9, "centro": 11, "sur": 0}
     headers = _cliente(client)
-    r = client.post("/v1/orders", headers=headers, json={
+    r = comprar(client, headers=headers, json={
         "zona": "norte", "sucursal_id": 1,
         "items": [{"producto_id": _producto_id("norte", "TIN-600"), "cantidad": 2}]})
     assert r.status_code == 201, r.text
@@ -165,7 +169,7 @@ def test_reaplicar_no_restablece_existencias_vendidas(estado):
     client = estado["client"]
     headers = _cliente(client)
     antes = _stock("centro", "PRE-CTL")
-    r = client.post("/v1/orders", headers=headers, json={
+    r = comprar(client, headers=headers, json={
         "zona": "centro", "sucursal_id": 1,
         "items": [{"producto_id": _producto_id("centro", "PRE-CTL"), "cantidad": 3}]})
     assert r.status_code == 201, r.text
@@ -176,12 +180,14 @@ def test_reaplicar_no_restablece_existencias_vendidas(estado):
 def test_busqueda_y_filtros_del_catalogo(estado):
     client = estado["client"]
     filtro = client.get("/v1/products", params={"zona": "centro", "categoria": "Filtros de agua"}).json()
-    assert filtro["pagination"]["total"] == 4
+    assert filtro["pagination"]["total"] == OBJETIVO["Filtros de agua"]
     assert {p["categoria"] for p in filtro["products"]} == {"Filtros de agua"}
     assert all(p["imagen"].startswith("assets/productos/") for p in filtro["products"])
 
     marca = client.get("/v1/products", params={"zona": "centro", "q": "puragota"}).json()
-    assert {p["sku"] for p in marca["products"]} == {"FIL-SED10", "FIL-CAR10", "FIL-ENT", "FIL-RO5"}
+    todos = client.get("/v1/products", params={"zona": "centro", "q": "puragota", "page_size": 100}).json()
+    assert {"FIL-SED10", "FIL-CAR10", "FIL-ENT", "FIL-RO5"} <= {p["sku"] for p in todos["products"]}
+    assert all(p["marca"] == "PuraGota" for p in marca["products"])
 
     texto = client.get("/v1/products", params={"zona": "sur", "q": "presurizador"}).json()
     assert texto["pagination"]["total"] >= 2
@@ -194,7 +200,7 @@ def test_busqueda_y_filtros_del_catalogo(estado):
 
     categorias = {c["nombre"]: c["productos"] for c in
                   client.get("/v1/categories", params={"zona": "sur"}).json()["categories"]}
-    assert categorias["Presurizadores"] == 4 and categorias["Kits de instalación"] == 3
+    assert categorias == OBJETIVO
     ficha = next(p for p in client.get("/v1/products", params={"zona": "centro", "q": "FIL-RO5"})
                  .json()["products"])
     assert ficha["marca"] == "PuraGota" and ["Etapas", "5"] in ficha["especificaciones"]
@@ -209,7 +215,7 @@ def test_pedido_descuenta_hasta_agotar_y_luego_rechaza(estado):
     pid = _producto_id("sur", "TIN-1200")
     assert _stock("sur", "TIN-1200") == 2
     pedido = {"zona": "sur", "sucursal_id": 1, "items": [{"producto_id": pid, "cantidad": 2}]}
-    assert client.post("/v1/orders", headers=headers, json=pedido).status_code == 201
+    assert comprar(client, headers=headers, json=pedido).status_code == 201
     assert _stock("sur", "TIN-1200") == 0
     visible = client.get("/v1/products", params={"zona": "sur", "q": "TIN-1200"}).json()["products"][0]
     assert visible["existencias"] == 0
@@ -218,10 +224,10 @@ def test_pedido_descuenta_hasta_agotar_y_luego_rechaza(estado):
         cur.execute("SELECT COUNT(*) AS n FROM pedidos")
         pedidos_antes = cur.fetchone()["n"]
     pedido["items"][0]["cantidad"] = 1
-    r = client.post("/v1/orders", headers=headers, json=pedido)
+    r = comprar(client, headers=headers, json=pedido)
     assert r.status_code == 409
     # Producto agotado desde el inicio (TIN-600 en sur): también se rechaza.
-    r = client.post("/v1/orders", headers=headers, json={
+    r = comprar(client, headers=headers, json={
         "zona": "sur", "sucursal_id": 1,
         "items": [{"producto_id": _producto_id("sur", "TIN-600"), "cantidad": 1}]})
     assert r.status_code == 409

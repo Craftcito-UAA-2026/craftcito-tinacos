@@ -15,10 +15,15 @@
 | Base.colección | Contenido | Escribe |
 |---|---|---|
 | `craftcito_analytics.eventos` | Un documento por evento de venta | Worker de outbox |
-| `craftcito_analitica.reportes_ventas` | Resumen de cada corrida del análisis (indicadores y conclusión) | `backend/scripts/analyze_system.py --mongo` |
+| `craftcito_analytics.reportes_ventas` | Resumen de cada corrida del análisis (indicadores y conclusión) | `backend/scripts/analyze_system.py --mongo` |
 
-> **Inconsistencia detectada:** las dos bases tienen nombres distintos (`analytics` y
-> `analitica`). Funciona, pero conviene unificarlas. **[EQUIPO]** decidir el nombre.
+> **Nombre unificado (Issue #18):** una sola base, `craftcito_analytics`, definida en
+> `backend/app/config.py` (`mongo_db()`, ajustable con la variable `MONGO_DB`). Se eligió el
+> nombre que ya usaba el worker porque sus eventos no se pueden regenerar (el outbox ya los
+> marcó como enviados). Los resúmenes que estaban en `craftcito_analitica.reportes_ventas` se
+> conservan donde están y se vuelven a generar en la base nueva con
+> `python -m scripts.analyze_system --mongo` (la API no tiene credenciales de MongoDB: se ejecuta en un
+> contenedor desechable, ver `docs/security/SEPARACION_CREDENCIALES.md` §4). **[EQUIPO]** ratificar el nombre.
 
 ### Documento de ejemplo (`eventos`)
 
