@@ -14,6 +14,9 @@ htmlcov/
 .flutter-plugins*
 build/
 **/android/local.properties
+**/android/key.properties
+*.jks
+*.keystore
 **/windows/flutter/ephemeral/
 **/linux/flutter/ephemeral/
 **/web/.last_build_id
