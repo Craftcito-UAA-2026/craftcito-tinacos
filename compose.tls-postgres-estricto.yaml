@@ -1,0 +1,18 @@
+# TLS interno de PostgreSQL — FASE 2 (opcional; requiere la fase 1 funcionando).
+#   docker compose -f compose.yaml -f compose.produccion.yaml -f compose.tls-postgres.yaml \
+#                  -f compose.tls-postgres-estricto.yaml --env-file .env ...
+#
+# Usa infra/tls/pg_hba_tls.conf: por TCP solo se aceptan conexiones con TLS (hostssl);
+# las conexiones sin cifrar se rechazan. El socket local (respaldos, psql administrativo,
+# healthcheck) sigue igual. Ver docs/infra/TLS_POSTGRES.md.
+x-pg-estricto: &pg-estricto
+  environment:
+    PG_TLS_EXTRA: -c hba_file=/etc/craftcito-hba/pg_hba_tls.conf
+  volumes:
+    - ./infra/tls/certs/postgres:/etc/craftcito-tls:ro
+    - ./infra/tls/pg_hba_tls.conf:/etc/craftcito-hba/pg_hba_tls.conf:ro
+
+services:
+  pg_norte: *pg-estricto
+  pg_centro: *pg-estricto
+  pg_sur: *pg-estricto

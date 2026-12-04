@@ -17,6 +17,10 @@ services:
     environment:
       ENTORNO: produccion
       CORS_ORIGINS: ${CORS_ORIGINS:?Define CORS_ORIGINS=https://tu-app.vercel.app en .env}
+  # Una sola ejecución: no lleva restart (por eso siguen siendo siete políticas).
+  migraciones:
+    environment:
+      ENTORNO: produccion
   pg_norte:
     restart: unless-stopped
     ports: !reset []
@@ -31,6 +35,8 @@ services:
     ports: !reset []
   mongo_worker:
     restart: unless-stopped
+    environment:
+      ENTORNO: produccion
   gateway:
     restart: unless-stopped
     ports: !override ["80:80", "443:443"]

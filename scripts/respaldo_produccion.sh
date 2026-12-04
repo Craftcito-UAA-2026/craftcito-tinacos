@@ -106,8 +106,15 @@ if [ "${1:-}" = "--verificar" ]; then
 fi
 
 sello="$(date +%Y-%m-%d_%H%M%S)"
-dir="$DESTINO/$sello"
-mkdir -p "$DESTINO" "$dir/config" && chmod 700 "$DESTINO" "$dir" "$dir/config"
+mkdir -p "$DESTINO" && chmod 700 "$DESTINO"
+# Carpeta NUEVA siempre (mkdir sin -p es atómico): dos respaldos en el mismo segundo no
+# comparten carpeta ni mezclan archivos de otro respaldo.
+dir="$DESTINO/$sello"; n=1
+until mkdir "$dir" 2>/dev/null; do
+  n=$((n+1)); [ "$n" -le 50 ] || { echo "No se pudo crear una carpeta nueva en $DESTINO" >&2; exit 1; }
+  dir="$DESTINO/${sello}-$n"
+done
+mkdir "$dir/config" && chmod 700 "$dir" "$dir/config"
 
 invalidar() {
   echo "ERROR: $1" >&2

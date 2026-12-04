@@ -70,10 +70,11 @@ class _LoginDialogState extends State<LoginDialog> {
           ? 'Crea tu cuenta para realizar pedidos y seguir tus entregas.'
           : 'Compra materiales y sigue tus entregas desde aquí.';
 
+    final c = context.craft;
     return PopScope(
       canPop: !saving,
       child: AlertDialog(
-        backgroundColor: CraftPalette.cream,
+        backgroundColor: c.surface,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(20),
         ),
@@ -82,7 +83,7 @@ class _LoginDialogState extends State<LoginDialog> {
           Container(
             width: 44, height: 44,
             decoration: BoxDecoration(
-              color: CraftPalette.parchment,
+              color: c.soft,
               borderRadius: BorderRadius.circular(14),
             ),
             child: Icon(widget.expectedRole == 'repartidor'
@@ -90,14 +91,14 @@ class _LoginDialogState extends State<LoginDialog> {
               : widget.expectedRole == 'admin'
                 ? Icons.admin_panel_settings_outlined
                 : Icons.water_drop_outlined,
-              color: CraftPalette.copperDark),
+              color: c.actionText),
           ),
           const SizedBox(width: 12),
           Expanded(child: Text(title,
-            style: const TextStyle(
+            style: TextStyle(
               fontFamily: 'Barlow Condensed',
               fontWeight: FontWeight.w800, fontSize: 30,
-              color: CraftPalette.ink),
+              color: c.text),
           )),
         ]),
         content: SizedBox(width: 390, child: Form(
@@ -105,7 +106,7 @@ class _LoginDialogState extends State<LoginDialog> {
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             Align(alignment: Alignment.centerLeft,
               child: Text(subtitle,
-                style: const TextStyle(color: CraftPalette.quiet))),
+                style: TextStyle(color: c.quiet))),
             const SizedBox(height: 20),
             if (register && isCustomer)
               Padding(padding: const EdgeInsets.only(bottom: 12),
@@ -175,11 +176,7 @@ class _LoginDialogState extends State<LoginDialog> {
           ),
           FilledButton(
             onPressed: saving ? null : submit,
-            style: FilledButton.styleFrom(
-              backgroundColor: CraftPalette.petroleum,
-              foregroundColor: CraftPalette.bone,
-              minimumSize: const Size(126, 45),
-            ),
+            style: FilledButton.styleFrom(minimumSize: const Size(126, 45)),
             child: Text(saving ? 'Validando...' :
                 register ? 'Crear cuenta' : 'Ingresar'),
           ),

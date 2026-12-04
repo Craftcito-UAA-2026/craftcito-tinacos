@@ -21,7 +21,8 @@ class ProductIdentity extends StatelessWidget {
         style: TextStyle(color: const Color(0xFF4C708D), fontSize: compact ? 8 : 10, fontWeight: FontWeight.w700)),
       const Spacer(),
       Text(product.sku, maxLines: 2, overflow: TextOverflow.ellipsis,
-        style: TextStyle(color: const Color(0xFF00A99D), fontSize: compact ? 11 : 20, fontWeight: FontWeight.w900)),
+        // Verde petróleo oscuro: 4.5:1 sobre el fondo claro del respaldo (WCAG AA).
+        style: TextStyle(color: const Color(0xFF00696A), fontSize: compact ? 11 : 20, fontWeight: FontWeight.w900)),
       if (!compact) ...[const SizedBox(height: 5),
         const Text('Referencia de catálogo', style: TextStyle(color: Color(0xFF526B7C), fontSize: 10))],
     ]));

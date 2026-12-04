@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../design/design_system.dart';
-import '../design/money.dart';
+import '../design/price_tag.dart';
 import '../design/reduced_motion.dart';
 import '../design/reveal_on_scroll.dart';
 import '../models/product.dart';
@@ -168,7 +168,8 @@ class _HeroChip extends StatelessWidget {
   Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
     Icon(icon, size: 16, color: CraftPalette.mint),
     const SizedBox(width: 5),
-    Text(text, style: CraftType.body(size: 12.5, weight: FontWeight.w700, color: const Color(0xFFDDF3EF))),
+    Flexible(child: Text(text, maxLines: 2, overflow: TextOverflow.ellipsis,
+      style: CraftType.body(size: 12.5, weight: FontWeight.w700, color: const Color(0xFFDDF3EF)))),
   ]);
 }
 
@@ -332,23 +333,44 @@ class SectionTitle extends StatelessWidget {
 }
 
 class _Promo {
-  const _Promo(this.tag, this.title, this.detail, this.icon, this.colors, this.category);
+  const _Promo(this.tag, this.title, this.detail, this.icon, this.colors, this.category,
+    {this.discounted = false});
   final String tag, title, detail;
   final IconData icon;
   final List<Color> colors;
   final String? category;
+  /// Promoción real de la API: al tocarla se abre el catálogo con descuento.
+  final bool discounted;
 }
 
-const _promos = [
-  _Promo('ENVÍO GRATIS', 'Envío sin costo en zona Centro', 'En pedidos mayores a \$1,500. Promoción simulada.',
-    Icons.local_shipping_rounded, [Color(0xFF00A99D), Color(0xFF00707A)], null),
+/// Tarjetas informativas (no son descuentos). Los fondos son oscuros para que el
+/// texto blanco cumpla 4.5:1.
+const _infoCards = [
+  _Promo('ENVÍO', 'Envío sin costo en la simulación', 'Los pedidos de la demostración no cobran envío.',
+    Icons.local_shipping_rounded, [Color(0xFF00696A), Color(0xFF004F58)], null),
   _Promo('TEMPORADA DE CALOR', 'Tinacos listos para el verano', 'Capacidades de 450 a 2,500 litros con entrega en el día.',
     Icons.water_rounded, [Color(0xFF0B2E3A), Color(0xFF145C6B)], 'Tinacos'),
-  _Promo('NUEVO', 'Bombas de agua con -10 %', 'Descuento ilustrativo para la demostración del proyecto.',
-    Icons.bolt_rounded, [Color(0xFFFF7A59), Color(0xFFE2553A)], 'Bombas de agua'),
 ];
 
-/// Carrusel de promociones (simuladas) que avanza solo.
+String _fecha(String iso) {
+  final d = DateTime.tryParse(iso)?.toLocal();
+  if (d == null) return '';
+  const meses = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+  return '${d.day} ${meses[d.month - 1]} ${d.year}';
+}
+
+/// Promociones vigentes de la API convertidas en tarjetas del banner.
+List<_Promo> _promoCards(List<Map<String, dynamic>> promotions) => [
+  for (final p in promotions)
+    _Promo('PROMOCIÓN',
+      '${p['nombre']}',
+      '${DiscountBadge.label((p['porcentaje'] as num).toDouble()).substring(1)} de descuento'
+      '${p['categoria'] != null ? ' en ${p['categoria']}' : ''} hasta el ${_fecha('${p['fin']}')}. Toca para ver los productos.',
+      Icons.local_offer_rounded, const [Color(0xFFB3401A), Color(0xFF8A2E10)], p['categoria'] as String?,
+      discounted: true),
+];
+
+/// Carrusel de la portada: promociones vigentes (de la API) y avisos informativos.
 class PromoCarousel extends StatefulWidget {
   const PromoCarousel({super.key, required this.onCategory});
   final ValueChanged<String?> onCategory;
@@ -359,6 +381,7 @@ class PromoCarousel extends StatefulWidget {
 
 class _PromoCarouselState extends State<PromoCarousel> {
   final _pages = PageController(viewportFraction: 0.92);
+  List<_Promo> _promos = _infoCards;
   Timer? _timer;
   int _page = 0;
 
@@ -381,6 +404,9 @@ class _PromoCarouselState extends State<PromoCarousel> {
   @override
   Widget build(BuildContext context) {
     final narrow = MediaQuery.sizeOf(context).width < 700;
+    final app = context.watch<AppState>();
+    _promos = [..._promoCards(app.promotions), ..._infoCards];
+    if (_page >= _promos.length) _page = 0;
     return Column(children: [
       SizedBox(height: narrow ? 170 : 200, child: PageView.builder(
         controller: _pages,
@@ -389,13 +415,18 @@ class _PromoCarouselState extends State<PromoCarousel> {
         itemBuilder: (_, i) => Padding(
           padding: const EdgeInsets.symmetric(horizontal: 6),
           child: _PromoCard(promo: _promos[i], narrow: narrow,
-            onTap: () => widget.onCategory(_promos[i].category)),
+            onTap: () => _promos[i].discounted
+                ? app.showDiscounted()
+                : widget.onCategory(_promos[i].category)),
         ),
       )),
       const SizedBox(height: 12),
       Row(mainAxisAlignment: MainAxisAlignment.center, children: [
         for (var i = 0; i < _promos.length; i++)
-          GestureDetector(
+          Semantics(
+            button: true,
+            label: 'Ver aviso ${i + 1} de ${_promos.length}',
+            child: GestureDetector(
             onTap: () => _pages.animateToPage(i, duration: const Duration(milliseconds: 400), curve: Curves.easeOut),
             child: AnimatedContainer(
               duration: craftMotion(context, 300),
@@ -405,7 +436,7 @@ class _PromoCarouselState extends State<PromoCarousel> {
                 color: i == _page ? CraftPalette.copper : context.craftLine,
                 borderRadius: BorderRadius.circular(8)),
             ),
-          ),
+          )),
       ]),
     ]);
   }
@@ -440,7 +471,7 @@ class _PromoCard extends StatelessWidget {
             style: CraftType.body(size: narrow ? 20 : 28, weight: FontWeight.w800, color: Colors.white, height: 1.1)),
           const SizedBox(height: 6),
           Text(promo.detail, maxLines: 2, overflow: TextOverflow.ellipsis,
-            style: CraftType.body(size: narrow ? 12 : 14, color: Colors.white.withValues(alpha: 0.85))),
+            style: CraftType.body(size: narrow ? 12 : 14, color: Colors.white)),
         ])),
         const SizedBox(width: 12),
         Container(
@@ -547,7 +578,8 @@ class PopularRail extends StatelessWidget {
           style: CraftType.body(color: context.craftQuiet)));
     }
     final items = app.products.take(12).toList();
-    return SizedBox(height: 316, child: ListView.separated(
+    // Alto suficiente para precio con descuento (original tachado + etiqueta).
+    return SizedBox(height: 344, child: ListView.separated(
       scrollDirection: Axis.horizontal,
       itemCount: items.length,
       padding: const EdgeInsets.only(bottom: 8),
@@ -584,10 +616,15 @@ class StoreProductCard extends StatelessWidget {
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           SizedBox(height: 150, child: Stack(children: [
             Positioned.fill(child: ProductImage(product: product)),
-            if (low)
-              Positioned(left: 10, top: 10, child: _Badge(
-                product.stock == 0 ? 'Agotado' : '¡Quedan ${product.stock}!',
-                product.stock == 0 ? CraftPalette.quiet : CraftPalette.coral)),
+            if (low || product.hasDiscount)
+              Positioned(left: 10, top: 10, right: 60, child: Wrap(spacing: 6, runSpacing: 6, children: [
+                if (product.hasDiscount) DiscountBadge(pct: product.discountPct, compact: true),
+                if (low) _Badge(
+                  product.stock == 0 ? 'Agotado' : '¡Quedan ${product.stock}!',
+                  product.stock == 0 ? context.craft.stockOut : context.craft.stockLow,
+                  product.stock == 0 ? context.craft.onError : context.craft.onWarning,
+                  product.stock == 0 ? Icons.block_rounded : Icons.warning_amber_rounded),
+              ])),
             Positioned(right: 10, bottom: 10, child: _AddButton(
               count: inCart,
               enabled: product.stock > inCart,
@@ -605,13 +642,16 @@ class StoreProductCard extends StatelessWidget {
           Padding(padding: const EdgeInsets.fromLTRB(14, 12, 14, 14), child: Column(
             crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(product.category.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis,
-                style: CraftType.label(size: 9.5, color: CraftPalette.copper, spacing: 1)),
+                style: CraftType.label(size: 9.5, color: context.craft.actionText, spacing: 1)),
               const SizedBox(height: 4),
               Text(product.name, maxLines: 2, overflow: TextOverflow.ellipsis,
                 style: CraftType.body(size: 14.5, weight: FontWeight.w800, color: context.craftText, height: 1.2)),
               const SizedBox(height: 6),
-              Text(formatMxn(product.price), maxLines: 1, overflow: TextOverflow.ellipsis,
-                style: CraftType.body(size: 17, weight: FontWeight.w800, color: context.craftText)),
+              // Una sola línea: el precio se reduce en tarjetas angostas, nunca se corta.
+              SizedBox(width: double.infinity, child: FittedBox(fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: PriceTag(price: product.price, finalPrice: product.finalPrice,
+                  discountPct: product.discountPct, size: 17, showSavings: false, showBadge: false))),
               const SizedBox(height: 3),
               Row(children: [
                 Icon(Icons.schedule_rounded, size: 13, color: context.craftQuiet),
@@ -627,14 +667,19 @@ class StoreProductCard extends StatelessWidget {
 }
 
 class _Badge extends StatelessWidget {
-  const _Badge(this.text, this.color);
+  const _Badge(this.text, this.color, this.onColor, this.icon);
   final String text;
-  final Color color;
+  final Color color, onColor;
+  final IconData icon;
   @override
   Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
     decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(20)),
-    child: Text(text, style: CraftType.label(size: 10.5, color: Colors.white, spacing: 0.2)),
+    child: Row(mainAxisSize: MainAxisSize.min, children: [
+      Icon(icon, size: 12, color: onColor),
+      const SizedBox(width: 3),
+      Text(text, style: CraftType.label(size: 10.5, color: onColor, spacing: 0.2)),
+    ]),
   );
 }
 
@@ -648,7 +693,7 @@ class _AddButton extends StatelessWidget {
   Widget build(BuildContext context) => Tooltip(
     message: enabled ? 'Agregar al carrito' : 'Sin más existencias',
     child: Material(
-      color: enabled ? Colors.white : const Color(0xFFE4ECEB),
+      color: enabled ? context.craftSurface : context.craftSoft,
       shape: const StadiumBorder(),
       elevation: 3,
       child: InkWell(
@@ -659,10 +704,10 @@ class _AddButton extends StatelessWidget {
           child: Padding(
             padding: EdgeInsets.symmetric(horizontal: count > 0 ? 12 : 9, vertical: 9),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
-              Icon(Icons.add_rounded, size: 22, color: enabled ? CraftPalette.ink : CraftPalette.quiet),
+              Icon(Icons.add_rounded, size: 22, color: enabled ? context.craftText : context.craftQuiet),
               if (count > 0) ...[
                 const SizedBox(width: 4),
-                Text('$count', style: CraftType.label(size: 13, color: CraftPalette.copperDark, spacing: 0)),
+                Text('$count', style: CraftType.label(size: 13, color: context.craft.actionText, spacing: 0)),
               ],
             ]),
           ),

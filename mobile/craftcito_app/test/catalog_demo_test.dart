@@ -22,6 +22,17 @@ Map<String, dynamic> _json({int id = 7, int stock = 9, String zone = 'norte'}) =
   'especificaciones': [['Capacidad', '600 L'], ['Material', 'Polietileno bicapa']],
 };
 
+/// Cotización mínima como la devuelve POST /v1/orders/quote.
+http.Response _quote({String zone = 'norte', int stock = 9}) => http.Response(jsonEncode({
+  'zona': zone, 'sucursal_id': 3, 'sucursal': 'Sucursal prueba', 'moneda': 'MXN',
+  'lineas': [{'producto_id': 7, 'sku': 'TIN-600', 'nombre': 'Tinaco bicapa 600 L', 'categoria': 'Tinacos',
+    'imagen': null, 'cantidad': 1, 'precio_original': '1949.00', 'precio_unitario': '1949.00',
+    'descuento_pct': '0', 'promocion': null, 'importe': '1949.00', 'ahorro': '0.00',
+    'existencias': stock, 'disponible': stock > 0}],
+  'subtotal': '1949.00', 'descuento': '0.00', 'envio': '0.00', 'total': '1949.00',
+  'disponible': stock > 0, 'pago': 'simulado', 'simulation': true,
+}), 200, headers: {'content-type': 'application/json'});
+
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
@@ -82,7 +93,7 @@ void main() {
     expect(find.text('CARACTERÍSTICAS TÉCNICAS'), findsOneWidget);
     expect(find.text('Polietileno bicapa'), findsOneWidget);
     expect(find.textContaining('Últimas 3 unidades'), findsOneWidget);
-    expect(find.textContaining('no es una cotización oficial'), findsOneWidget);
+    expect(find.textContaining('se confirma en la vista previa'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -90,6 +101,7 @@ void main() {
     var stock = 9;
     Map<String, dynamic>? pedido;
     final api = ApiClient(client: MockClient((request) async {
+      if (request.url.path == '/v1/orders/quote') return _quote(stock: stock);
       if (request.url.path == '/v1/orders') {
         pedido = jsonDecode(request.body) as Map<String, dynamic>;
         return http.Response(jsonEncode({'id': 41, 'zona': 'norte', 'total': 1949.0}), 201);
@@ -114,11 +126,17 @@ void main() {
     await app.checkout();
     expect(pedido!['sucursal_id'], 3);
     expect(pedido!['zona'], 'norte');
+    // Se confirma exactamente el total de la vista previa, con clave de idempotencia.
+    expect(pedido!['total_esperado'], '1949.00');
+    expect(pedido!['clave_idempotencia'], matches(RegExp(r'^[0-9a-f]{32}$')));
+    expect(pedido!.containsKey('precio'), isFalse);
+    expect(app.cart, isEmpty);
   });
 
   test('si el pedido choca con un agotado, el catálogo muestra las existencias reales', () async {
     var stock = 2;
     final api = ApiClient(client: MockClient((request) async {
+      if (request.url.path == '/v1/orders/quote') return _quote(zone: 'sur', stock: stock);
       if (request.url.path == '/v1/orders') {
         stock = 0;
         return http.Response(jsonEncode({'detail': 'Stock insuficiente; no se registró ningún pedido'}), 409);
@@ -135,6 +153,7 @@ void main() {
     await expectLater(app.checkout(), throwsA(isA<ApiFailure>()));
     expect(app.products.single.stock, 0);
     expect(app.error, contains('Stock insuficiente'));
+    expect(app.cart, isNotEmpty, reason: 'el carrito se conserva si el pedido no se creó');
   });
 
   test('categorías nuevas tienen ícono propio', () {

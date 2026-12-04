@@ -45,6 +45,11 @@ class ProductoDemo:
     especificaciones: dict[str, str] = field(hash=False)
     # Existencias iniciales por zona: (norte, centro, sur).
     existencias: tuple[int, int, int] = (0, 0, 0)
+    # Ilustración de las variantes generadas: función de dibujo, parámetros y rótulo.
+    # Los 48 productos curados usan el dibujo definido por SKU en el generador.
+    figura: str | None = None
+    figura_args: tuple = field(default=(), hash=False)
+    rotulo: str | None = None
 
     def especificaciones_json(self) -> list[list[str]]:
         """Pares [nombre, valor]: una lista conserva el orden (un objeto JSONB no)."""
@@ -322,7 +327,56 @@ PRODUCTOS: tuple[ProductoDemo, ...] = (
 )
 
 
+# Material de los curados que no lo indicaban (ficha completa en las 1,000 referencias).
+_MATERIAL_CURADOS = {'BOM-05': 'Cuerpo de hierro, impulsor de latón',
+    'BOM-075P': 'Cuerpo de hierro, impulsor de latón',
+    'BOM-1C': 'Cuerpo de hierro fundido',
+    'BOM-POZO1': 'Acero inoxidable',
+    'PRE-24': 'Bomba de hierro, tanque de acero',
+    'PRE-VV1': 'Acero inoxidable',
+    'PRE-CTL': 'Policarbonato y latón',
+    'PRE-HN50': 'Acero al carbono con membrana EPDM',
+    'TUB-PVC12': 'PVC',
+    'TUB-PVC34': 'PVC',
+    'TUB-PVC1': 'PVC',
+    'TUB-SAN4': 'PVC sanitario',
+    'TUB-CP12': 'CPVC',
+    'TUB-CP34': 'CPVC',
+    'FIL-SED10': 'Polipropileno',
+    'FIL-ENT': 'Acero inoxidable y polipropileno',
+    'FIL-RO5': 'Polipropileno y membrana TFC',
+    'ACC-CEM': 'Solvente para PVC',
+    'KIT-TIN': 'PVC y polipropileno',
+    'KIT-CIS': 'PVC y latón',
+    'KIT-PRE': 'Latón y PVC'}
+
+
+def _con_material(p: ProductoDemo) -> ProductoDemo:
+    if "Material" in p.especificaciones or p.sku not in _MATERIAL_CURADOS:
+        return p
+    from dataclasses import replace
+    return replace(p, especificaciones={**p.especificaciones, "Material": _MATERIAL_CURADOS[p.sku]})
+
+
+# 48 productos curados a mano (incluyen los 4 de la semilla original).
+PRODUCTOS_CURADOS: tuple[ProductoDemo, ...] = tuple(_con_material(p) for p in PRODUCTOS)
+
+# 952 variantes comerciales generadas de forma determinista → 1,000 productos en total.
+from app.catalogo_variantes import OBJETIVO, generar_variantes  # noqa: E402
+
+PRODUCTOS = PRODUCTOS_CURADOS + generar_variantes(ProductoDemo, PRODUCTOS_CURADOS)
+TOTAL_PRODUCTOS = 1000
+
+
 def _validar() -> None:
+    if len(PRODUCTOS) != TOTAL_PRODUCTOS:
+        raise ValueError(f"El catálogo debe tener {TOTAL_PRODUCTOS} productos y tiene {len(PRODUCTOS)}")
+    por_categoria = {c: sum(1 for p in PRODUCTOS if p.categoria == c) for c in CATEGORIAS}
+    if por_categoria != OBJETIVO:
+        raise ValueError(f"Distribución por categoría inesperada: {por_categoria}")
+    nombres = [p.nombre.lower() for p in PRODUCTOS]
+    if len(nombres) != len(set(nombres)):
+        raise ValueError("Nombre de producto duplicado en el catálogo de demostración")
     skus = [p.sku for p in PRODUCTOS]
     if len(skus) != len(set(skus)):
         raise ValueError("SKU duplicado en el catálogo de demostración")

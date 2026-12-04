@@ -11,7 +11,12 @@ $body = @{ nombre='Cliente de Prueba'; email="demo_$userId@example.test"; passwo
 $login = Invoke-RestMethod "$base/v1/auth/register" -Method Post -Body $body -ContentType 'application/json'
 $headers = @{ Authorization = "Bearer $($login.token)" }
 $item = $products.products[0]
-$orderJson = @{ zona='centro'; sucursal_id=1; items=@(@{producto_id=$item.id;cantidad=1}) } | ConvertTo-Json -Depth 5
+$pedido = @{ zona='centro'; sucursal_id=1; items=@(@{producto_id=$item.id;cantidad=1}) }
+# Vista previa y confirmación del total mostrado, con clave de idempotencia (obligatorias).
+$quote = Invoke-RestMethod "$base/v1/orders/quote" -Method Post -Body ($pedido | ConvertTo-Json -Depth 5) -ContentType 'application/json' -Headers $headers
+$pedido.total_esperado = $quote.total
+$pedido.clave_idempotencia = [guid]::NewGuid().ToString()
+$orderJson = $pedido | ConvertTo-Json -Depth 5
 $order = Invoke-RestMethod "$base/v1/orders" -Method Post -Body $orderJson -ContentType 'application/json' -Headers $headers
 Write-Host "Pedido creado: $($order.id) | Total simulado: $($order.total)"
 $track = Invoke-RestMethod "$base/v1/orders/centro/$($order.id)/tracking" -Headers $headers

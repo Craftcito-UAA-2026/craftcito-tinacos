@@ -11,6 +11,8 @@ import uuid
 
 import pytest
 
+from tests.ayudas import comprar
+
 pytestmark = pytest.mark.skipif(
     os.getenv("CRAFTCITO_TEST_DB") != "1",
     reason="Requiere el entorno PostgreSQL efímero de compose.test.yaml",
@@ -114,7 +116,7 @@ def test_flujo_completo_pedido_asignacion_y_entrega(client):
         "email": email, "password": "ClaveSegura123"}).json()["token"]
     producto = _product_id(client)
 
-    pedido = client.post("/v1/orders", headers=_auth(token), json={
+    pedido = comprar(client, headers=_auth(token), json={
         "zona": "centro", "sucursal_id": 1, "items": [{"producto_id": producto, "cantidad": 1}]})
     assert pedido.status_code == 201, pedido.text
     order_id = pedido.json()["id"]
@@ -182,17 +184,17 @@ def test_pedidos_invalidos(client):
     producto = _product_id(client)
     duplicado = {"zona": "centro", "sucursal_id": 1, "items": [
         {"producto_id": producto, "cantidad": 1}, {"producto_id": producto, "cantidad": 1}]}
-    assert client.post("/v1/orders", headers=_auth(token), json=duplicado).status_code == 422
-    assert client.post("/v1/orders", headers=_auth(token), json={
+    assert comprar(client, headers=_auth(token), json=duplicado).status_code == 422
+    assert comprar(client, headers=_auth(token), json={
         "zona": "centro", "sucursal_id": 999, "items": [
             {"producto_id": producto, "cantidad": 1}]}).status_code == 404
-    assert client.post("/v1/orders", headers=_auth(token), json={
+    assert comprar(client, headers=_auth(token), json={
         "zona": "centro", "sucursal_id": 1, "items": [
             {"producto_id": 99999999, "cantidad": 1}]}).status_code == 404
     # Pedido ajeno: otro cliente no lo ve (404 para no revelar existencia).
     otro = client.post("/v1/auth/login", json={
         "email": _register(client), "password": "ClaveSegura123"}).json()["token"]
-    pedido = client.post("/v1/orders", headers=_auth(token), json={
+    pedido = comprar(client, headers=_auth(token), json={
         "zona": "centro", "sucursal_id": 1, "items": [{"producto_id": producto, "cantidad": 1}]})
     order_id = pedido.json()["id"]
     assert client.get(f"/v1/orders/centro/{order_id}/tracking",
@@ -212,7 +214,7 @@ def test_stock_insuficiente_revierte_pedido(client):
         antes = cur.fetchone()["n"]
         cur.execute("UPDATE inventario_sucursal SET existencias=0 WHERE sucursal_id=1 AND producto_id=%s",
                     (producto,))
-    respuesta = client.post("/v1/orders", headers=_auth(token), json={
+    respuesta = comprar(client, headers=_auth(token), json={
         "zona": "sur", "sucursal_id": 1, "items": [{"producto_id": producto, "cantidad": 1}]})
     assert respuesta.status_code == 409
     with connect("sur") as conn, conn.cursor() as cur:

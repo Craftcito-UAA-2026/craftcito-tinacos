@@ -78,3 +78,20 @@ def test_reporte_genera_cuatro_graficas_y_resumen(tmp_path, monkeypatch):
         assert (tmp_path / nombre).stat().st_size > 0
     guardado = json.loads((tmp_path / "resumen.json").read_text(encoding="utf-8"))
     assert guardado["importe_total"] == resumen["importe_total"] == 600.0
+
+
+def test_una_sola_base_analitica_mongo(monkeypatch):
+    """Issue #18: worker de outbox y análisis escriben en la misma base de MongoDB."""
+    import inspect
+
+    from app.config import mongo_db
+    from scripts import dispatch_outbox
+
+    monkeypatch.delenv("MONGO_DB", raising=False)
+    assert mongo_db() == "craftcito_analytics"
+    monkeypatch.setenv("MONGO_DB", "otra_base")
+    assert mongo_db() == "otra_base"
+    for modulo in (dispatch_outbox, analisis):
+        fuente = inspect.getsource(modulo)
+        assert "mongo_db()" in fuente
+        assert "craftcito_analitica" not in fuente and '"craftcito_analytics"' not in fuente

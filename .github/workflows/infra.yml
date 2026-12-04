@@ -15,10 +15,16 @@ jobs:
         with: {fetch-depth: 0}
       - name: Compose local y de producción (valores ficticios)
         run: |
-          printf 'DB_USER=u\nDB_PASSWORD=p\nMONGO_USER=m\nMONGO_PASSWORD=mp\nDOMINIO=ejemplo.test\nCORS_ORIGINS=https://ejemplo.vercel.app\n' > /tmp/env.ficticio
-          touch .env   # env_file: [.env] debe existir; queda vacío
+          printf 'DB_USER=u\nDB_PASSWORD=p\nMONGO_USER=m\nMONGO_PASSWORD=mp\nDOMINIO=ejemplo.test\nCORS_ORIGINS=https://ejemplo.vercel.app\nDB_APP_USER=api_ficticia\nDB_APP_PASSWORD=ap\nDB_WORKER_USER=worker_ficticio\nDB_WORKER_PASSWORD=wp\nMONGO_WORKER_USER=worker_ficticio\nMONGO_WORKER_PASSWORD=mwp\nJWT_SECRET=j\n' > /tmp/env.ficticio
           docker compose --env-file /tmp/env.ficticio -f compose.yaml config -q
           docker compose --env-file /tmp/env.ficticio -f compose.yaml -f compose.produccion.yaml config > /tmp/efectivo.yaml
+          # Mínimo privilegio obligatorio: sin la cuenta del worker, producción no debe validar.
+          grep -v '^DB_WORKER_USER=' /tmp/env.ficticio > /tmp/env.sin_worker
+          if docker compose --env-file /tmp/env.sin_worker -f compose.yaml -f compose.produccion.yaml config -q 2>/dev/null; then
+            echo "ERROR: producción aceptaría el worker sin su cuenta de servicio"; exit 1
+          fi
+          echo "OK: sin DB_WORKER_USER la configuración de producción se rechaza"
+          # (las demás credenciales obligatorias se prueban en test_separacion_credenciales.sh)
           n=$(grep -c 'restart: unless-stopped' /tmp/efectivo.yaml)
           echo "Servicios con restart: unless-stopped = $n"; test "$n" = 7
           # En producción solo el gateway publica puertos (80 y 443).
@@ -44,10 +50,20 @@ jobs:
           PY
       - name: ShellCheck de scripts de operación
         run: |
-          shellcheck -x -S warning scripts/lib_docker.sh scripts/respaldo_produccion.sh scripts/probar_restauracion.sh             scripts/actualizar_produccion.sh scripts/validar_gateway.sh             infra/certbot/*.sh infra/replicacion_remota/primario.sh             tests/infra/docker_falso.sh tests/infra/test_scripts_operacion.sh
+          shellcheck -x -S warning scripts/lib_docker.sh scripts/respaldo_produccion.sh scripts/probar_restauracion.sh             scripts/actualizar_produccion.sh scripts/validar_gateway.sh             infra/certbot/*.sh infra/replicacion_remota/primario.sh             tests/infra/docker_falso.sh tests/infra/test_scripts_operacion.sh scripts/aplicar_seguridad_bd.sh infra/tls/generar_certificados_postgres.sh tests/infra/test_minimo_privilegio.sh tests/infra/test_tls_postgres.sh tests/infra/test_separacion_credenciales.sh
       - name: Pruebas de éxito y fallo de respaldo, restauración y actualización
         # Docker simulado para el respaldo; PostgreSQL 16 y MongoDB 7 reales (sin red) para la restauración.
         run: bash tests/infra/test_scripts_operacion.sh
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - name: Dependencias de Python para pruebas de integración
+        run: pip install -q -r backend/requirements.txt
+      - name: Mínimo privilegio del worker (PostgreSQL y MongoDB reales)
+        run: bash tests/infra/test_minimo_privilegio.sh
+      - name: Separación de credenciales (pila de producción desechable, docker inspect y rollback)
+        run: bash tests/infra/test_separacion_credenciales.sh
+      - name: TLS interno de PostgreSQL (verify-full, fase 1 y fase 2)
+        run: bash tests/infra/test_tls_postgres.sh
       - name: Búsqueda de secretos (gitleaks, historial completo)
         run: |
           # Mismo UID que el checkout: si no, git rechaza el repo ("dubious ownership").

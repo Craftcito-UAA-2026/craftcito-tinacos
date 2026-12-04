@@ -3,15 +3,12 @@ import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import '../sim/driver_sim.dart';
 
+import '../design/design_system.dart';
 import '../design/money.dart';
 import '../services/device_media.dart';
 import '../state/app_state.dart';
 import 'driver_route_screen.dart';
 
-const _ink = Color(0xFF0B2E3A);
-const _steel = Color(0xFFE3F6F3);
-const _gold = Color(0xFF7CF0D6);
-const _quiet = Color(0xFF526C71);
 
 /// Vista operativa para el repartidor autenticado.
 class DriverPanel extends StatefulWidget {
@@ -200,7 +197,7 @@ class _DriverPanelState extends State<DriverPanel> {
     final visible = _completed ? finished : active;
     final width = MediaQuery.sizeOf(context).width;
     return ColoredBox(
-      color: const Color(0xFFF5F7F6),
+      color: c.background,
       child: RefreshIndicator(
         onRefresh: _refresh,
         child: ListView(
@@ -213,20 +210,20 @@ class _DriverPanelState extends State<DriverPanel> {
                   child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                    const Text('Mis entregas',
+                    Text('Mis entregas',
                         style: TextStyle(
                             fontSize: 30,
                             fontWeight: FontWeight.w900,
-                            color: _ink,
+                            color: c.text,
                             height: 1.1)),
                     const SizedBox(height: 7),
                     Text('Tus pedidos asignados, en un solo lugar.',
-                        style: TextStyle(color: _quiet, fontSize: 13)),
+                        style: TextStyle(color: c.quiet, fontSize: 13)),
                   ])),
               IconButton.outlined(
                   onPressed: _loading ? null : _refresh,
                   tooltip: 'Actualizar entregas',
-                  icon: const Icon(Icons.refresh_rounded, color: _ink)),
+                  icon: Icon(Icons.refresh_rounded, color: c.text)),
             ]),
             const SizedBox(height: 22),
             // Simulador: conexión, ofertas, navegación y entrega con código.
@@ -236,10 +233,10 @@ class _DriverPanelState extends State<DriverPanel> {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
                 decoration: BoxDecoration(
-                    color: _ink, borderRadius: BorderRadius.circular(16)),
+                    color: CraftPalette.petroleum, borderRadius: BorderRadius.circular(16)),
                 child: Row(children: [
                   const Icon(Icons.local_shipping_outlined,
-                      color: _gold, size: 29),
+                      color: CraftPalette.mint, size: 29),
                   const SizedBox(width: 15),
                   Expanded(
                       child: Column(
@@ -259,23 +256,25 @@ class _DriverPanelState extends State<DriverPanel> {
                       ])),
                 ])),
             const SizedBox(height: 20),
-            if (_loading) const LinearProgressIndicator(color: _ink),
+            if (_loading) LinearProgressIndicator(color: c.action),
             if (_error != null)
               Padding(
                   padding: const EdgeInsets.only(bottom: 14),
                   child: Material(
-                      color: const Color(0xFFFFEDE8),
-                      borderRadius: BorderRadius.circular(10),
+                      color: c.surface,
+                      shape: RoundedRectangleBorder(
+                          side: BorderSide(color: c.error),
+                          borderRadius: BorderRadius.circular(10)),
                       child: Padding(
                           padding: const EdgeInsets.all(14),
                           child: Row(children: [
-                            const Icon(Icons.error_outline,
-                                color: Color(0xFF9F3D2D)),
+                            Icon(Icons.error_outline,
+                                color: c.error),
                             const SizedBox(width: 10),
                             Expanded(
                                 child: Text(_error!,
-                                    style: const TextStyle(
-                                        color: Color(0xFF813223)))),
+                                    style: TextStyle(
+                                        color: c.error))),
                             TextButton(
                                 onPressed: _loading ? null : _refresh,
                                 child: const Text('Reintentar')),
@@ -295,14 +294,14 @@ class _DriverPanelState extends State<DriverPanel> {
               const SizedBox(height: 12),
             ],
             const SizedBox(height: 10),
-            const Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Icon(Icons.info_outline, size: 18, color: _quiet),
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Icon(Icons.info_outline, size: 18, color: c.quiet),
               SizedBox(width: 8),
               Expanded(
                   child: Text(
                       'El recorrido y la posición del mapa son simulados. Los cambios de estado se guardan en el servidor.',
                       style:
-                          TextStyle(color: _quiet, fontSize: 12, height: 1.4))),
+                          TextStyle(color: c.quiet, fontSize: 12, height: 1.4))),
             ]),
           ],
         ),
@@ -310,41 +309,43 @@ class _DriverPanelState extends State<DriverPanel> {
     );
   }
 
+  CraftColorsTheme get c => context.craft;
+
   Widget _tab(String label, int count, bool selected, VoidCallback onTap) =>
       Expanded(
           child: OutlinedButton(
               onPressed: onTap,
               style: OutlinedButton.styleFrom(
-                  backgroundColor: selected ? _ink : Colors.white,
-                  foregroundColor: selected ? Colors.white : _ink,
+                  backgroundColor: selected ? c.action : c.surface,
+                  foregroundColor: selected ? c.onAction : c.text,
                   minimumSize: const Size(0, 48),
                   side: BorderSide(
-                      color: selected ? _ink : const Color(0xFFC7D7D8))),
+                      color: selected ? c.action : c.line)),
               child: Text('$label  $count', maxLines: 1)));
 
   Widget _emptyState(bool completed) => Container(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 34),
       decoration: BoxDecoration(
-          color: Colors.white,
-          border: Border.all(color: const Color(0xFFD9E3E3)),
+          color: c.surface,
+          border: Border.all(color: c.line),
           borderRadius: BorderRadius.circular(14)),
       child: Column(children: [
-        const Icon(Icons.inventory_2_outlined, size: 34, color: _ink),
+        Icon(Icons.inventory_2_outlined, size: 34, color: c.text),
         const SizedBox(height: 12),
         Text(
             completed
                 ? 'Aún no hay entregas terminadas'
                 : 'No tienes entregas activas',
             textAlign: TextAlign.center,
-            style: const TextStyle(
-                color: _ink, fontWeight: FontWeight.w800, fontSize: 16)),
+            style: TextStyle(
+                color: c.text, fontWeight: FontWeight.w800, fontSize: 16)),
         const SizedBox(height: 6),
         Text(
             completed
                 ? 'Las entregas finalizadas aparecerán aquí.'
                 : 'Los pedidos que te asignen aparecerán aquí.',
             textAlign: TextAlign.center,
-            style: const TextStyle(color: _quiet, fontSize: 13)),
+            style: TextStyle(color: c.quiet, fontSize: 13)),
       ]));
 
   Widget _delivery(Map<String, dynamic> order) {
@@ -355,9 +356,9 @@ class _DriverPanelState extends State<DriverPanel> {
     return Container(
         padding: const EdgeInsets.all(18),
         decoration: BoxDecoration(
-            color: Colors.white,
+            color: c.surface,
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: const Color(0xFFD7E2E2))),
+            border: Border.all(color: c.line)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Expanded(
@@ -365,24 +366,24 @@ class _DriverPanelState extends State<DriverPanel> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                   Text('Pedido #${order['id']}',
-                      style: const TextStyle(
+                      style: TextStyle(
                           fontSize: 20,
                           fontWeight: FontWeight.w900,
-                          color: _ink)),
+                          color: c.text)),
                   const SizedBox(height: 4),
                   Text('Zona ${order['zona']}',
-                      style: const TextStyle(color: _quiet, fontSize: 13)),
+                      style: TextStyle(color: c.quiet, fontSize: 13)),
                 ])),
             Flexible(
                 child: Container(
                     padding:
                         const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
                     decoration: BoxDecoration(
-                        color: _steel, borderRadius: BorderRadius.circular(30)),
+                        color: c.soft, borderRadius: BorderRadius.circular(30)),
                     child: Text(_labels[stage] ?? 'Estado: $stage',
                         textAlign: TextAlign.center,
-                        style: const TextStyle(
-                            color: _ink,
+                        style: TextStyle(
+                            color: c.text,
                             fontWeight: FontWeight.w700,
                             fontSize: 12)))),
           ]),
@@ -396,18 +397,18 @@ class _DriverPanelState extends State<DriverPanel> {
                         margin: EdgeInsets.only(
                             right: i == _steps.length - 1 ? 0 : 4),
                         decoration: BoxDecoration(
-                            color: i <= step ? _ink : _steel,
+                            color: i <= step ? c.action : c.soft,
                             borderRadius: BorderRadius.circular(4))))
             ]),
             const SizedBox(height: 8),
             Text('Etapa ${step + 1} de ${_steps.length}',
-                style: const TextStyle(color: _quiet, fontSize: 12)),
+                style: TextStyle(color: c.quiet, fontSize: 12)),
           ],
           if (total != null) ...[
             const SizedBox(height: 14),
             Text('Importe del pedido  ·  ${formatMxn(total)}',
                 style:
-                    const TextStyle(color: _ink, fontWeight: FontWeight.w600))
+                    TextStyle(color: c.text, fontWeight: FontWeight.w600))
           ],
           const SizedBox(height: 18),
           if (_actions.containsKey(stage))
@@ -417,8 +418,6 @@ class _DriverPanelState extends State<DriverPanel> {
                     onPressed:
                         _busyOrder == null ? () => _advance(order) : null,
                     style: FilledButton.styleFrom(
-                        backgroundColor: _ink,
-                        foregroundColor: Colors.white,
                         minimumSize: const Size(0, 48)),
                     icon: busy
                         ? const SizedBox(

@@ -1,4 +1,23 @@
 name: craftcito
+# Secretos separados por servicio: ningún contenedor usa env_file. Compose lee .env solo
+# para sustituir variables y cada servicio recibe ÚNICAMENTE las que aparecen en su
+# `environment`, así que `docker inspect` y `docker compose exec` tampoco muestran las demás.
+#
+#   Servicio      Cuenta de PostgreSQL        MongoDB              Otros secretos
+#   migraciones   DB_USER (administrativa)    —                    ADMIN_* (semilla)
+#   api           DB_APP_*                    —                    JWT_SECRET, EVIDENCE_KEY
+#   mongo_worker  DB_WORKER_*                 MONGO_WORKER_*       —
+#   pg_*, mongo   su propia cuenta de administración (la imagen oficial la necesita)
+#
+# Sin respaldo a la cuenta administrativa: si falta una variable o está vacía (:?), Compose
+# se detiene. Las cuentas de servicio se crean una vez con scripts/aplicar_seguridad_bd.sh.
+# DB_<ZONA>_URL, MONGO_URL y DB_SSLMODE no se pasan a ningún contenedor; el TLS interno se
+# activa solo con compose.tls-postgres.yaml (verify-full fijo).
+x-hosts-pg: &hosts-pg
+  DB_NORTE_HOST: pg_norte
+  DB_CENTRO_HOST: pg_centro
+  DB_SUR_HOST: pg_sur
+  DB_PORT: "5432"
 x-pg-env: &pg-env
   POSTGRES_DB: tinacos_db
   POSTGRES_USER: ${DB_USER:?Define DB_USER en .env}
@@ -44,42 +63,74 @@ services:
     volumes: [mongo_data:/data/db]
     ports: ["127.0.0.1:27018:27017"]
     networks: [datos]
-  mongo_worker:
+  # Tarea administrativa de UNA sola ejecución: migraciones y semilla (idempotentes).
+  # Es el único contenedor de la aplicación con la cuenta administrativa; termina y no
+  # queda en ejecución. También sirve para las cargas que necesitan DDL:
+  #   docker compose run --rm migraciones python -m scripts.catalogo_demo --apply
+  migraciones:
     build: ./backend
-    env_file: [.env]
+    restart: "no"
     environment:
-      DB_NORTE_HOST: pg_norte
-      DB_CENTRO_HOST: pg_centro
-      DB_SUR_HOST: pg_sur
-      DB_PORT: "5432"
-      MONGO_HOST: mongo
+      <<: *hosts-pg
+      ENTORNO: ${ENTORNO:-desarrollo}
+      DB_USER: ${DB_USER:?Define DB_USER en .env}
+      DB_PASSWORD: ${DB_PASSWORD:?Define DB_PASSWORD en .env}
+      # Solo el nombre: las migraciones le otorgan permisos sobre las tablas nuevas.
+      DB_APP_USER: ${DB_APP_USER:?Define DB_APP_USER en .env (scripts/aplicar_seguridad_bd.sh)}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
     depends_on:
       pg_norte: {condition: service_healthy}
       pg_centro: {condition: service_healthy}
       pg_sur: {condition: service_healthy}
+    command: ["sh", "-c", "python -m scripts.migrate_roles && python -m app.seed"]
+    networks: [datos]
+  mongo_worker:
+    build: ./backend
+    environment:
+      <<: *hosts-pg
+      ENTORNO: ${ENTORNO:-desarrollo}
+      DB_USER: ${DB_WORKER_USER:?Define DB_WORKER_USER en .env (scripts/aplicar_seguridad_bd.sh)}
+      DB_PASSWORD: ${DB_WORKER_PASSWORD:?Define DB_WORKER_PASSWORD en .env}
+      MONGO_HOST: mongo
+      MONGO_USER: ${MONGO_WORKER_USER:?Define MONGO_WORKER_USER en .env (scripts/aplicar_seguridad_bd.sh)}
+      MONGO_PASSWORD: ${MONGO_WORKER_PASSWORD:?Define MONGO_WORKER_PASSWORD en .env}
+      MONGO_DB: ${MONGO_DB:-craftcito_analytics}
+    depends_on:
+      migraciones: {condition: service_completed_successfully}
       mongo: {condition: service_started}
-    command: ["python", "-m", "scripts.dispatch_outbox"]
+    # Antes de trabajar pregunta a las bases qué privilegios tiene su cuenta y se niega a
+    # arrancar si es administrativa o de otro servicio.
+    command: ["sh", "-c", "python -m scripts.verificar_cuentas worker && exec python -m scripts.dispatch_outbox"]
     networks: [datos]
   api:
     build: ./backend
-    env_file: [.env]
     environment:
-      DB_NORTE_HOST: pg_norte
-      DB_CENTRO_HOST: pg_centro
-      DB_SUR_HOST: pg_sur
-      DB_PORT: "5432"
-      MONGO_HOST: mongo
+      <<: *hosts-pg
+      ENTORNO: ${ENTORNO:-desarrollo}
+      DB_USER: ${DB_APP_USER:?Define DB_APP_USER en .env (scripts/aplicar_seguridad_bd.sh)}
+      DB_PASSWORD: ${DB_APP_PASSWORD:?Define DB_APP_PASSWORD en .env}
+      JWT_SECRET: ${JWT_SECRET:?Define JWT_SECRET en .env}
+      EVIDENCE_KEY: ${EVIDENCE_KEY:-}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8085,http://127.0.0.1:8085,http://localhost:3000}
+      LIMITE_LOGIN_POR_MINUTO: ${LIMITE_LOGIN_POR_MINUTO:-5}
+      LIMITE_FALLOS_CUENTA: ${LIMITE_FALLOS_CUENTA:-10}
       # Simulador de entregas (repartidores ficticios). Una sola réplica de la API:
       # el motor vive en memoria de este proceso.
       SIM_ACTIVO: ${SIM_ACTIVO:-1}
+      SIM_FACTOR: ${SIM_FACTOR:-60}
+      # Cada cuántos segundos la API compara y alinea las promociones de las tres zonas (0 = no).
+      PROMOCIONES_REVISION_SEG: ${PROMOCIONES_REVISION_SEG:-60}
       TZ: America/Mexico_City   # hora del simulador y bitácoras en hora local
     depends_on:
-      pg_norte: {condition: service_healthy}
-      pg_centro: {condition: service_healthy}
-      pg_sur: {condition: service_healthy}
-    # Migraciones y semilla con la cuenta administrativa; la API atiende con la
-    # cuenta de servicio sin DDL (requiere scripts/aplicar_seguridad_bd.sh una vez).
-    command: ["sh", "-c", "python -m scripts.migrate_roles && python -m app.seed && DB_USER=$${DB_APP_USER:-$$DB_USER} DB_PASSWORD=$${DB_APP_PASSWORD:-$$DB_PASSWORD} exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --root-path /api --proxy-headers --forwarded-allow-ips=*"]
+      migraciones: {condition: service_completed_successfully}
+    # Cuenta de servicio sin DDL (igual verificación previa que el worker).
+    command:
+      - sh
+      - -c
+      - >-
+        python -m scripts.verificar_cuentas api &&
+        exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --root-path /api --proxy-headers --forwarded-allow-ips=*
     ports: ["127.0.0.1:8000:8000"]
     volumes: [evidence_data:/app/runtime/evidence]
     networks: [datos]

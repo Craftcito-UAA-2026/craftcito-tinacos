@@ -1,5 +1,8 @@
 # Procedimiento de despliegue y rollback — PR #36 + PR #37
 
+> **Reemplazado por [`PROCEDIMIENTO_DESPLIEGUE.md`](PROCEDIMIENTO_DESPLIEGUE.md).** Este documento suponía que
+> `4aee330` era ancestro del commit nuevo; tras las fusiones el historial de `main` diverge. No lo uses.
+
 El equipo lo ejecuta y lo valida paso a paso. Claude no desplegó nada.
 
 ## 0. Qué cambia y qué no
