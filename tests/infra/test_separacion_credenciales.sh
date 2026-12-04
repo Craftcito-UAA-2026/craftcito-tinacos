@@ -242,6 +242,32 @@ seguridad && ok "aplicar_seguridad_bd.sh repetido (idempotente)" || { mal "segun
 
 echo "== F. Rollback a ${ANTERIOR:0:7} y regreso"
 antes=$(conteos)
+# El commit histórico no fijaba FastAPI y una reconstrucción hoy puede resolver
+# una combinación incompatible con OpenTelemetry. Mantener el código y Compose
+# históricos; solo reproducir la pareja de dependencias validada el 03/12/2026
+# en el árbol temporal de a4a5e17. No alterar el rollback de otros commits.
+if [ "$ANTERIOR" = a4a5e1799968ce225b47681c8175f0214a25aa87 ] || [ "$ANTERIOR" = a4a5e17 ]; then
+  if ! "$PY" - "$(ruta "$V/backend/requirements.txt")" <<'PY_ROLLBACK'
+from pathlib import Path
+import sys
+
+archivo = Path(sys.argv[1])
+lineas = archivo.read_text(encoding="utf-8").splitlines()
+original = "fastapi>=0.115,<1"
+if lineas.count(original) != 1 or any(
+    linea.lower().startswith("opentelemetry-api") for linea in lineas
+):
+    raise SystemExit("Manifiesto histórico inesperado: no se modifica")
+i = lineas.index(original)
+lineas[i:i + 1] = ["fastapi==0.165.0", "opentelemetry-api==1.45.3"]
+archivo.write_text("\n".join(lineas) + "\n", encoding="utf-8")
+print("Rollback histórico: FastAPI 0.165.0 / OpenTelemetry API 1.45.3")
+PY_ROLLBACK
+  then
+    mal "no se pudieron reproducir las dependencias históricas"
+    exit 1
+  fi
+fi
 viejo() { (cd "$V" && docker compose -p "$PROY" -f compose.yaml -f compose.produccion.yaml --env-file .env "$@"); }
 viejo up -d --build --no-deps api mongo_worker >"$TMP/rb.log" 2>&1 || { mal "rollback: up"; tail -10 "$TMP/rb.log"; }
 salud >/dev/null && [ "$(conteos)" = "$antes" ] && ok "la versión anterior arranca con el mismo .env y los mismos datos" || { mal "rollback"; viejo logs api | tail -10; }
