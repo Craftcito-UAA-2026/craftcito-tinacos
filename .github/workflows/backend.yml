@@ -18,17 +18,17 @@ jobs:
         image: postgres:16-alpine
         env: {POSTGRES_DB: tinacos_db, POSTGRES_USER: craftcito_test, POSTGRES_PASSWORD: solo_pruebas_ci}
         ports: ["55433:5432"]
-        options: --health-cmd "pg_isready -U craftcito_test" --health-interval 2s --health-retries 30
+        options: --health-cmd "pg_isready -U craftcito_test -d tinacos_db" --health-interval 2s --health-retries 30
       pg_centro:
         image: postgres:16-alpine
         env: {POSTGRES_DB: tinacos_db, POSTGRES_USER: craftcito_test, POSTGRES_PASSWORD: solo_pruebas_ci}
         ports: ["55434:5432"]
-        options: --health-cmd "pg_isready -U craftcito_test" --health-interval 2s --health-retries 30
+        options: --health-cmd "pg_isready -U craftcito_test -d tinacos_db" --health-interval 2s --health-retries 30
       pg_sur:
         image: postgres:16-alpine
         env: {POSTGRES_DB: tinacos_db, POSTGRES_USER: craftcito_test, POSTGRES_PASSWORD: solo_pruebas_ci}
         ports: ["55435:5432"]
-        options: --health-cmd "pg_isready -U craftcito_test" --health-interval 2s --health-retries 30
+        options: --health-cmd "pg_isready -U craftcito_test -d tinacos_db" --health-interval 2s --health-retries 30
     defaults:
       run:
         working-directory: backend
