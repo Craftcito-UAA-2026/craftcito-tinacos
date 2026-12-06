@@ -1,0 +1,7 @@
+Catálogo de demostración: 1000 productos en 10 categorías (precios de referencia, no cotizaciones oficiales).
+  norte: +952 productos nuevos (48 ya existían, sin cambiar precio ni nombre), +952 existencias nuevas (48 conservadas), 0 recategorizados, 1000/1000 fichas completas
+  centro: +952 productos nuevos (48 ya existían, sin cambiar precio ni nombre), +952 existencias nuevas (48 conservadas), 0 recategorizados, 1000/1000 fichas completas
+  sur: +952 productos nuevos (48 ya existían, sin cambiar precio ni nombre), +952 existencias nuevas (48 conservadas), 0 recategorizados, 1000/1000 fichas completas
+  norte: 1000 productos activos, 1000/1000 SKU del catálogo, 1000 registros de inventario (241 abundantes, 256 con pocas unidades, 71 agotados); 602 pedidos y 0 usuarios conservados
+  centro: 1000 productos activos, 1000/1000 SKU del catálogo, 1000 registros de inventario (230 abundantes, 258 con pocas unidades, 82 agotados); 753 pedidos y 7 usuarios conservados
+  sur: 1000 productos activos, 1000/1000 SKU del catálogo, 1000 registros de inventario (248 abundantes, 260 con pocas unidades, 76 agotados); 349 pedidos y 0 usuarios conservados

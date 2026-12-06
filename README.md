@@ -7,8 +7,8 @@
 > **ESTADO (6-dic-2026), versión final `3791bd4`:** todos los PR están en `main` y su CI (Python, Flutter
 > con APK e Infra) está en verde. Catálogo de 1,000 productos en 10 categorías, promociones con `Decimal`,
 > vista previa y confirmación idempotente, modo oscuro AA en todas las áreas, secretos separados por servicio y
-> worker con mínimo privilegio. **Producción (Azure y Vercel) sigue en la versión anterior `4aee330`** hasta que
-> el equipo autorice `docs/infra/DESPLIEGUE_VERSION_FINAL.md`. Estado por materia y evidencias:
+> worker con mínimo privilegio. **Producción (Azure y Vercel) corre la versión final `3791bd4` desde el
+> 2026-12-06** (`docs/infra/DESPLIEGUE_VERSION_FINAL.md`; evidencias en `docs/evidencias/cierre/2026-12-06/despliegue/`). Estado por materia y evidencias:
 > [`docs/ESTADO_ENTREGA_FINAL.md`](docs/ESTADO_ENTREGA_FINAL.md).
 
 ## 1. Qué contiene

@@ -19,11 +19,11 @@ corte están en `docs/evidencias/cierre/2026-12-06/` (fecha, comando y resultado
 | Pieza | Estado real (2026-12-06) | Evidencia |
 |---|---|---|
 | `main` | `3791bd4`: todos los PR fusionados; Python, Flutter (con APK) e Infra CI en verde | `ci_version_final.txt` |
-| Azure | Sana (7 contenedores, `ready: true`), pero en **`4aee330`**, la versión anterior: 48 productos por zona, sin promociones ni vista previa, worker con superusuario, `ssl=off`, dos cabeceras HSTS | `azure_lectura.txt`, `produccion_publica.txt` |
-| Vercel | Web **anterior** (sin vista previa; texto «Descuento ilustrativo»; sin las 1,000 imágenes) | `produccion_publica.txt` |
+| Azure | **`3791bd4` desplegado el 2026-12-06** con respaldo validado previo: 7 contenedores, `ready: true`, una sola HSTS, worker como `craftcito_worker`, 1,000 productos por zona, promociones alineadas; pedidos y usuarios conservados (602/753/349 y 0/7/0). Pendiente: `ssl=off` interno | `despliegue/verificacion.txt`, `despliegue/aplicar.log`, `despliegue/catalogo_*.txt` |
+| Vercel | Web de `3791bd4` publicada el 2026-12-06 (`craftcito-ncyzqj8ov`; anterior para rollback: `craftcito-j26it5m4n`). Consulta la API de Azure (1,000 productos, 10 categorías); CORS y CSP correctos | `despliegue/vercel.txt` |
 | Versión final en local | Funciona completa con la configuración de producción: compra, promociones, idempotencia, RBAC | `flujo_compra_local.txt` |
 
-Lo que falta para producción está en un solo procedimiento: `docs/infra/DESPLIEGUE_VERSION_FINAL.md`.
+El despliegue siguió `docs/infra/DESPLIEGUE_VERSION_FINAL.md`. Desviación registrada: `sudo -v` no funciona sin terminal en la VM, así que los scripts se ejecutaron con `CRAFTCITO_DOCKER="sudo docker"` (opción prevista en `lib_docker.sh`).
 
 ## 1. Ingeniería de Datos I
 
@@ -43,7 +43,7 @@ Lo que falta para producción está en un solo procedimiento: `docs/infra/DESPLI
 | 6a. Monitoreo de nodos, conexiones y almacenamiento | PROD | `/v1/admin/metrics` | — |
 | 6b. Respaldo y restauración (PostgreSQL y MongoDB) | PROD · EVID | Respaldos en Azure (`~/respaldos`, 5 carpetas); restauraciones aisladas del equipo; scripts probados en CI | Agregar la salida de la restauración |
 | 6c. Recuperación tras reinicio | PROD · EVID | Reinicio real de la VM | Captura |
-| 7a. Roles y mínimo privilegio | PROD (API) · MAIN (worker) | Azure: API `craftcito_api` sin superusuario; **worker todavía `craftcito` (superusuario)**. En `main`: `craftcito_worker`, 38/38 y 46/46 | Desplegar |
+| 7a. Roles y mínimo privilegio | PROD | Azure: API `craftcito_api` y worker `craftcito_worker`, sin superusuario; ambos registran «Cuentas de servicio verificadas» al arrancar | — |
 | 7b. TLS interno PostgreSQL (`verify-full`) | LAB | 18/18 en CI. Azure: `ssl=off` en los tres nodos | Aplicar `TLS_POSTGRES.md` tras el despliegue. **No cumplido en producción** |
 | 7c. Cifrado en reposo | PROD · EVID | Disco administrado de Azure (cifrado de plataforma, confirmado por el equipo); AES-256-GCM en evidencias | Captura del portal |
 | 7d. Seudonimización | LAB | `v_usuarios_seudonimizados`, `v_pedidos_analitica` | — |
@@ -63,7 +63,7 @@ Lo que falta para producción está en un solo procedimiento: `docs/infra/DESPLI
 | 5. DB-API 2.0 con transacciones y pymongo | PROD | psycopg3 y pymongo | — |
 | 6. Tres o más gráficas Matplotlib | LAB | 4 PNG en `docs/evidencias/analisis/` | — |
 | 7. Proceso de análisis | LAB | `analyze_system.py`, `conclusion.txt` | — |
-| API REST: autenticación, roles, CORS | PROD (versión anterior) · MAIN | En local con la versión final: 401 sin token, 403 cliente en admin | Desplegar |
+| API REST: autenticación, roles, CORS | PROD | Versión final en Azure; CORS solo para `craftcito.vercel.app`; 401/403 comprobados en local con la misma versión | — |
 | Catálogo: búsqueda, filtros, orden y paginación | MAIN · DESPL | Local: búsqueda + disponibles + orden por precio | Desplegar |
 | Promociones y cálculos con `Decimal` | MAIN · DESPL | `test_precios.py` (14); local: 1,599.00 → 1,439.10 | Desplegar |
 | Vista previa, confirmación, idempotencia y concurrencia | MAIN · DESPL | Local: 426 sin vista previa, 422 con precio del cliente, 409 si cambia el total, 4 confirmaciones simultáneas → 1 pedido | Desplegar |
@@ -81,8 +81,8 @@ Lo que falta para producción está en un solo procedimiento: `docs/infra/DESPLI
 | Estado, ciclo de vida y arquitectura | MAIN | Provider/AppState; reanudación con cámara (PR #39, `camera_resume_test.dart`) | — |
 | Recursos del dispositivo y permisos | PROD (Android físico) | `docs/evidencias/movil/android/issue-19/` (8 capturas: solicitud, rechazo y prueba de cámara) | — |
 | Persistencia local | LAB · EVID | sqflite y SharedPreferences; persistencia en Android confirmada por Salvador, sin captura antes/después | Captura antes/después en el APK final |
-| API REST, JSON y asincronía | PROD (versión anterior) | Web y Android contra la API | — |
-| Android, web y escritorio | PROD (web anterior) · LAB (Windows) · PROD (Android físico, APK anterior) | 15 capturas de Android; build release de Windows de `3791bd4` compilado y abierto contra la API local | Capturas de Windows de los flujos [EQUIPO]; pruebas del APK final (§6) |
+| API REST, JSON y asincronía | PROD | Web final en Vercel contra la API de Azure (`despliegue/vercel.txt`) | — |
+| Android, web y escritorio | PROD (web final) · LAB (Windows) · PROD (Android físico, APK anterior) | 15 capturas de Android; build release de Windows de `3791bd4` compilado y abierto contra la API local | Capturas de Windows de los flujos [EQUIPO]; pruebas del APK final (§6) |
 | Compilación y publicación | MAIN | APK en CI (`android-apk` en verde); firma documentada en `docs/mobile/APK_FIRMADO.md`; build web y Windows locales de `3791bd4` | Firmar el APK final con la llave de Salvador |
 | Simulador de repartidores y seguimiento | PROD (Android) | `docs/evidencias/movil/android/simulador/` (7 capturas) | — |
 | GitHub y trazabilidad | MAIN | PR, ramas y bitácora de IA | — |
@@ -96,11 +96,11 @@ Comprobado directamente en Azure el 2026-12-06, en modo lectura (`azure_lectura.
 | Requisito | Estado | Evidencia | Pendiente |
 |---|---|---|---|
 | 1. Riesgos CIA (incluida la IA) | EQUIPO | `docs/entrega1/07` | Ratificar |
-| 2a. HTTPS y certificado | PROD | Let's Encrypt `YE2`, vence 2027-03-01 | Tras el despliegue: una sola HSTS (hoy hay dos) |
+| 2a. HTTPS y certificado | PROD | Let's Encrypt `YE2`, vence 2027-03-01; una sola cabecera HSTS tras el despliegue | — |
 | 2b. SSH solo con llaves | PROD | `sshd -T`: sin contraseña, sin root, llave pública | — |
 | 2c. VPN WireGuard | PROD | `wg0` activo en 51820/udp, un par permitido | — |
 | 3. Firewall, UFW y NSG | PROD | UFW: deny de entrada; 80/443 públicos, 22 solo desde la VPN, 51820/udp. NSG verificado antes por el equipo | Postfix escucha en `0.0.0.0:25` (bloqueado por UFW y NSG): limitarlo a loopback, con autorización |
-| Mínimo privilegio de FastAPI y worker | PROD (API) · MAIN (worker) | API como `craftcito_api`; **worker como `craftcito` (superusuario) en producción** | Desplegar |
+| Mínimo privilegio de FastAPI y worker | PROD | API como `craftcito_api` y worker como `craftcito_worker` (contraseñas nuevas, solo agregadas al `.env`) | — |
 | Separación de credenciales | MAIN · DESPL | 46/46 en CI. En Azure los contenedores aún reciben el `.env` completo | Desplegar |
 | TLS interno `verify-full` | LAB | 18/18 | No cumplido en producción |
 | Cifrado en reposo | PROD · EVID | Ver 7c de Datos | Captura |
@@ -115,8 +115,8 @@ Comprobado directamente en Azure el 2026-12-06, en modo lectura (`azure_lectura.
 
 ## 5. Pendientes que solo puede hacer el equipo
 
-1. **Autorizar y ejecutar el despliegue** (`docs/infra/DESPLIEGUE_VERSION_FINAL.md`): API, web y catálogo, en ese orden.
-2. Después: repetir nmap y ZAP, capturas de la web final y de Windows, y aplicar el TLS interno si hay tiempo.
+1. ~~Despliegue de la versión final~~: hecho el 2026-12-06 (API, web y catálogo).
+2. Repetir nmap y ZAP, capturas de la web final y de Windows, y aplicar el TLS interno si hay tiempo.
 3. Firmar el APK final con la llave de Salvador y probarlo en el Android físico (§6).
 4. Redacción reservada: introducción, CAP, shard key, riesgos, marco legal, conclusiones y bibliografía.
 5. Carta de uso de IA firmada y revisor humano en cada entrada de la bitácora.

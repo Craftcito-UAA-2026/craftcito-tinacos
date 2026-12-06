@@ -1,0 +1,22 @@
+fecha: 2026-12-06T01:54:07-06:00  commit web: 3791bd4031e0a6fe92c26cf611d6a8a76f37dcb3
+comando: bash scripts/preparar_vercel.sh https://craftcito.duckdns.org/api && npx vercel deploy build/web --prod
+despliegue nuevo: craftcito-ncyzqj8ov ; anterior (rollback): craftcito-j26it5m4n dpl_GzTJrkxhznUh82eg5rZe6UffwBtD
+--- https://craftcito.vercel.app/ ---
+HTTP/1.1 200 OK
+Age: 12
+Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://www.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https://images.unsplash.com https://images.pexels.com https://tile.openstreetmap.org; connect-src 'self' https://craftcito.duckdns.org https://www.gstatic.com https://fonts.gstatic.com https://fonts.googleapis.com https://tile.openstreetmap.org; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'; upgrade-insecure-requests
+Strict-Transport-Security: max-age=31536000; includeSubDomains
+X-Vercel-Id: sfo1::gpf4m-1796543646973-b004f2e6abe6
+--- main.dart.js contiene 'Descuento ilustrativo' (versión vieja): 0
+--- CSP connect-src: connect-src 'self' https://craftcito.duckdns.org https://www.gstatic.com https://fonts.gstatic.com https://fonts.googleapis.com https://tile.openstreetmap.org
+--- recursos nuevos ---
+assets/assets/brand/logo.svg 404
+flutter_bootstrap.js 200
+--- API desde origen Vercel (CORS) ---
+200
+access-control-allow-origin: https://craftcito.vercel.app
+assets/assets/productos/acc-001.svg 200
+assets/assets/productos/acc-abr-1.svg 200
+--- navegador (https://craftcito.vercel.app, 2026-12-06) ---
+Peticiones de la portada a la API: /api/v1/categories, /api/v1/products y /api/v1/promotions (zona=centro): 200
+/api/v1/products?zona=centro&page_size=1 -> pagination.total = 1000; /api/v1/categories -> 10 categorías
