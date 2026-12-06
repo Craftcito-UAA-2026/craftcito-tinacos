@@ -22,10 +22,12 @@ Internet ──HTTPS──► Vercel  craftcito.vercel.app        (Flutter web e
 
 | Dato | Valor |
 |---|---|
-| Rama/commit desplegado (catálogo) | `feature/ampliacion-catalogo-inventario` @ `4aee330` |
+| Commit desplegado | `main` @ `3791bd4` (2026-12-06; antes `4aee330`) |
 | Proyecto en Azure | `/home/craftcito/craftcito` |
 | Copia para compilar la web (Windows) | `$HOME\craftcito-vercel` |
-| Datos verificados | 48 productos × 3 zonas = 144 registros, 10 categorías, 6 usuarios y 2 pedidos conservados |
+| Datos verificados | 1,000 productos × 3 zonas, 10 categorías; pedidos 602/753/349 y usuarios 0/7/0 conservados (2026-12-06) |
+| Comando de Compose | `sudo docker compose -f compose.yaml -f compose.produccion.yaml -f compose.tls-postgres.yaml -f compose.tls-postgres-estricto.yaml --env-file .env` (TLS interno activo) |
+| Postfix | Solo loopback (`inet_interfaces = loopback-only`) desde el 2026-12-06 |
 
 ## 2. Recuperación automática ✅
 
@@ -42,7 +44,7 @@ Internet ──HTTPS──► Vercel  craftcito.vercel.app        (Flutter web e
   solo el gateway publica puertos.
 
 ```bash
-docker compose -f compose.yaml -f compose.produccion.yaml --env-file .env config | grep -c "restart: unless-stopped"   # 7
+docker compose -f compose.yaml -f compose.produccion.yaml -f compose.tls-postgres.yaml -f compose.tls-postgres-estricto.yaml --env-file .env config | grep -c "restart: unless-stopped"   # 7
 ```
 
 `unless-stopped` no reinicia un servicio detenido a mano con `docker compose stop`. Hay que tenerlo en
@@ -171,6 +173,8 @@ Para el próximo despliegue, el procedimiento completo está en
 
 ```bash
 cd ~/craftcito
+# TLS interno activo (fases 1 y 2): ambos archivos en cada actualización. Ver DESPLIEGUE_VERSION_FINAL.md §8.
+export ARCHIVOS_EXTRA="-f compose.tls-postgres.yaml -f compose.tls-postgres-estricto.yaml"
 bash scripts/actualizar_produccion.sh --revisar <sha-completo>
 bash scripts/actualizar_produccion.sh --aplicar <sha-completo>
 ```

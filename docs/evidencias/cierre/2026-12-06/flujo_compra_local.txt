@@ -1,0 +1,11 @@
+registro 201
+búsqueda+filtro+orden 200 107 ['BOM-FUE-20', 'BOM-FUE-40', 'KIT-BOM-12-PER']
+promoción 200 BOM-05 1599.0 -> 1439.1 10.0
+vista previa 200 4797.00 479.70 4317.30
+pedido sin vista previa (app anterior) 426
+precio enviado por el cliente 422
+4 confirmaciones simultáneas con la misma clave [201, 201, 201, 201] pedidos distintos: 1
+total distinto cotizacion_cambiada
+detalle histórico 200 1599.00 1439.10 bombas-10 4317.30
+seguimiento 200
+cliente en admin 403 | sin token 401

@@ -1,0 +1,43 @@
+diff --git a/compose.produccion.yaml b/compose.produccion.yaml
+index 6de4457..58a4c8c 100644
+--- a/compose.produccion.yaml
++++ b/compose.produccion.yaml
+@@ -7,18 +7,25 @@
+ # Requiere: DOMINIO y CORS_ORIGINS en .env (ver docs/DESPLIEGUE.md).
+ services:
+   api:
++    restart: unless-stopped
+     ports: !reset []
+     environment:
+       ENTORNO: produccion
+       CORS_ORIGINS: ${CORS_ORIGINS:?Define CORS_ORIGINS=https://tu-app.vercel.app en .env}
+   pg_norte:
++    restart: unless-stopped
+     ports: !reset []
+   pg_centro:
++    restart: unless-stopped
+     ports: !reset []
+   pg_sur:
++    restart: unless-stopped
+     ports: !reset []
+   mongo:
++    restart: unless-stopped
+     ports: !reset []
++  mongo_worker:
++    restart: unless-stopped
+   gateway:
+     ports: !override ["80:80", "443:443"]
+     volumes: !override
+diff --git a/infra/gateway/nginx.conf b/infra/gateway/nginx.conf
+index 210da96..897711d 100644
+--- a/infra/gateway/nginx.conf
++++ b/infra/gateway/nginx.conf
+@@ -14,7 +14,7 @@ server {
+     listen 80;
+     server_name _;
+     access_log /var/log/nginx/accesos.json json_accesos;
+-    return 301 https://$host:8443$request_uri;
++    return 301 https://$host$request_uri;
+ }
+ 
+ server {

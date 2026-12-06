@@ -1,0 +1,342 @@
+OK .env completo, con cuentas y contraseñas distintas (valores no mostrados)
+Commit actual (para rollback): 4aee330e1a83bce57fe76e1cf116ddefcb71cb33
+  norte.dump 213333 bytes
+  centro.dump 256440 bytes
+  sur.dump 142825 bytes
+  mongo.archive.gz 327319 bytes
+SHA-256: todos los archivos coinciden
+norte.dump legible: 130 entradas en el índice
+centro.dump legible: 130 entradas en el índice
+sur.dump legible: 130 entradas en el índice
+mongo.archive.gz legible (mongorestore --dryRun)
+Retención desactivada: no se borró ningún respaldo
+Respaldo listo y validado en /home/craftcito/respaldos/2026-12-06_074539
+Código en 3791bd4031e0a6fe92c26cf611d6a8a76f37dcb3
+OK Compose: 7 servicios con restart, solo el gateway publicado, nginx -t correcto
+== pg_norte
+NOTICE:  extension "pgcrypto" already exists, skipping
+NOTICE:  role "craftcito_api" has already been granted membership in role "pg_read_all_stats" by role "craftcito"
+NOTICE:  relation "config_seudonimo" already exists, skipping
+craftcito_worker superusuario=false crea_bd=false crea_roles=false
+== pg_centro
+NOTICE:  extension "pgcrypto" already exists, skipping
+NOTICE:  role "craftcito_api" has already been granted membership in role "pg_read_all_stats" by role "craftcito"
+NOTICE:  relation "config_seudonimo" already exists, skipping
+craftcito_worker superusuario=false crea_bd=false crea_roles=false
+== pg_sur
+NOTICE:  extension "pgcrypto" already exists, skipping
+NOTICE:  role "craftcito_api" has already been granted membership in role "pg_read_all_stats" by role "craftcito"
+NOTICE:  relation "config_seudonimo" already exists, skipping
+craftcito_worker superusuario=false crea_bd=false crea_roles=false
+== mongo
+MongoDB: usuario craftcito_worker con roles ["craftcito_outbox_writer"]
+Cuentas de servicio configuradas (API, analítica y worker).
+ Image craftcito-migraciones Building 
+#1 [internal] load local bake definitions
+#1 reading from stdin 542B done
+#1 DONE 0.0s
+
+#2 [internal] load build definition from Dockerfile
+#2 transferring dockerfile: 449B done
+#2 DONE 0.0s
+
+#3 [internal] load metadata for docker.io/library/python:3.12-slim
+#3 DONE 0.3s
+
+#4 [internal] load .dockerignore
+#4 transferring context: 403B done
+#4 DONE 0.0s
+
+#5 [internal] load build context
+#5 transferring context: 258.06kB 0.0s done
+#5 DONE 0.1s
+
+#6 [1/5] FROM docker.io/library/python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
+#6 resolve docker.io/library/python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
+#6 resolve docker.io/library/python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 0.1s done
+#6 DONE 0.1s
+
+#7 [2/5] WORKDIR /app
+#7 CACHED
+
+#8 [3/5] COPY requirements.txt ./
+#8 DONE 0.5s
+
+#9 [4/5] RUN pip install --no-cache-dir -r requirements.txt && useradd --create-home appuser && mkdir -p /app/runtime/evidence /app/runtime/arbitro && chown -R appuser:appuser /app
+#9 1.709 Collecting fastapi==0.165.0 (from -r requirements.txt (line 2))
+#9 1.729   Downloading fastapi-0.165.0-py3-none-any.whl.metadata (27 kB)
+#9 1.755 Collecting opentelemetry-api==1.45.3 (from -r requirements.txt (line 3))
+#9 1.758   Downloading opentelemetry_api-1.45.3-py3-none-any.whl.metadata (1.4 kB)
+#9 1.788 Collecting uvicorn<1,>=0.30 (from uvicorn[standard]<1,>=0.30->-r requirements.txt (line 4))
+#9 1.792   Downloading uvicorn-0.55.0-py3-none-any.whl.metadata (6.8 kB)
+#9 1.810 Collecting psycopg<4,>=3.2 (from psycopg[binary]<4,>=3.2->-r requirements.txt (line 5))
+#9 1.813   Downloading psycopg-3.3.9-py3-none-any.whl.metadata (4.4 kB)
+#9 2.145 Collecting pymongo<5,>=4.9 (from -r requirements.txt (line 6))
+#9 2.149   Downloading pymongo-4.20.2-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl.metadata (10 kB)
+#9 2.251 Collecting pydantic<3,>=2.9 (from pydantic[email]<3,>=2.9->-r requirements.txt (line 7))
+#9 2.254   Downloading pydantic-2.14.4-py3-none-any.whl.metadata (143 kB)
+#9 2.284 Collecting PyJWT<3,>=2.9 (from -r requirements.txt (line 8))
+#9 2.287   Downloading pyjwt-2.15.1-py3-none-any.whl.metadata (3.5 kB)
+#9 2.295 Collecting pwdlib<1,>=0.2 (from pwdlib[argon2]<1,>=0.2->-r requirements.txt (line 9))
+#9 2.298   Downloading pwdlib-0.4.2-py3-none-any.whl.metadata (6.2 kB)
+#9 2.310 Collecting python-multipart<1,>=0.0.9 (from -r requirements.txt (line 10))
+#9 2.314   Downloading python_multipart-0.0.34-py3-none-any.whl.metadata (6.3 kB)
+#9 2.425 Collecting pandas<3,>=2.2 (from -r requirements.txt (line 11))
+#9 2.435   Downloading pandas-2.3.3-cp312-cp312-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl.metadata (91 kB)
+#9 2.580 Collecting matplotlib<4,>=3.8 (from -r requirements.txt (line 12))
+#9 2.584   Downloading matplotlib-3.11.2-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl.metadata (80 kB)
+#9 2.786 Collecting cryptography<52,>=50 (from -r requirements.txt (line 13))
+#9 2.789   Downloading cryptography-51.0.1-cp311-abi3-manylinux_2_34_x86_64.whl.metadata (4.5 kB)
+#9 2.817 Collecting starlette>=1.6.0 (from fastapi==0.165.0->-r requirements.txt (line 2))
+#9 2.820   Downloading starlette-1.10.0-py3-none-any.whl.metadata (6.6 kB)
+#9 2.837 Collecting anyio>=4.1.0 (from fastapi==0.165.0->-r requirements.txt (line 2))
+#9 2.840   Downloading anyio-4.16.0-py3-none-any.whl.metadata (4.7 kB)
+#9 2.853 Collecting typing-extensions>=4.8.0 (from fastapi==0.165.0->-r requirements.txt (line 2))
+#9 2.857   Downloading typing_extensions-4.16.0-py3-none-any.whl.metadata (3.3 kB)
+#9 2.864 Collecting typing-inspection>=0.4.2 (from fastapi==0.165.0->-r requirements.txt (line 2))
+#9 2.867   Downloading typing_inspection-0.4.5-py3-none-any.whl.metadata (2.6 kB)
+#9 2.874 Collecting annotated-doc>=0.0.2 (from fastapi==0.165.0->-r requirements.txt (line 2))
+#9 2.877   Downloading annotated_doc-0.0.7-py3-none-any.whl.metadata (6.4 kB)
+#9 2.901 Collecting click>=7.0 (from uvicorn<1,>=0.30->uvicorn[standard]<1,>=0.30->-r requirements.txt (line 4))
+#9 2.905   Downloading click-8.5.1-py3-none-any.whl.metadata (2.6 kB)
+#9 2.912 Collecting h11>=0.8 (from uvicorn<1,>=0.30->uvicorn[standard]<1,>=0.30->-r requirements.txt (line 4))
+#9 2.915   Downloading h11-0.16.0-py3-none-any.whl.metadata (8.3 kB)
+#9 2.932 Collecting dnspython<3.0.0,>=2.7.0 (from pymongo<5,>=4.9->-r requirements.txt (line 6))
+#9 2.935   Downloading dnspython-2.9.2-py3-none-any.whl.metadata (5.8 kB)
+#9 2.945 Collecting annotated-types>=0.6.0 (from pydantic<3,>=2.9->pydantic[email]<3,>=2.9->-r requirements.txt (line 7))
+#9 2.949   Downloading annotated_types-0.8.0-py3-none-any.whl.metadata (15 kB)
+#9 3.593 Collecting pydantic-core==2.50.5 (from pydantic<3,>=2.9->pydantic[email]<3,>=2.9->-r requirements.txt (line 7))
+#9 3.597   Downloading pydantic_core-2.50.5-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl.metadata (6.6 kB)
+#9 3.777 Collecting numpy>=1.26.0 (from pandas<3,>=2.2->-r requirements.txt (line 11))
+#9 3.781   Downloading numpy-2.5.5-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl.metadata (6.6 kB)
+#9 3.791 Collecting python-dateutil>=2.8.2 (from pandas<3,>=2.2->-r requirements.txt (line 11))
+#9 3.794   Downloading python_dateutil-4.0.0-py3-none-any.whl.metadata (7.3 kB)
+#9 3.826 Collecting pytz>=2020.1 (from pandas<3,>=2.2->-r requirements.txt (line 11))
+#9 3.830   Downloading pytz-2026.6-py2.py3-none-any.whl.metadata (22 kB)
+#9 3.848 Collecting tzdata>=2022.7 (from pandas<3,>=2.2->-r requirements.txt (line 11))
+#9 3.852   Downloading tzdata-2026.6-py2.py3-none-any.whl.metadata (1.4 kB)
+#9 3.931 Collecting contourpy>=1.0.1 (from matplotlib<4,>=3.8->-r requirements.txt (line 12))
+#9 3.935   Downloading contourpy-1.4.0-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl.metadata (3.8 kB)
+#9 3.944 Collecting cycler>=0.10 (from matplotlib<4,>=3.8->-r requirements.txt (line 12))
+#9 3.947   Downloading cycler-0.12.1-py3-none-any.whl.metadata (3.8 kB)
+#9 4.205 Collecting fonttools>=4.28.2 (from matplotlib<4,>=3.8->-r requirements.txt (line 12))
+#9 4.209   Downloading fonttools-4.69.1-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl.metadata (147 kB)
+#9 4.296 Collecting kiwisolver>=1.3.1 (from matplotlib<4,>=3.8->-r requirements.txt (line 12))
+#9 4.300   Downloading kiwisolver-1.5.1-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl.metadata (5.2 kB)
+#9 4.322 Collecting packaging>=20.0 (from matplotlib<4,>=3.8->-r requirements.txt (line 12))
+#9 4.325   Downloading packaging-26.4-py3-none-any.whl.metadata (3.5 kB)
+#9 4.468 Collecting pillow>=9 (from matplotlib<4,>=3.8->-r requirements.txt (line 12))
+#9 4.472   Downloading pillow-13.0.0-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl.metadata (9.1 kB)
+#9 4.497 Collecting pyparsing>=3 (from matplotlib<4,>=3.8->-r requirements.txt (line 12))
+#9 4.500   Downloading pyparsing-3.3.3-py3-none-any.whl.metadata (5.9 kB)
+#9 4.586 Collecting cffi>=2.0.0 (from cryptography<52,>=50->-r requirements.txt (line 13))
+#9 4.590   Downloading cffi-2.1.1-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl.metadata (2.5 kB)
+#9 4.723 Collecting psycopg-binary==3.3.9 (from psycopg[binary]<4,>=3.2->-r requirements.txt (line 5))
+#9 4.726   Downloading psycopg_binary-3.3.9-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl.metadata (2.7 kB)
+#9 4.743 Collecting argon2-cffi>=23.1.0 (from pwdlib[argon2]<1,>=0.2->-r requirements.txt (line 9))
+#9 4.746   Downloading argon2_cffi-25.1.0-py3-none-any.whl.metadata (4.1 kB)
+#9 4.757 Collecting email-validator>=2.0.0 (from pydantic[email]<3,>=2.9->-r requirements.txt (line 7))
+#9 4.766   Downloading email_validator-2.4.0-py3-none-any.whl.metadata (26 kB)
+#9 4.803 Collecting httptools>=0.8.0 (from uvicorn[standard]<1,>=0.30->-r requirements.txt (line 4))
+#9 4.808   Downloading httptools-0.9.0-cp312-cp312-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl.metadata (3.5 kB)
+#9 4.821 Collecting python-dotenv>=0.13 (from uvicorn[standard]<1,>=0.30->-r requirements.txt (line 4))
+#9 4.824   Downloading python_dotenv-1.2.4-py3-none-any.whl.metadata (29 kB)
+#9 4.884 Collecting pyyaml>=5.1 (from uvicorn[standard]<1,>=0.30->-r requirements.txt (line 4))
+#9 4.888   Downloading pyyaml-6.0.4-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl.metadata (2.3 kB)
+#9 4.920 Collecting uvloop>=0.15.1 (from uvicorn[standard]<1,>=0.30->-r requirements.txt (line 4))
+#9 4.923   Downloading uvloop-0.23.0-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl.metadata (5.1 kB)
+#9 4.987 Collecting watchfiles>=0.20 (from uvicorn[standard]<1,>=0.30->-r requirements.txt (line 4))
+#9 4.991   Downloading watchfiles-1.3.0-cp310-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl.metadata (4.9 kB)
+#9 5.100 Collecting websockets>=13.0 (from uvicorn[standard]<1,>=0.30->-r requirements.txt (line 4))
+#9 5.104   Downloading websockets-17.4-cp312-cp312-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl.metadata (6.3 kB)
+#9 5.118 Collecting idna>=2.8 (from anyio>=4.1.0->fastapi==0.165.0->-r requirements.txt (line 2))
+#9 5.122   Downloading idna-3.21-py3-none-any.whl.metadata (7.2 kB)
+#9 5.137 Collecting argon2-cffi-bindings (from argon2-cffi>=23.1.0->pwdlib[argon2]<1,>=0.2->-r requirements.txt (line 9))
+#9 5.140   Downloading argon2_cffi_bindings-26.2.0-cp310-abi3-manylinux_2_26_x86_64.manylinux_2_28_x86_64.whl.metadata (7.6 kB)
+#9 5.150 Collecting pycparser (from cffi>=2.0.0->cryptography<52,>=50->-r requirements.txt (line 13))
+#9 5.153   Downloading pycparser-3.12-py3-none-any.whl.metadata (9.7 kB)
+#9 5.234 Downloading fastapi-0.165.0-py3-none-any.whl (159 kB)
+#9 5.238 Downloading opentelemetry_api-1.45.3-py3-none-any.whl (60 kB)
+#9 5.241 Downloading uvicorn-0.55.0-py3-none-any.whl (87 kB)
+#9 5.245 Downloading psycopg-3.3.9-py3-none-any.whl (219 kB)
+#9 5.249 Downloading pymongo-4.20.2-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl (1.1 MB)
+#9 5.254    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1.1/1.1 MB 462.8 MB/s eta 0:00:00
+#9 5.258 Downloading pydantic-2.14.4-py3-none-any.whl (494 kB)
+#9 5.262 Downloading pydantic_core-2.50.5-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl (2.3 MB)
+#9 5.269    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 2.3/2.3 MB 647.5 MB/s eta 0:00:00
+#9 5.272 Downloading pyjwt-2.15.1-py3-none-any.whl (33 kB)
+#9 5.275 Downloading pwdlib-0.4.2-py3-none-any.whl (9.9 kB)
+#9 5.279 Downloading python_multipart-0.0.34-py3-none-any.whl (32 kB)
+#9 5.283 Downloading pandas-2.3.3-cp312-cp312-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl (12.4 MB)
+#9 5.310    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 12.4/12.4 MB 549.9 MB/s eta 0:00:00
+#9 5.316 Downloading matplotlib-3.11.2-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl (9.9 MB)
+#9 5.336    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 9.9/9.9 MB 698.6 MB/s eta 0:00:00
+#9 5.342 Downloading cryptography-51.0.1-cp311-abi3-manylinux_2_34_x86_64.whl (4.9 MB)
+#9 5.353    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 4.9/4.9 MB 752.6 MB/s eta 0:00:00
+#9 5.357 Downloading psycopg_binary-3.3.9-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl (3.9 MB)
+#9 5.366    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 3.9/3.9 MB 743.8 MB/s eta 0:00:00
+#9 5.370 Downloading annotated_doc-0.0.7-py3-none-any.whl (5.3 kB)
+#9 5.373 Downloading annotated_types-0.8.0-py3-none-any.whl (13 kB)
+#9 5.377 Downloading anyio-4.16.0-py3-none-any.whl (134 kB)
+#9 5.380 Downloading argon2_cffi-25.1.0-py3-none-any.whl (14 kB)
+#9 5.383 Downloading cffi-2.1.1-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl (221 kB)
+#9 5.387 Downloading click-8.5.1-py3-none-any.whl (126 kB)
+#9 5.391 Downloading contourpy-1.4.0-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl (383 kB)
+#9 5.395 Downloading cycler-0.12.1-py3-none-any.whl (8.3 kB)
+#9 5.398 Downloading dnspython-2.9.2-py3-none-any.whl (360 kB)
+#9 5.402 Downloading email_validator-2.4.0-py3-none-any.whl (36 kB)
+#9 5.406 Downloading fonttools-4.69.1-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl (6.7 MB)
+#9 5.421    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 6.7/6.7 MB 609.1 MB/s eta 0:00:00
+#9 5.424 Downloading h11-0.16.0-py3-none-any.whl (37 kB)
+#9 5.428 Downloading httptools-0.9.0-cp312-cp312-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl (552 kB)
+#9 5.431    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 552.8/552.8 kB 739.3 MB/s eta 0:00:00
+#9 5.436 Downloading kiwisolver-1.5.1-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl (1.5 MB)
+#9 5.440    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1.5/1.5 MB 793.5 MB/s eta 0:00:00
+#9 5.445 Downloading numpy-2.5.5-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl (15.7 MB)
+#9 5.478    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 15.7/15.7 MB 539.3 MB/s eta 0:00:00
+#9 5.481 Downloading packaging-26.4-py3-none-any.whl (140 kB)
+#9 5.486 Downloading pillow-13.0.0-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl (7.1 MB)
+#9 5.501    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 7.1/7.1 MB 640.2 MB/s eta 0:00:00
+#9 5.505 Downloading pyparsing-3.3.3-py3-none-any.whl (126 kB)
+#9 5.508 Downloading python_dateutil-4.0.0-py3-none-any.whl (92 kB)
+#9 5.512 Downloading python_dotenv-1.2.4-py3-none-any.whl (23 kB)
+#9 5.515 Downloading pytz-2026.6-py2.py3-none-any.whl (506 kB)
+#9 5.520 Downloading pyyaml-6.0.4-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl (849 kB)
+#9 5.523    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 849.2/849.2 kB 821.5 MB/s eta 0:00:00
+#9 5.526 Downloading starlette-1.10.0-py3-none-any.whl (80 kB)
+#9 5.530 Downloading typing_extensions-4.16.0-py3-none-any.whl (45 kB)
+#9 5.533 Downloading typing_inspection-0.4.5-py3-none-any.whl (14 kB)
+#9 5.537 Downloading tzdata-2026.6-py2.py3-none-any.whl (348 kB)
+#9 5.541 Downloading uvloop-0.23.0-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl (4.5 MB)
+#9 5.550    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 4.5/4.5 MB 581.2 MB/s eta 0:00:00
+#9 5.554 Downloading watchfiles-1.3.0-cp310-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl (458 kB)
+#9 5.558 Downloading websockets-17.4-cp312-cp312-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl (226 kB)
+#9 5.561 Downloading idna-3.21-py3-none-any.whl (69 kB)
+#9 5.565 Downloading argon2_cffi_bindings-26.2.0-cp310-abi3-manylinux_2_26_x86_64.manylinux_2_28_x86_64.whl (26 kB)
+#9 5.568 Downloading pycparser-3.12-py3-none-any.whl (62 kB)
+#9 5.814 Installing collected packages: pytz, websockets, uvloop, tzdata, typing-extensions, pyyaml, python-multipart, python-dotenv, pyparsing, PyJWT, pycparser, pwdlib, psycopg-binary, pillow, packaging, numpy, kiwisolver, idna, httptools, h11, fonttools, dnspython, cycler, click, annotated-types, annotated-doc, uvicorn, typing-inspection, python-dateutil, pymongo, pydantic-core, psycopg, opentelemetry-api, email-validator, contourpy, cffi, anyio, watchfiles, starlette, pydantic, pandas, matplotlib, cryptography, argon2-cffi-bindings, fastapi, argon2-cffi
+#9 18.97 Successfully installed PyJWT-2.15.1 annotated-doc-0.0.7 annotated-types-0.8.0 anyio-4.16.0 argon2-cffi-25.1.0 argon2-cffi-bindings-26.2.0 cffi-2.1.1 click-8.5.1 contourpy-1.4.0 cryptography-51.0.1 cycler-0.12.1 dnspython-2.9.2 email-validator-2.4.0 fastapi-0.165.0 fonttools-4.69.1 h11-0.16.0 httptools-0.9.0 idna-3.21 kiwisolver-1.5.1 matplotlib-3.11.2 numpy-2.5.5 opentelemetry-api-1.45.3 packaging-26.4 pandas-2.3.3 pillow-13.0.0 psycopg-3.3.9 psycopg-binary-3.3.9 pwdlib-0.4.2 pycparser-3.12 pydantic-2.14.4 pydantic-core-2.50.5 pymongo-4.20.2 pyparsing-3.3.3 python-dateutil-4.0.0 python-dotenv-1.2.4 python-multipart-0.0.34 pytz-2026.6 pyyaml-6.0.4 starlette-1.10.0 typing-extensions-4.16.0 typing-inspection-0.4.5 tzdata-2026.6 uvicorn-0.55.0 uvloop-0.23.0 watchfiles-1.3.0 websockets-17.4
+#9 18.97 WARNING: Running pip as the 'root' user can result in broken permissions and conflicting behaviour with the system package manager, possibly rendering your system unusable. It is recommended to use a virtual environment instead: https://pip.pypa.io/warnings/venv. Use the --root-user-action option if you know what you are doing and want to suppress this warning.
+#9 19.03 
+#9 19.03 [notice] A new release of pip is available: 25.0.1 -> 26.3
+#9 19.03 [notice] To update, run: pip install --upgrade pip
+#9 DONE 23.8s
+
+#10 [5/5] COPY --chown=appuser:appuser . .
+#10 DONE 0.6s
+
+#11 exporting to image
+#11 exporting layers
+#11 exporting layers 13.0s done
+#11 exporting manifest sha256:284cb8fe360b3ae16b68d0f8a0eb087f2cd7bdd39691c5003934a9e9a25a548f 0.0s done
+#11 exporting config sha256:75683a4acd346e90daf57508f16da73c64d410830e59ddbe0c9b4414087bc1e6 0.0s done
+#11 exporting attestation manifest sha256:6732cba8d42a6baac6e8d33b19068e79e043deda8c15c121687f74ece62ba7b3 0.0s done
+#11 exporting manifest list sha256:4cc81c1fd02a17067b4b6c42b02724e46ec58563d03c0a5a0579fa20e2ec9728
+#11 exporting manifest list sha256:4cc81c1fd02a17067b4b6c42b02724e46ec58563d03c0a5a0579fa20e2ec9728 0.0s done
+#11 naming to docker.io/library/craftcito-migraciones:latest done
+#11 unpacking to docker.io/library/craftcito-migraciones:latest
+#11 unpacking to docker.io/library/craftcito-migraciones:latest 3.6s done
+#11 DONE 16.8s
+
+#12 resolving provenance for metadata file
+#12 DONE 0.0s
+ Image craftcito-migraciones Built 
+ Container craftcito-migraciones-run-e53da15b603c Creating 
+ Container craftcito-migraciones-run-e53da15b603c Created 
+Migración de roles terminada: norte
+Migración de roles terminada: centro
+Migración de roles terminada: sur
+Semillas listas (zonas: norte, centro, sur)
+OK migraciones y semilla aplicadas en un contenedor aparte
+ Image craftcito-mongo_worker Building 
+ Image craftcito-api Building 
+#1 [internal] load local bake definitions
+#1 reading from stdin 969B done
+#1 DONE 0.0s
+
+#2 [api internal] load build definition from Dockerfile
+#2 transferring dockerfile: 449B done
+#2 DONE 0.0s
+
+#3 [mongo_worker internal] load metadata for docker.io/library/python:3.12-slim
+#3 DONE 0.2s
+
+#4 [mongo_worker internal] load .dockerignore
+#4 transferring context: 403B done
+#4 DONE 0.0s
+
+#5 [api internal] load build context
+#5 transferring context: 2.12kB done
+#5 DONE 0.0s
+
+#6 [mongo_worker 1/5] FROM docker.io/library/python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
+#6 resolve docker.io/library/python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 0.1s done
+#6 resolve docker.io/library/python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 0.1s done
+#6 DONE 0.1s
+
+#7 [api 2/5] WORKDIR /app
+#7 CACHED
+
+#8 [api 3/5] COPY requirements.txt ./
+#8 CACHED
+
+#9 [api 4/5] RUN pip install --no-cache-dir -r requirements.txt && useradd --create-home appuser && mkdir -p /app/runtime/evidence /app/runtime/arbitro && chown -R appuser:appuser /app
+#9 CACHED
+
+#10 [api 5/5] COPY --chown=appuser:appuser . .
+#10 CACHED
+
+#11 [mongo_worker] exporting to image
+#11 exporting layers done
+#11 exporting manifest sha256:f56aae301a0766bb56ccab9be9f7619bb8c9620fac48feb3ac655de244c89b30 0.1s done
+#11 exporting config sha256:4e90ad4dacf52c5f2927cb6f8eaefd5d361c3f5cf226164574dcde5f7e4128b7
+#11 exporting config sha256:4e90ad4dacf52c5f2927cb6f8eaefd5d361c3f5cf226164574dcde5f7e4128b7 0.1s done
+#11 exporting attestation manifest sha256:deb705c1deee57420485c5f03e27c22dac9d81b34f0e8ed8f3f5b9cca6624b68 0.1s done
+#11 exporting manifest list sha256:aab601f82acde00d5bfdb0547a7573410f7645b808b4c86d71b12ddf50ad5df0
+#11 exporting manifest list sha256:aab601f82acde00d5bfdb0547a7573410f7645b808b4c86d71b12ddf50ad5df0 0.1s done
+#11 naming to docker.io/library/craftcito-mongo_worker:latest 0.0s done
+#11 unpacking to docker.io/library/craftcito-mongo_worker:latest 0.0s done
+#11 DONE 0.5s
+
+#12 [api] exporting to image
+#12 exporting layers done
+#12 exporting manifest sha256:d55f3c6e7442232851ce101bd9ccaea893109bdc4aebcb2ea1934c942c3b23fd 0.1s done
+#12 exporting config sha256:7a265c1d29ecce09c41a938f4716b8f7582013465754a02eb873f7fcfa4d30c0 0.1s done
+#12 exporting attestation manifest sha256:af51a1851e1d0b3187269f2dcf477637bbfe040ed2e4d345554f749cde5ac57d 0.1s done
+#12 exporting manifest list sha256:a900089af5dc6b101bd3dc3f6a95c07646d7004df81a1421d5980e36732b7779 0.1s done
+#12 naming to docker.io/library/craftcito-api:latest 0.0s done
+#12 unpacking to docker.io/library/craftcito-api:latest 0.1s done
+#12 DONE 0.5s
+
+#13 [mongo_worker] resolving provenance for metadata file
+#13 DONE 0.0s
+
+#14 [api] resolving provenance for metadata file
+#14 DONE 0.0s
+ Image craftcito-api Built 
+ Image craftcito-mongo_worker Built 
+ Container craftcito-api-1 Recreate 
+ Container craftcito-mongo_worker-1 Recreate 
+ Container craftcito-api-1 Recreated 
+ Container craftcito-gateway-1 Recreate 
+ Container craftcito-gateway-1 Recreated 
+ Container craftcito-mongo_worker-1 Recreated 
+ Container craftcito-mongo_worker-1 Starting 
+ Container craftcito-api-1 Starting 
+ Container craftcito-mongo_worker-1 Started 
+ Container craftcito-api-1 Started 
+ Container craftcito-gateway-1 Starting 
+ Container craftcito-gateway-1 Started 
+OK los 7 servicios están en ejecución
+OK health: {"service":"craftcito-api","postgres":{"norte":true,"centro":true,"sur":true},"ready":true}
+OK una sola cabecera HSTS
+OK worker: Eventos enviados: 0
+NAME                       IMAGE                    COMMAND                  SERVICE        CREATED          STATUS                PORTS
+craftcito-api-1            craftcito-api            "sh -c 'python -m sc…"   api            23 seconds ago   Up 11 seconds         8000/tcp
+craftcito-gateway-1        nginx:1.27-alpine        "/docker-entrypoint.…"   gateway        22 seconds ago   Up 11 seconds         0.0.0.0:80->80/tcp, [::]:80->80/tcp, 0.0.0.0:443->443/tcp, [::]:443->443/tcp
+craftcito-mongo-1          mongo:7                  "docker-entrypoint.s…"   mongo          5 days ago       Up 4 days             27017/tcp
+craftcito-mongo_worker-1   craftcito-mongo_worker   "sh -c 'python -m sc…"   mongo_worker   23 seconds ago   Up 11 seconds         8000/tcp
+craftcito-pg_centro-1      postgres:16-alpine       "docker-entrypoint.s…"   pg_centro      5 days ago       Up 4 days (healthy)   5432/tcp
+craftcito-pg_norte-1       postgres:16-alpine       "docker-entrypoint.s…"   pg_norte       5 days ago       Up 4 days (healthy)   5432/tcp
+craftcito-pg_sur-1         postgres:16-alpine       "docker-entrypoint.s…"   pg_sur         5 days ago       Up 4 days (healthy)   5432/tcp
+DESPLIEGUE CORRECTO en 3791bd4031e0a6fe92c26cf611d6a8a76f37dcb3 (anterior: 4aee330e1a83bce57fe76e1cf116ddefcb71cb33)

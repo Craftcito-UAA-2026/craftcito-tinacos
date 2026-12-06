@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import 'design/craft_logo.dart';
 import 'design/design_system.dart';
 import 'design/reduced_motion.dart';
+import 'design/theme_mode_button.dart';
 import 'screens/catalog_screen.dart';
 import 'screens/account_screen.dart';
 import 'screens/admin_workspace.dart';
@@ -189,7 +190,7 @@ class _CraftcitoHomeState extends State<CraftcitoHome>
           ),
         ),
         actions: [
-          _ThemeButton(mode: state.themeMode, onChanged: state.setThemeMode),
+          const ThemeModeButton(),
           if (visitor)
             IconButton(
               tooltip: 'Carrito (${state.cartCount})',
@@ -316,28 +317,6 @@ class _CraftcitoHomeState extends State<CraftcitoHome>
                     ],
             ),
     ));
-  }
-}
-
-/// Selector de tema (todas las áreas): sistema → claro → oscuro (se guarda en el dispositivo).
-class _ThemeButton extends StatelessWidget {
-  const _ThemeButton({required this.mode, required this.onChanged});
-  final ThemeMode mode;
-  final ValueChanged<ThemeMode> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final (icon, label, next) = switch (mode) {
-      ThemeMode.system => (Icons.brightness_auto_outlined, 'Tema del sistema', ThemeMode.light),
-      ThemeMode.light => (Icons.light_mode_outlined, 'Tema claro', ThemeMode.dark),
-      ThemeMode.dark => (Icons.dark_mode_outlined, 'Tema oscuro', ThemeMode.system),
-    };
-    return IconButton(
-      key: const Key('cambiar-tema'),
-      tooltip: '$label (cambiar)',
-      onPressed: () => onChanged(next),
-      icon: Icon(icon),
-    );
   }
 }
 

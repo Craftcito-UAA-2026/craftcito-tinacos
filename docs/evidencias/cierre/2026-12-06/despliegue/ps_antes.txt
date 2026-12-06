@@ -1,0 +1,8 @@
+SERVICE        STATUS
+api            Up 4 days
+gateway        Up 4 days
+mongo          Up 4 days
+mongo_worker   Up 4 days
+pg_centro      Up 4 days (healthy)
+pg_norte       Up 4 days (healthy)
+pg_sur         Up 4 days (healthy)

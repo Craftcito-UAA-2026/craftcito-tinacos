@@ -1,0 +1,11 @@
+  norte.dump 213333 bytes
+  centro.dump 256440 bytes
+  sur.dump 142825 bytes
+  mongo.archive.gz 327319 bytes
+SHA-256: todos los archivos coinciden
+norte.dump legible: 130 entradas en el índice
+centro.dump legible: 130 entradas en el índice
+sur.dump legible: 130 entradas en el índice
+mongo.archive.gz legible (mongorestore --dryRun)
+Retención desactivada: no se borró ningún respaldo
+Respaldo listo y validado en /home/craftcito/respaldos/2026-12-06_074502

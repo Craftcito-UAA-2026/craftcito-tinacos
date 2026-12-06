@@ -1,12 +1,16 @@
-# TLS interno de PostgreSQL (preparado, NO activo en producción)
+# TLS interno de PostgreSQL (ACTIVO en producción desde el 2026-12-06, fase 2)
 
 **Estado:**
 
 - Implementado y probado **en local** con contenedores desechables (`tests/infra/test_tls_postgres.sh`,
   18 pruebas, también en Infra CI).
-- **No** está habilitado en Azure: el equipo comprobó en producción `ssl=off` en los tres nodos.
-- El requisito «cifrado en tránsito hacia PostgreSQL» (Datos IV.a.7) **no se declara cumplido** hasta
-  verificar el paso 4 en Azure.
+- **Activo en Azure** desde el 2026-12-06 (autorizado por Luis): fases 1 y 2. La API y el worker usan
+  TLSv1.3 con `verify-full` en las tres zonas; la conexión por IP (nombre fuera del certificado) y las
+  conexiones sin TLS se rechazan. Evidencia: `docs/evidencias/cierre/2026-12-06/correcciones_pr44/seguridad/tls_postgres.txt`.
+- `ca.key` no está en el servidor (copia fuera del servidor, comprobada con SHA-256).
+- **Todo comando de Compose en producción debe incluir** `-f compose.tls-postgres.yaml -f compose.tls-postgres-estricto.yaml`;
+  sin ellos PostgreSQL vuelve a `ssl=off`. En la VM, `~/LEEME_TLS_POSTGRES.txt` lo recuerda.
+- Desviación: `sudo -v` exige terminal en la VM; se usó `CRAFTCITO_DOCKER="sudo docker"`.
 
 ## 1. Situación actual (comprobada por el equipo en Azure)
 
@@ -58,7 +62,7 @@ fase 2 lo verifica.
 - Compose: `api`, `mongo_worker` y `migraciones` reciben `verify-full` y la CA, aunque el `.env` diga
   `DB_SSLMODE=disable` o traiga `DB_CENTRO_URL`; la fase 2 activa el `pg_hba` solo-TLS.
 
-## 4. Procedimiento en Azure (cuando el equipo lo autorice; después del despliegue principal)
+## 4. Procedimiento en Azure (ejecutado el 2026-12-06)
 
 Requisito: `docs/infra/PROCEDIMIENTO_DESPLIEGUE.md` aplicado y estable. Ventana de mantenimiento corta:
 los tres nodos PostgreSQL se reinician.
@@ -134,11 +138,14 @@ Debe responder `no pg_hba.conf entry ... no encryption`.
 
 **4.6 Para que los siguientes despliegues mantengan TLS:**
 
+Producción está en la **fase 2** desde el 2026-12-06, así que cada actualización lleva **ambos** archivos:
+
 ```bash
-ARCHIVOS_EXTRA="-f compose.tls-postgres.yaml" bash scripts/actualizar_produccion.sh --aplicar <sha>
+ARCHIVOS_EXTRA="-f compose.tls-postgres.yaml -f compose.tls-postgres-estricto.yaml" \n  bash scripts/actualizar_produccion.sh --aplicar <sha>
 ```
 
-Para la fase 2, agrega también `-f compose.tls-postgres-estricto.yaml`.
+Solo en la fase 1 bastaría `-f compose.tls-postgres.yaml`. Comando de Compose vigente y comprobaciones:
+`DESPLIEGUE_VERSION_FINAL.md` §8.
 
 ## 5. Riesgos
 

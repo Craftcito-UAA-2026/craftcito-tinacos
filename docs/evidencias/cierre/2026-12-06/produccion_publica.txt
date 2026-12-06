@@ -1,0 +1,15 @@
+# Producción, solo lectura — 2026-12-06T06:56:03Z
+# Desde la laptop del equipo por internet (sin credenciales)
+$ curl -s https://craftcito.duckdns.org/api/health
+{"service":"craftcito-api","postgres":{"norte":true,"centro":true,"sur":true},"ready":true}  [HTTP 200]
+$ curl -s https://craftcito.duckdns.org/api/v1/promotions?zona=centro
+{"detail":"Not Found"}  [HTTP 404]
+$ curl -s https://craftcito.duckdns.org/api/v1/categories?zona=centro
+{"zona":"centro","categories":[{"nombre":"Accesorios hidráulicos","productos":5},{"nombre":"Bombas de agua","productos":5},{"nombre":"Cisternas","productos":4},{"nombre":"Conexiones hidráulicas","productos":5},{"nombre":"Filtros de agua","productos":4},{"nombre":"Kits de instalación","productos":3},{"nombre":"Presurizadores","productos":4},{"nombre":"Tinacos","productos":7},{"nombre":"Tuberías
+$ curl -sI https://craftcito.duckdns.org/api/health | grep -ci strict-transport-security
+2
+$ curl -sI https://craftcito.vercel.app/ (Last-Modified)
+Last-Modified: Sun, 06 Dec 2026 06:49:14 GMT
+main.dart.js contiene 'Revisar pedido': 0
+main.dart.js contiene 'Descuento ilustrativo': 1
+$ curl https://craftcito.vercel.app/assets/assets/productos/bom-per-14-lt.svg (imagen del catálogo de 1,000): 404

@@ -1,0 +1,5 @@
+Catálogo de demostración: 1000 productos en 10 categorías (precios de referencia, no cotizaciones oficiales).
+  norte: +0 productos nuevos (1000 ya existían, sin cambiar precio ni nombre), +0 existencias nuevas (1000 conservadas), 0 recategorizados, 1000/1000 fichas completas
+  centro: +0 productos nuevos (1000 ya existían, sin cambiar precio ni nombre), +0 existencias nuevas (1000 conservadas), 0 recategorizados, 1000/1000 fichas completas
+  sur: +0 productos nuevos (1000 ya existían, sin cambiar precio ni nombre), +0 existencias nuevas (1000 conservadas), 0 recategorizados, 1000/1000 fichas completas
+SIMULACRO: no se guardó nada. Para aplicar: python -m scripts.catalogo_demo --apply

@@ -1,0 +1,21 @@
+fecha: 2026-12-06T09:23:59+00:00
+== ANTES
+inet_interfaces = all
+LISTEN 0.0.0.0:25
+LISTEN [::]:25
+== DESPUÉS
+inet_interfaces = loopback-only
+active
+LISTEN 127.0.0.1:25
+LISTEN [::1]:25
+== diferencia en main.cf
+46c46
+< inet_interfaces = all
+---
+> inet_interfaces = loopback-only
+== correo local sigue funcionando (prueba a root)
+      1 status=sent
+== UFW sin cambios
+OK UFW idéntico
+rollback: sudo cp -p /home/craftcito/postfix_20261206_092359/main.cf.antes /etc/postfix/main.cf && sudo systemctl restart postfix
+desde la VPN (laptop) a 10.8.0.1:25: cerrado/rechazado

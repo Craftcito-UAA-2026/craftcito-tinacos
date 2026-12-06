@@ -28,7 +28,8 @@
 #   8. Verificación: servicios en ejecución, /api/health con ready=true, una sola HSTS
 #      y el worker enviando eventos con su cuenta restringida.
 #
-# ARCHIVOS_EXTRA="-f compose.tls-postgres.yaml" agrega archivos de Compose (TLS interno).
+# ARCHIVOS_EXTRA agrega archivos de Compose. Producción usa TLS interno (fases 1 y 2) desde el 2026-12-06:
+#   ARCHIVOS_EXTRA="-f compose.tls-postgres.yaml -f compose.tls-postgres-estricto.yaml"
 # --revertir solo sirve para commits que ya incluyen este script; para volver a un commit
 # anterior al PR #37 usa el rollback manual del procedimiento de despliegue.
 #

@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../design/craft_logo.dart';
 import '../design/design_system.dart';
 import '../design/reveal_on_scroll.dart';
+import '../design/theme_mode_button.dart';
 import '../state/app_state.dart';
 import 'login_dialog.dart';
 import 'shopping_sheets.dart';
@@ -48,6 +49,7 @@ class PublicLanding extends StatelessWidget {
               TextButton(onPressed: () => Navigator.of(context).pushNamed('/repartidores'),
                 child: Text('Repartidores', style: _nav(context))),
             ],
+            const ThemeModeButton(),
             IconButton(
               tooltip: 'Carrito (${app.cartCount})',
               onPressed: () => showCartDetails(context, onShop),

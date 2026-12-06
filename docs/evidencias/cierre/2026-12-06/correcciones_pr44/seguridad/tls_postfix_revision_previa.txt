@@ -1,0 +1,62 @@
+fecha: 2026-12-06T09:20:33+00:00  commit: 3791bd4031e0a6fe92c26cf611d6a8a76f37dcb3
+=== TLS PostgreSQL: comprobación previa (sin cambios) ===
+ssl actual:
+  norte off
+  centro off
+  sur off
+archivos TLS en el commit:
+  -rw-rw-r-- compose.tls-postgres-estricto.yaml
+  -rw-rw-r-- compose.tls-postgres.yaml
+  -rw-rw-r-- infra/tls/generar_certificados_postgres.sh
+certificados ya generados: 
+  (ninguno: se generan en el paso 4.2)
+nombres (SAN) que usará el certificado:
+  9:#   servidor.crt   certificado de los tres nodos (SAN: pg_norte, pg_centro, pg_sur, localhost)
+  35:  printf "basicConstraints=CA:FALSE\nkeyUsage=critical,digitalSignature\nextendedKeyUsage=serverAuth\nsubjectAltName=DNS:pg_norte,DNS:pg_centro,DNS:pg_sur,DNS:localhost,IP:127.0.0.1\n" > servidor.ext
+  42:  openssl x509 -in servidor.crt -noout -subject -enddate -ext subjectAltName
+hosts que usan los servicios: 
+sslmode que inyecta la fase 1:
+  8:#   sslmode=verify-full: cifrado + cadena validada contra la CA interna + nombre del host
+  29:  DB_SSLMODE: verify-full
+  30:  DB_SSLROOTCERT: /run/craftcito-tls/ca.crt
+OK fase 1: compose válido
+restart en fase 1: 7
+openssl: OpenSSL 3.0.13 30 Jan 2024 (Library: OpenSSL 3.0.13 30 Jan 2024)
+respaldos recientes:
+  /home/craftcito/respaldos/2026-12-06_074502
+  /home/craftcito/respaldos/2026-12-06_074539
+  disco: /dev/root        61G  7.0G   54G  12% /
+
+=== Postfix (solo lectura) ===
+active
+enabled
+paquete: postfix 3.8.6-1ubuntu0.1
+  depende: Reverse Depends:
+escuchando en 25:
+LISTEN 0      100          0.0.0.0:25         0.0.0.0:*    users:(("master",pid=774881,fd=13))                      
+LISTEN 0      100             [::]:25            [::]:*    users:(("master",pid=774881,fd=14))                      
+configuración:
+  inet_interfaces = all
+  inet_protocols = all
+  mydestination = $myhostname, vm-craftcito.<interno>.ex.internal.cloudapp.net, localhost.<interno>.ex.internal.cloudapp.net, , localhost
+  relayhost =
+  myhostname = vm-craftcito.<interno>.ex.internal.cloudapp.net
+  mynetworks = 127.0.0.0/8 [::ffff:127.0.0.0]/104 [::1]/128
+cola de correo: Mail queue is empty
+¿quién envía correo localmente?
+correo enviado en los últimos 7 días (líneas status= del log): 2
+conexiones externas recibidas en 7 días: 0
+=== Firewall ===
+Status: active
+
+     To                         Action      From
+     --                         ------      ----
+[ 1] 51820/udp                  ALLOW IN    Anywhere                   # WireGuard
+[ 2] 22/tcp                     ALLOW IN    10.8.0.50                  # SSH solo por VPN
+[ 3] 443/tcp                    ALLOW IN    Anywhere                   # HTTPS gateway
+[ 4] 80/tcp                     ALLOW IN    Anywhere                   # Redirección a HTTPS
+[ 5] 51820/udp (v6)             ALLOW IN    Anywhere (v6)              # WireGuard
+[ 6] 443/tcp (v6)               ALLOW IN    Anywhere (v6)              # HTTPS gateway
+[ 7] 80/tcp (v6)                ALLOW IN    Anywhere (v6)              # Redirección a HTTPS
+
+reglas UFW para 25: 0

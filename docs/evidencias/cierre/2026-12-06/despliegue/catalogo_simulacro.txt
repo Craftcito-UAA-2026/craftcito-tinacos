@@ -1,0 +1,7 @@
+ Container craftcito-migraciones-run-81e41c775439 Creating 
+ Container craftcito-migraciones-run-81e41c775439 Created 
+Catálogo de demostración: 1000 productos en 10 categorías (precios de referencia, no cotizaciones oficiales).
+  norte: +952 productos nuevos (48 ya existían, sin cambiar precio ni nombre), +952 existencias nuevas (48 conservadas), 0 recategorizados, 1000/1000 fichas completas
+  centro: +952 productos nuevos (48 ya existían, sin cambiar precio ni nombre), +952 existencias nuevas (48 conservadas), 0 recategorizados, 1000/1000 fichas completas
+  sur: +952 productos nuevos (48 ya existían, sin cambiar precio ni nombre), +952 existencias nuevas (48 conservadas), 0 recategorizados, 1000/1000 fichas completas
+SIMULACRO: no se guardó nada. Para aplicar: python -m scripts.catalogo_demo --apply

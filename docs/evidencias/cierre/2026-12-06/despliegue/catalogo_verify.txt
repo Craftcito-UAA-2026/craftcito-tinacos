@@ -1,0 +1,3 @@
+  norte: 1000 productos activos, 1000/1000 SKU del catálogo, 1000 registros de inventario (241 abundantes, 256 con pocas unidades, 71 agotados); 602 pedidos y 0 usuarios conservados
+  centro: 1000 productos activos, 1000/1000 SKU del catálogo, 1000 registros de inventario (230 abundantes, 258 con pocas unidades, 82 agotados); 753 pedidos y 7 usuarios conservados
+  sur: 1000 productos activos, 1000/1000 SKU del catálogo, 1000 registros de inventario (248 abundantes, 260 con pocas unidades, 76 agotados); 349 pedidos y 0 usuarios conservados

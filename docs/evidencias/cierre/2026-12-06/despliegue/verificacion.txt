@@ -1,0 +1,35 @@
+fecha: 2026-12-06T07:51:24+00:00  commit: 3791bd4031e0a6fe92c26cf611d6a8a76f37dcb3
+--- git status ---
+--- health ---
+{"service":"craftcito-api","postgres":{"norte":true,"centro":true,"sur":true},"ready":true}
+--- HSTS ---
+1
+--- promociones públicas ---
+"codigo":"bombas-10"
+--- productos públicos ---
+--- alineación ---
+  "diferencias": [],
+  "corregidas": [],
+  "pendientes": [],
+  "sin_respuesta": []
+}
+PROMOCIONES ALINEADAS
+--- contenedores sobrantes de migraciones ---
+0
+--- cuentas verificadas ---
+api: 1
+mongo_worker: 1
+--- usuario del worker en PostgreSQL ---
+craftcito|2
+--- conteos después ---
+norte 0 602 1000 1000 0
+centro 7 753 1000 1000 0
+sur 0 349 1000 1000 0
+--- volúmenes iguales ---
+OK
+--- servicios ---
+active active active active active
+--- ufw ---
+OK sin cambios
+--- sshd ---
+OK sin cambios

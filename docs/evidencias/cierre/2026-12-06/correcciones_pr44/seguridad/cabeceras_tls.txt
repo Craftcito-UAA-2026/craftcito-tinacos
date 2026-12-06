@@ -1,0 +1,35 @@
+# Cabeceras y TLS públicos — 2026-12-06T03:19:24-06:00
+== https://craftcito.duckdns.org/api/health
+HTTP/1.1 405 Method Not Allowed
+Server: nginx
+access-control-allow-origin: https://craftcito.vercel.app
+Strict-Transport-Security: max-age=31536000; includeSubDomains
+X-Content-Type-Options: nosniff
+X-Frame-Options: DENY
+Referrer-Policy: no-referrer
+Permissions-Policy: camera=(self), geolocation=()
+Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://www.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https://images.unsplash.com https://images.pexels.com https://tile.openstreetmap.org; connect-src 'self' https://www.gstatic.com https://fonts.gstatic.com https://fonts.googleapis.com https://images.unsplash.com https://images.pexels.com https://tile.openstreetmap.org; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'
+== https://craftcito.vercel.app/
+HTTP/1.1 200 OK
+Access-Control-Allow-Origin: *
+Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://www.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https://images.unsplash.com https://images.pexels.com https://tile.openstreetmap.org; connect-src 'self' https://craftcito.duckdns.org https://www.gstatic.com https://fonts.gstatic.com https://fonts.googleapis.com https://tile.openstreetmap.org; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'; upgrade-insecure-requests
+Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()
+Referrer-Policy: strict-origin-when-cross-origin
+Server: Vercel
+Strict-Transport-Security: max-age=31536000; includeSubDomains
+X-Content-Type-Options: nosniff
+X-Frame-Options: DENY
+== CORS con origen ajeno (debe faltar access-control-allow-origin)
+0
+== HTTP redirige a HTTPS
+HTTP/1.1 301 Moved Permanently
+Location: https://craftcito.duckdns.org/api/health
+== Certificado
+subject=CN=craftcito.duckdns.org
+issuer=C=US, O=Let's Encrypt, CN=YE2
+notAfter=Mar  1 04:31:51 2027 GMT
+== Protocolos TLS
+tls1: rechazado
+tls1_1: rechazado
+tls1_2: aceptado
+tls1_3: aceptado
