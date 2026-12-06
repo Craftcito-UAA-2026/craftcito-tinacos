@@ -153,6 +153,9 @@ Pruebas nuevas:
 
 ## 7. Actualizar producción sin perder información
 
+> **Histórico** (carga del catálogo de 48 productos). Desde el 2026-12-06 producción está en `3791bd4` con TLS
+> interno: usa el comando de Compose y las actualizaciones de `docs/infra/DESPLIEGUE_VERSION_FINAL.md` §8.
+
 Supuestos:
 
 - El servidor corre `feature/seguridad-internet` en `~/craftcito`.

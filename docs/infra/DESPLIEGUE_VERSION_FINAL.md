@@ -3,9 +3,9 @@
 > **Ejecutado el 2026-12-06** con autorización de Luis: Azure y Vercel pasaron de `4aee330` a `3791bd4`
 > (`DESPLIEGUE CORRECTO`, catálogo 1000/1000 por zona, pedidos y usuarios conservados). Evidencias y desviación
 > registrada (`CRAFTCITO_DOCKER="sudo docker"`) en `docs/evidencias/cierre/2026-12-06/despliegue/`. El texto siguiente se conserva
-> como procedimiento y para el rollback. **Desde el 2026-12-06 el TLS interno está activo:** todo comando de
-> Compose en producción debe incluir `-f compose.tls-postgres.yaml -f compose.tls-postgres-estricto.yaml`
-> (ver `TLS_POSTGRES.md` §4.6).
+> como registro histórico. **Desde el 2026-12-06 el TLS interno está activo (fases 1 y 2).** Los comandos de
+> §1–§6 usan el `DC` **sin TLS** con el que se hizo el despliegue: no los copies para operar hoy. El comando
+> vigente y las actualizaciones futuras están en **§8**.
 
 Estado de partida (2026-12-06, en modo lectura): Azure en `4aee330` con dos archivos editados a mano y Vercel
 con la web anterior. Este procedimiento llevó ambos a la versión final de `main`.
@@ -36,6 +36,7 @@ ssh craftcito@10.8.0.1
 set -o pipefail; cd ~/craftcito
 COMMIT=3791bd4031e0a6fe92c26cf611d6a8a76f37dcb3
 ANTERIOR=4aee330e1a83bce57fe76e1cf116ddefcb71cb33
+# HISTÓRICO (2026-12-06, antes del TLS interno). Para operar hoy usa el DC de §8.
 DC="sudo docker compose -f compose.yaml -f compose.produccion.yaml --env-file .env"
 D=~/despliegue_$(date +%Y%m%d_%H%M%S); mkdir -p "$D" && chmod 700 "$D"
 git fetch origin && git cat-file -e "$COMMIT^{commit}" && echo "OK commit disponible"
@@ -129,6 +130,11 @@ tienda con -10 %, vista previa, pedido confirmado y panel de promociones sin avi
 
 ## 6. Rollback
 
+> **Con el TLS interno activo**, volver a `4aee330` exige quitar antes el TLS: ese commit no tiene
+> `compose.tls-postgres*.yaml` ni `infra/tls/pg_hba_tls.conf`, y en la fase 2 PostgreSQL rechaza cualquier
+> conexión sin TLS. Orden: (1) `TLS_POSTGRES.md` §6 hasta «Sin TLS», todavía en `3791bd4`; (2) los pasos
+> siguientes. Un rollback entre commits que **sí** incluyen los archivos TLS se hace con §8.2.
+
 - **Antes del paso 4:** `PROCEDIMIENTO_DESPLIEGUE.md` §5.1 (volver a `4aee330` con sus ediciones manuales) y
   §5.2 (Vercel). Las columnas y la tabla nuevas no estorban al código anterior. **Hay que revertir las dos
   partes**: la web nueva no puede comprar con la API anterior.
@@ -144,3 +150,52 @@ tienda con -10 %, vista previa, pedido confirmado y panel de promociones sin avi
 | Postfix escucha en `0.0.0.0:25` | **Hecho el 2026-12-06**: solo `127.0.0.1:25` y `[::1]:25`; correo local funciona; UFW sin cambios (`docs/evidencias/cierre/2026-12-06/correcciones_pr44/seguridad/postfix_loopback.txt`) | Rollback: restaurar `main.cf` respaldado y reiniciar Postfix |
 | TLS interno de PostgreSQL | **Hecho el 2026-12-06**: fases 1 y 2, `verify-full` (`docs/evidencias/cierre/2026-12-06/correcciones_pr44/seguridad/tls_postgres.txt`) | Mantener los archivos TLS en cada comando de Compose |
 | APK firmado definitivo | Firma en CI (`docs/mobile/APK_FIRMADO.md`) | Instalar la versión `3791bd4` en el Android físico y repetir solo las pruebas de §8 de `ESTADO_ENTREGA_FINAL.md` |
+
+## 8. Operación vigente en Azure (desde el 2026-12-06, TLS interno fases 1 y 2)
+
+### 8.1 Comando de Compose
+
+```bash
+cd ~/craftcito
+DC="sudo docker compose -f compose.yaml -f compose.produccion.yaml -f compose.tls-postgres.yaml -f compose.tls-postgres-estricto.yaml --env-file .env"
+$DC ps
+$DC config -q && echo "OK" && $DC config | grep -c 'restart: unless-stopped'   # 7
+for z in norte centro sur; do $DC exec -T "pg_$z" sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atc "SHOW ssl; SHOW hba_file"'; done
+# on y /etc/craftcito-hba/pg_hba_tls.conf en las tres zonas
+```
+
+Si un comando omite los dos archivos TLS y **recrea** PostgreSQL (`up`), los nodos vuelven a `ssl=off`; si
+recrea la API, el worker o `migraciones` sin ellos, esos servicios pierden `verify-full` y la fase 2 los
+rechaza. `exec`, `logs` y `ps` no recrean contenedores. Los scripts `respaldo_produccion.sh`,
+`probar_restauracion.sh` y `aplicar_seguridad_bd.sh` solo usan `exec` (socket local), así que funcionan igual
+con TLS activo.
+
+### 8.2 Actualizaciones futuras (siempre con ambas fases)
+
+```bash
+export CRAFTCITO_DOCKER="sudo docker"          # en la VM, sudo -v exige terminal
+ARCHIVOS_EXTRA="-f compose.tls-postgres.yaml -f compose.tls-postgres-estricto.yaml"
+export ARCHIVOS_EXTRA
+bash scripts/actualizar_produccion.sh --revisar  <sha-completo>
+bash scripts/actualizar_produccion.sh --aplicar  <sha-completo>
+bash scripts/actualizar_produccion.sh --revertir <sha-anterior>   # solo commits con estos scripts y archivos TLS
+```
+
+`actualizar_produccion.sh` agrega `ARCHIVOS_EXTRA` a todos sus comandos de Compose (validación, `nginx -t`,
+`migraciones` y `up` de `api`, `mongo_worker` y `gateway`); no recrea PostgreSQL. Después de cada actualización:
+
+```bash
+DC="sudo docker compose -f compose.yaml -f compose.produccion.yaml -f compose.tls-postgres.yaml -f compose.tls-postgres-estricto.yaml --env-file .env"
+curl -s https://craftcito.duckdns.org/api/health; echo                                   # "ready":true
+$DC logs --since 5m --no-log-prefix api mongo_worker | grep 'Cuentas de servicio verificadas'   # api y worker
+```
+
+y la comprobación de `pg_stat_ssl` desde cada contenedor de
+`docs/evidencias/cierre/2026-12-06/correcciones_pr44/seguridad/prueba_tls.py` (TLSv1.3, `verify-full`).
+
+### 8.3 Catálogo y verificación con el comando vigente
+
+Los comandos de §4 y §5 valen con el `DC` de §8.1 (por ejemplo,
+`$DC run --rm --no-deps -T migraciones python -m scripts.catalogo_demo --verify`): la tarea `migraciones`
+recibe `verify-full` y la CA interna.
+

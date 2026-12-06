@@ -67,6 +67,10 @@ docker compose -f compose.yaml -f compose.produccion.yaml --env-file .env up -d 
 curl -s https://TU_DOMINIO/api/health
 ```
 
+> Instalación inicial. La producción actual (Azure, desde el 2026-12-06) opera con TLS interno hacia
+> PostgreSQL: después de instalar, aplica `docs/infra/TLS_POSTGRES.md` y usa siempre el comando de Compose de
+> `docs/infra/DESPLIEGUE_VERSION_FINAL.md` §8.
+
 En producción la API **no publica `/docs`**, rechaza `CORS_ORIGINS='*'` y orígenes sin
 HTTPS, limita los intentos de inicio de sesión (5 por minuto por IP y bloqueo de 15
 minutos tras 10 fallos de una cuenta) y responde con cabeceras de seguridad (HSTS,

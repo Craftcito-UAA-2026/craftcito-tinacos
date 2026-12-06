@@ -181,7 +181,7 @@ bloqueo que el guardado, así que nunca ve un cambio a medias. Ocurre:
 | A mano | Panel → Promociones → «Alinear ahora», o el comando de abajo |
 
 ```bash
-sudo docker compose -f compose.yaml -f compose.produccion.yaml --env-file .env \
+sudo docker compose -f compose.yaml -f compose.produccion.yaml -f compose.tls-postgres.yaml -f compose.tls-postgres-estricto.yaml --env-file .env \
   exec -T api python -m scripts.promociones_alineacion           # revisa (salida 1 si algo no coincide)
 ```
 
@@ -363,7 +363,9 @@ con la API nueva, así que los pasos 2 y 3 van **seguidos**.
 
 ```bash
 cd ~/craftcito
-DC="sudo docker compose -f compose.yaml -f compose.produccion.yaml --env-file .env"
+# Vigente desde el 2026-12-06: TLS interno activo (fases 1 y 2). Ver DESPLIEGUE_VERSION_FINAL.md §8.
+DC="sudo docker compose -f compose.yaml -f compose.produccion.yaml -f compose.tls-postgres.yaml -f compose.tls-postgres-estricto.yaml --env-file .env"
+export ARCHIVOS_EXTRA="-f compose.tls-postgres.yaml -f compose.tls-postgres-estricto.yaml"
 ```
 
 1. **Revisar** el SHA completo aprobado: `bash scripts/actualizar_produccion.sh --revisar <sha>`.

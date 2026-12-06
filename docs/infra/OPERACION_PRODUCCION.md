@@ -44,7 +44,7 @@ Internet ──HTTPS──► Vercel  craftcito.vercel.app        (Flutter web e
   solo el gateway publica puertos.
 
 ```bash
-docker compose -f compose.yaml -f compose.produccion.yaml --env-file .env config | grep -c "restart: unless-stopped"   # 7
+docker compose -f compose.yaml -f compose.produccion.yaml -f compose.tls-postgres.yaml -f compose.tls-postgres-estricto.yaml --env-file .env config | grep -c "restart: unless-stopped"   # 7
 ```
 
 `unless-stopped` no reinicia un servicio detenido a mano con `docker compose stop`. Hay que tenerlo en
@@ -173,6 +173,8 @@ Para el próximo despliegue, el procedimiento completo está en
 
 ```bash
 cd ~/craftcito
+# TLS interno activo (fases 1 y 2): ambos archivos en cada actualización. Ver DESPLIEGUE_VERSION_FINAL.md §8.
+export ARCHIVOS_EXTRA="-f compose.tls-postgres.yaml -f compose.tls-postgres-estricto.yaml"
 bash scripts/actualizar_produccion.sh --revisar <sha-completo>
 bash scripts/actualizar_produccion.sh --aplicar <sha-completo>
 ```

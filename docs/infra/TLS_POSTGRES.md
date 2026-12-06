@@ -138,11 +138,14 @@ Debe responder `no pg_hba.conf entry ... no encryption`.
 
 **4.6 Para que los siguientes despliegues mantengan TLS:**
 
+Producción está en la **fase 2** desde el 2026-12-06, así que cada actualización lleva **ambos** archivos:
+
 ```bash
-ARCHIVOS_EXTRA="-f compose.tls-postgres.yaml" bash scripts/actualizar_produccion.sh --aplicar <sha>
+ARCHIVOS_EXTRA="-f compose.tls-postgres.yaml -f compose.tls-postgres-estricto.yaml" \n  bash scripts/actualizar_produccion.sh --aplicar <sha>
 ```
 
-Para la fase 2, agrega también `-f compose.tls-postgres-estricto.yaml`.
+Solo en la fase 1 bastaría `-f compose.tls-postgres.yaml`. Comando de Compose vigente y comprobaciones:
+`DESPLIEGUE_VERSION_FINAL.md` §8.
 
 ## 5. Riesgos
 
