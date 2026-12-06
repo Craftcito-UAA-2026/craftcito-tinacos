@@ -8,7 +8,7 @@
 > con APK e Infra) está en verde. Catálogo de 1,000 productos en 10 categorías, promociones con `Decimal`,
 > vista previa y confirmación idempotente, modo oscuro AA en todas las áreas, secretos separados por servicio y
 > worker con mínimo privilegio. **Producción (Azure y Vercel) corre la versión final `3791bd4` desde el
-> 2026-12-06** (`docs/infra/DESPLIEGUE_VERSION_FINAL.md`; evidencias en `docs/evidencias/cierre/2026-12-06/despliegue/`). Estado por materia y evidencias:
+> 2026-12-06**, con TLS interno `verify-full` hacia PostgreSQL y Postfix solo en loopback (`docs/infra/DESPLIEGUE_VERSION_FINAL.md`; evidencias en `docs/evidencias/cierre/2026-12-06/despliegue/`). Estado por materia y evidencias:
 > [`docs/ESTADO_ENTREGA_FINAL.md`](docs/ESTADO_ENTREGA_FINAL.md).
 
 ## 1. Qué contiene

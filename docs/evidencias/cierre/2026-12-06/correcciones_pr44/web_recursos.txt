@@ -1,0 +1,35 @@
+# Recursos de https://craftcito.vercel.app — 2026-12-06T03:15:25-06:00 — web de 3791bd4
+# La ruta assets/assets/brand/logo.svg probada antes no existe en el proyecto (el logo de la app es CraftLogo, dibujado con CustomPainter; el de la web es /logo.svg)
+/                                        200 text/html; charset=utf-8 1909B
+/logo.svg                                200 image/svg+xml 665B
+/favicon.png                             200 image/png 4119B
+/manifest.json                           200 application/json; charset=utf-8 997B
+/splash.css                              200 text/css; charset=utf-8 3085B
+/splash.js                               200 application/javascript; charset=utf-8 1325B
+/icons/Icon-192.png                      200 image/png 15329B
+/icons/Icon-512.png                      200 image/png 44326B
+/icons/Icon-maskable-512.png             200 image/png 33145B
+/flutter_bootstrap.js                    200 application/javascript; charset=utf-8 13094B
+/main.dart.js                            200 application/javascript; charset=utf-8 3629284B
+/assets/AssetManifest.bin.json           200 application/json; charset=utf-8 110878B
+/assets/FontManifest.json                200 application/json; charset=utf-8 82B
+/assets/assets/productos/acc-001.svg     200 image/svg+xml 1156B
+/canvaskit/canvaskit.wasm                200 application/wasm 7284349B
+--- API ---
+promociones: {"zona":"centro","promotions":[{"codigo":"bombas-10","nombre":"Bombas de agua -10 %","porcentaje":10.0,"categoria":"Bombas de agua","sku":null,"inicio":"2026-12-01T06:00:00+00:00","fin":"2027-02-01T06:00:00+00:00","activa":true,"vigente":true}]}
+bombas con promoción (centro): "nombre":"Bomba de agua 1/2 HP" "precio":1599.0 "precio_final":1439.1 "promocion":{"codigo":"bombas-10" "nombre":"Bombas de agua -10 %" "nombre":"Bomba periférica 3/4 HP" "precio":2189.0 "precio_final":1970.1
+productos norte (page=1): "total":1000
+productos centro (page=1): "total":1000
+productos sur (page=1): "total":1000
+vista previa /v1/orders/quote sin sesión: 401 (requiere sesión de cliente)
+nota: el manifiesto de recursos es binario codificado; las imágenes se comprobaron por URL directa
+--- navegador (panel integrado, https://craftcito.vercel.app, 2026-12-06, ventana 692x798) ---
+Capturas reales en web/:
+01 portada: sin botón de tema (esperado en 3791bd4; el botón llega con el PR #44)
+02 tienda: «1000 productos», categorías con imagen, tema oscuro
+03 filtro «Con descuento»: bombas -10 % (MXN 1,599.00 -> 1,439.10; 2,189.00 -> 1,970.10)
+04 botón de tema dentro de la tienda: cambia a claro
+05 «Seguir entrega» sin pedido: mensaje vacío; el mapa necesita un pedido de un cliente
+Consola: sin errores ni advertencias (solo un mensaje debug de carga de Flutter)
+No comprobado en producción: vista previa del pedido y mapa con repartidor (requieren cuenta de cliente;
+no se crearon cuentas en producción). Cubiertos por flujo_compra_local.txt con la misma versión.

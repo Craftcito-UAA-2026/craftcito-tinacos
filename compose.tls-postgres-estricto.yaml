@@ -1,4 +1,4 @@
-# TLS interno de PostgreSQL — FASE 2 (opcional; requiere la fase 1 funcionando).
+# TLS interno de PostgreSQL — FASE 2 (activa en producción desde el 2026-12-06; requiere la fase 1).
 #   docker compose -f compose.yaml -f compose.produccion.yaml -f compose.tls-postgres.yaml \
 #                  -f compose.tls-postgres-estricto.yaml --env-file .env ...
 #

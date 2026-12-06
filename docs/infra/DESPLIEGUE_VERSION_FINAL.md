@@ -1,8 +1,14 @@
 # Despliegue de la versión final (`3791bd4`) en Azure y Vercel
 
-Estado comprobado el 2026-12-06 en modo lectura (`docs/evidencias/cierre/2026-12-06/`): Azure sigue en
-`4aee330` con dos archivos editados a mano y Vercel publica la web anterior. Este procedimiento lleva ambos a
-la versión final de `main`. Lo ejecuta el equipo **con autorización**; nada de esto se aplicó.
+> **Ejecutado el 2026-12-06** con autorización de Luis: Azure y Vercel pasaron de `4aee330` a `3791bd4`
+> (`DESPLIEGUE CORRECTO`, catálogo 1000/1000 por zona, pedidos y usuarios conservados). Evidencias y desviación
+> registrada (`CRAFTCITO_DOCKER="sudo docker"`) en `docs/evidencias/cierre/2026-12-06/despliegue/`. El texto siguiente se conserva
+> como procedimiento y para el rollback. **Desde el 2026-12-06 el TLS interno está activo:** todo comando de
+> Compose en producción debe incluir `-f compose.tls-postgres.yaml -f compose.tls-postgres-estricto.yaml`
+> (ver `TLS_POSTGRES.md` §4.6).
+
+Estado de partida (2026-12-06, en modo lectura): Azure en `4aee330` con dos archivos editados a mano y Vercel
+con la web anterior. Este procedimiento llevó ambos a la versión final de `main`.
 
 Reemplaza, para este despliegue, a `PROCEDIMIENTO_DESPLIEGUE.md` §1.1 (que exige el catálogo sin cambios) y
 reúne lo de `CATALOGO_PROMOCIONES_CHECKOUT.md` §7. Las comprobaciones de `PROCEDIMIENTO_DESPLIEGUE.md` §1.2,
@@ -135,6 +141,6 @@ tienda con -10 %, vista previa, pedido confirmado y panel de promociones sin avi
 
 | Tema | Estado | Qué hacer |
 |---|---|---|
-| Postfix escucha en `0.0.0.0:25` | UFW y el NSG lo bloquean desde internet (nmap previo: solo 80 y 443) | `sudo postconf -e inet_interfaces=loopback-only && sudo systemctl restart postfix` |
-| TLS interno de PostgreSQL | `ssl=off` en los tres nodos | `TLS_POSTGRES.md`, después de este despliegue |
+| Postfix escucha en `0.0.0.0:25` | **Hecho el 2026-12-06**: solo `127.0.0.1:25` y `[::1]:25`; correo local funciona; UFW sin cambios (`docs/evidencias/cierre/2026-12-06/correcciones_pr44/seguridad/postfix_loopback.txt`) | Rollback: restaurar `main.cf` respaldado y reiniciar Postfix |
+| TLS interno de PostgreSQL | **Hecho el 2026-12-06**: fases 1 y 2, `verify-full` (`docs/evidencias/cierre/2026-12-06/correcciones_pr44/seguridad/tls_postgres.txt`) | Mantener los archivos TLS en cada comando de Compose |
 | APK firmado definitivo | Firma en CI (`docs/mobile/APK_FIRMADO.md`) | Instalar la versión `3791bd4` en el Android físico y repetir solo las pruebas de §8 de `ESTADO_ENTREGA_FINAL.md` |

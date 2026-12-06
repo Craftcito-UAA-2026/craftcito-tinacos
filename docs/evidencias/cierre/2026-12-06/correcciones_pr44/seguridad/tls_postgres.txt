@@ -1,0 +1,113 @@
+# TLS interno de PostgreSQL en Azure — autorizado por Luis (fases 1 y 2) — commit 3791bd4
+# Procedimiento: docs/infra/TLS_POSTGRES.md §4. Ejecutado por SSH (WireGuard).
+
+## Fase 1: respaldo, certificados, ssl=on, verify-full en API y worker
+fecha: 2026-12-06T09:25:06+00:00  commit: 3791bd4031e0a6fe92c26cf611d6a8a76f37dcb3  D=/home/craftcito/tls_20261206_092506
+OK árbol limpio
+== 4.1 respaldo
+Respaldo listo y validado en /home/craftcito/respaldos/2026-12-06_092506
+== 4.2 certificados
+  Certificate request self-signature ok
+  subject=CN=pg_centro
+  servidor.crt: OK
+  subject=CN=pg_centro
+  notAfter=Mar 10 09:25:11 2029 GMT
+  X509v3 Subject Alternative Name: 
+      DNS:pg_norte, DNS:pg_centro, DNS:pg_sur, DNS:localhost, IP Address:127.0.0.1
+Certificados en /home/craftcito/craftcito/infra/tls/certs/postgres (no se versionan). Guarda ca.key fuera del servidor.
+  -rw-r--r-- craftcito ca.crt
+  -rw------- craftcito ca.key
+  -rw-r--r-- craftcito servidor.crt
+  -rw------- craftcito servidor.key
+X509v3 Subject Alternative Name: 
+    DNS:pg_norte, DNS:pg_centro, DNS:pg_sur, DNS:localhost, IP Address:127.0.0.1
+notAfter=Mar 10 09:25:11 2029 GMT
+== 4.3 validar
+OK fase 1 válida
+restart: 7
+== 4.4 fase 1
+ Container craftcito-pg_sur-1 Recreate 
+ Container craftcito-pg_norte-1 Recreate 
+ Container craftcito-pg_centro-1 Recreate 
+ Container craftcito-pg_norte-1 Recreated 
+ Container craftcito-pg_centro-1 Recreated 
+ Container craftcito-pg_sur-1 Recreated 
+ Container craftcito-pg_sur-1 Starting 
+ Container craftcito-pg_centro-1 Starting 
+ Container craftcito-pg_norte-1 Starting 
+ Container craftcito-pg_centro-1 Started 
+ Container craftcito-pg_sur-1 Started 
+ Container craftcito-pg_norte-1 Started 
+pg healthy: 3/3
+  ssl norte: on
+  ssl centro: on
+  ssl sur: on
+ Container craftcito-mongo_worker-1 Recreate 
+ Container craftcito-api-1 Recreate 
+ Container craftcito-api-1 Recreated 
+ Container craftcito-mongo_worker-1 Recreated 
+ Container craftcito-mongo_worker-1 Starting 
+ Container craftcito-api-1 Starting 
+ Container craftcito-mongo_worker-1 Started 
+ Container craftcito-api-1 Started 
+health: {"service":"craftcito-api","postgres":{"norte":true,"centro":true,"sur":true},"ready":true}
+mongo_worker-1  | Cuentas de servicio verificadas (worker)
+api-1           | Cuentas de servicio verificadas (api)
+OK fase 1 aplicada
+
+## Verificación fase 1 (desde cada contenedor con su propia configuración; prueba_tls.py)
+fecha: 2026-12-06T09:26:29+00:00  archivos: compose.tls-postgres.yaml 
+health: {"service":"craftcito-api","postgres":{"norte":true,"centro":true,"sur":true},"ready":true}
+api: DB_SSLMODE=verify-full DB_SSLROOTCERT=/run/craftcito-tls/ca.crt
+  norte: usuario=craftcito_api ssl=True TLSv1.3 TLS_AES_256_GCM_SHA384 host=pg_norte sslmode=verify-full
+  centro: usuario=craftcito_api ssl=True TLSv1.3 TLS_AES_256_GCM_SHA384 host=pg_centro sslmode=verify-full
+  sur: usuario=craftcito_api ssl=True TLSv1.3 TLS_AES_256_GCM_SHA384 host=pg_sur sslmode=verify-full
+  verify-full contra la IP 172.18.0.8: RECHAZADO (OperationalError: connection failed: connection to server at "172.18.0.8", port 5432 failed: server certificate for "pg_norte" ()
+worker: DB_SSLMODE=verify-full DB_SSLROOTCERT=/run/craftcito-tls/ca.crt
+  norte: usuario=craftcito_worker ssl=True TLSv1.3 TLS_AES_256_GCM_SHA384 host=pg_norte sslmode=verify-full
+  centro: usuario=craftcito_worker ssl=True TLSv1.3 TLS_AES_256_GCM_SHA384 host=pg_centro sslmode=verify-full
+  sur: usuario=craftcito_worker ssl=True TLSv1.3 TLS_AES_256_GCM_SHA384 host=pg_sur sslmode=verify-full
+  verify-full contra la IP 172.18.0.8: RECHAZADO (OperationalError: connection failed: connection to server at "172.18.0.8", port 5432 failed: server certificate for "pg_norte" ()
+== pg_stat_ssl de conexiones por red (muestreo con tráfico a la API, 30 muestras)
+== conexión sin TLS por red (cuenta inexistente, sslmode=disable)
+red: craftcito_datos
+psql: error: connection to server at "pg_centro" (172.18.0.5), port 5432 failed: fe_sendauth: no password supplied
+
+## Fase 2: pg_hba solo hostssl
+fecha: 2026-12-06T09:27:10+00:00
+OK fase 2 válida
+restart: 7
+ Container craftcito-pg_centro-1 Started 
+ Container craftcito-pg_sur-1 Started 
+ Container craftcito-pg_norte-1 Started 
+pg healthy: 3/3
+health: {"service":"craftcito-api","postgres":{"norte":true,"centro":true,"sur":true},"ready":true}
+  hba norte: /etc/craftcito-hba/pg_hba_tls.conf
+  hba centro: /etc/craftcito-hba/pg_hba_tls.conf
+  hba sur: /etc/craftcito-hba/pg_hba_tls.conf
+api-1  | Cuentas de servicio verificadas (api)
+mongo_worker-1  | Cuentas de servicio verificadas (worker)
+OK fase 2 aplicada
+
+## Verificación fase 2
+fecha: 2026-12-06T09:27:25+00:00  archivos: compose.tls-postgres.yaml -f compose.tls-postgres-estricto.yaml
+health: {"service":"craftcito-api","postgres":{"norte":true,"centro":true,"sur":true},"ready":true}
+api: DB_SSLMODE=verify-full DB_SSLROOTCERT=/run/craftcito-tls/ca.crt
+  norte: usuario=craftcito_api ssl=True TLSv1.3 TLS_AES_256_GCM_SHA384 host=pg_norte sslmode=verify-full
+  centro: usuario=craftcito_api ssl=True TLSv1.3 TLS_AES_256_GCM_SHA384 host=pg_centro sslmode=verify-full
+  sur: usuario=craftcito_api ssl=True TLSv1.3 TLS_AES_256_GCM_SHA384 host=pg_sur sslmode=verify-full
+  verify-full contra la IP 172.18.0.8: RECHAZADO (OperationalError: connection failed: connection to server at "172.18.0.8", port 5432 failed: server certificate for "pg_norte" ()
+worker: DB_SSLMODE=verify-full DB_SSLROOTCERT=/run/craftcito-tls/ca.crt
+  norte: usuario=craftcito_worker ssl=True TLSv1.3 TLS_AES_256_GCM_SHA384 host=pg_norte sslmode=verify-full
+  centro: usuario=craftcito_worker ssl=True TLSv1.3 TLS_AES_256_GCM_SHA384 host=pg_centro sslmode=verify-full
+  sur: usuario=craftcito_worker ssl=True TLSv1.3 TLS_AES_256_GCM_SHA384 host=pg_sur sslmode=verify-full
+  verify-full contra la IP 172.18.0.8: RECHAZADO (OperationalError: connection failed: connection to server at "172.18.0.8", port 5432 failed: server certificate for "pg_norte" ()
+== pg_stat_ssl de conexiones por red (muestreo con tráfico a la API, 30 muestras)
+      1 centro craftcito_api 172.18.0.3 t TLSv1.3 TLS_AES_256_GCM_SHA384
+== conexión sin TLS por red (cuenta inexistente, sslmode=disable)
+red: craftcito_datos
+psql: error: connection to server at "pg_centro" (172.18.0.5), port 5432 failed: FATAL:  pg_hba.conf rejects connection for host "172.18.0.9", user "nadie", database "tinacos_db", no encryption
+
+## Llave de la CA
+ca.key copiada fuera del servidor (SHA-256 idéntico) y borrada del servidor con shred; quedan ca.crt, servidor.crt y servidor.key (600).
+Outbox tras la fase 2: norte 3010/0, centro 3765/0, sur 1745/0 (total/pendientes); worker sin errores.

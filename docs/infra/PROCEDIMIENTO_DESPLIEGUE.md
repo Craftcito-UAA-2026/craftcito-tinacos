@@ -1,5 +1,8 @@
 # Procedimiento de despliegue y rollback — `main` + mínimo privilegio del worker
 
+> **Histórico.** Producción ya está en `3791bd4` (2026-12-06) mediante `DESPLIEGUE_VERSION_FINAL.md`, con TLS
+> interno activo. Las secciones de rollback hacia `4aee330` siguen siendo válidas.
+
 Sustituye a `PROCEDIMIENTO_DESPLIEGUE_PR37.md`, que suponía que el commit desplegado era ancestro del
 nuevo. El equipo lo ejecuta y valida paso a paso. Claude no desplegó nada.
 

@@ -30,21 +30,25 @@ El `.env` solo recibió 4 líneas nuevas (cuentas del worker); se comprobó con 
 cambiaron. Ningún archivo de esta carpeta contiene contraseñas (los hexadecimales largos de `aplicar.log` son
 digests de imágenes Docker).
 
+Las correcciones posteriores a la revisión del PR #44 (cuentas efectivas, TLS interno, Postfix, nmap, ZAP y
+web) están en [`correcciones_pr44/`](correcciones_pr44/README.md).
+
 ## Hallazgos
 
 | # | Hallazgo | Dónde | Estado |
 |---|---|---|---|
 | H1 | Azure y Vercel seguían en `4aee330` (versión anterior) | `azure_lectura.txt`, `produccion_publica.txt` | **Corregido**: desplegado `3791bd4` (ver `despliegue/`) |
 | H2 | En producción el worker se conectaba como `craftcito` (superusuario) | `azure_lectura.txt` | **Corregido**: `craftcito_worker` |
-| H3 | PostgreSQL de producción con `ssl=off` | `azure_lectura.txt` | `TLS_POSTGRES.md` después del despliegue |
+| H3 | PostgreSQL de producción con `ssl=off` | `azure_lectura.txt` | **Corregido**: TLS interno fases 1 y 2 (`correcciones_pr44/seguridad/tls_postgres.txt`) |
 | H4 | Dos cabeceras HSTS en la API publicada | `produccion_publica.txt` | **Corregido**: una sola HSTS |
-| H5 | Postfix escucha en `0.0.0.0:25`; UFW lo bloquea desde internet | `azure_lectura.txt` | Propuesta en `DESPLIEGUE_VERSION_FINAL.md` §7. Requiere autorización |
+| H5 | Postfix escucha en `0.0.0.0:25`; UFW lo bloquea desde internet | `azure_lectura.txt` | **Corregido**: solo loopback (`correcciones_pr44/seguridad/postfix_loopback.txt`) |
 | H6 | La portada no tenía botón de tema para visitantes | Revisión de la web local | Corregido en esta rama, con prueba |
 | H7 | El `.env` de producción no tiene las cuentas del worker | `azure_lectura.txt` (solo nombres) | **Corregido**: 4 variables agregadas; líneas existentes sin cambios (SHA-256) |
 
 ## Lo que no se pudo comprobar aquí
 
 - Pruebas en Android físico del APK final (requieren el teléfono y la llave de firma de Salvador).
-- Capturas de los flujos en la app de Windows: el ejecutable se compiló, pero esta sesión no puede controlar
-  su ventana. Las capturas que se intentaron se borraron porque mostraban texto que el usuario estaba escribiendo.
+- Capturas de los flujos en la app de Windows: el ejecutable se compiló contra la API de producción, pero esta
+  sesión no puede controlar su ventana (el intento del 2026-12-06 bloqueó el equipo). Las toma el equipo con la
+  guía `correcciones_pr44/windows/LEEME.md`.
 - NSG y cifrado del disco en el portal de Azure (sin acceso al portal).

@@ -337,7 +337,7 @@ capturas todavía no están en el repositorio.** Lo que se hizo en local o en la
 | Corrección (PR de esta rama) | En PostgreSQL, rol `craftcito_worker` sin atributos privilegiados: solo `SELECT (id, tipo, payload, enviado_en)` y `UPDATE (enviado_en)` sobre `eventos_outbox`. En MongoDB, rol `craftcito_outbox_writer` con `insert`, `update`, `createIndex` y `createCollection` solo en `craftcito_analytics.eventos`. El worker recibe únicamente esas credenciales; en producción son obligatorias (Compose se detiene si faltan). Cada contenedor recibe solo sus variables (sin `env_file`), las migraciones corren en un contenedor aparte y cada servicio verifica su cuenta antes de atender: [`SEPARACION_CREDENCIALES.md`](SEPARACION_CREDENCIALES.md) |
 | Archivos | `database/002_seguridad.sql`, `database/003_mongo_worker.js`, `scripts/aplicar_seguridad_bd.sh`, `compose.yaml`, `compose.produccion.yaml`, `.env.example`, `backend/app/config.py`, `backend/scripts/verificar_cuentas.py`, `scripts/lib_docker.sh` |
 | Validación local | `tests/infra/test_minimo_privilegio.sh`: 33 pruebas con PostgreSQL 16 y MongoDB 7 reales. Migraciones aplicadas dos veces (idempotentes). Positivas: leer las columnas permitidas, `FOR UPDATE SKIP LOCKED`, actualizar `enviado_en`, *upsert* e índices. Negativas: `usuarios`, `pedidos`, inventario, otras columnas, `INSERT`, `DELETE`, `CREATE TABLE`, `CREATE DATABASE`, leer o borrar eventos, otras colecciones y bases, crear usuarios. El `dispatch_outbox` real envía 3, luego 0, y un reenvío forzado no duplica. `tests/infra/test_separacion_credenciales.sh`: 43 pruebas sobre la configuración efectiva de los contenedores (`docker inspect`), rechazo de cuentas incorrectas, operación y rollback |
-| Estado | **Corregido en el repositorio; pendiente de desplegar y comprobar en Azure** (`docs/infra/PROCEDIMIENTO_DESPLIEGUE.md` §3) |
+| Estado | **Corregido y comprobado en Azure el 2026-12-06**: el worker se conecta como `craftcito_worker` (comprobado desde el contenedor) y solo tiene `SELECT` en 4 columnas y `UPDATE (enviado_en)`; en MongoDB solo `craftcito_analytics.eventos` (`docs/evidencias/cierre/2026-12-06/correcciones_pr44/cuentas_servicio.txt`) |
 
 ### Base analítica única (Issue #18)
 
@@ -348,8 +348,9 @@ nada: los resúmenes antiguos siguen en `craftcito_analitica.reportes_ventas`.
 
 ### TLS interno de PostgreSQL
 
-Preparado y probado en local (`docs/infra/TLS_POSTGRES.md`), **no activo en producción**. El requisito
-de cifrado en tránsito hacia PostgreSQL sigue **pendiente** hasta verificar `pg_stat_ssl` en Azure.
+Preparado y probado en local (`docs/infra/TLS_POSTGRES.md`). **Actualización 2026-12-06:** activo en Azure
+(fases 1 y 2); `pg_stat_ssl` muestra TLSv1.3 con `verify-full` para la API y el worker en las tres zonas y
+las conexiones sin TLS se rechazan (`docs/evidencias/cierre/2026-12-06/correcciones_pr44/seguridad/tls_postgres.txt`).
 
 Capturas o salidas a agregar, en `docs/evidencias/seguridad/produccion/2026-12-02/`:
 
