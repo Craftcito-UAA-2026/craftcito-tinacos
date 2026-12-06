@@ -1,0 +1,101 @@
+# Azure (vm-craftcito), solo lectura por WireGuard — 2026-12-06T06:56:13Z
+$ git rev-parse HEAD; git status --short --untracked-files=no
+4aee330e1a83bce57fe76e1cf116ddefcb71cb33
+ M compose.produccion.yaml
+ M infra/gateway/nginx.conf
+
+$ systemctl is-active docker wg-quick@wg0 fail2ban auditd unattended-upgrades ufw | paste -sd" "
+active active active active active active
+
+$ sudo docker compose -f compose.yaml -f compose.produccion.yaml --env-file .env ps --format "{{.Service}} | {{.Status}} | {{.Ports}}"
+api | Up 4 days | 8000/tcp
+gateway | Up 4 days | 0.0.0.0:80->80/tcp, [::]:80->80/tcp, 0.0.0.0:443->443/tcp, [::]:443->443/tcp
+mongo | Up 4 days | 27017/tcp
+mongo_worker | Up 4 days | 8000/tcp
+pg_centro | Up 4 days (healthy) | 5432/tcp
+pg_norte | Up 4 days (healthy) | 5432/tcp
+pg_sur | Up 4 days (healthy) | 5432/tcp
+
+$ sudo ufw status verbose | sed -n 1,20p
+Status: active
+Logging: on (medium)
+Default: deny (incoming), allow (outgoing), deny (routed)
+New profiles: skip
+
+To                         Action      From
+--                         ------      ----
+51820/udp                  ALLOW IN    Anywhere                   # WireGuard
+22/tcp                     ALLOW IN    10.8.0.50                  # SSH solo por VPN
+443/tcp                    ALLOW IN    Anywhere                   # HTTPS gateway
+80/tcp                     ALLOW IN    Anywhere                   # Redirección a HTTPS
+51820/udp (v6)             ALLOW IN    Anywhere (v6)              # WireGuard
+443/tcp (v6)               ALLOW IN    Anywhere (v6)              # HTTPS gateway
+80/tcp (v6)                ALLOW IN    Anywhere (v6)              # Redirección a HTTPS
+
+
+$ sudo wg show | grep -E "interface|listening|allowed|latest"
+interface: wg0
+  listening port: 51820
+  allowed ips: 10.8.0.50/32
+  latest handshake: 1 minute, 45 seconds ago
+
+$ ss -H -tuln | awk "{print \, \}" | sort -u
+awk: cmd. line:1: {print \, \}
+awk: cmd. line:1:        ^ backslash not last character on line
+
+$ sudo sshd -T | grep -E "^(passwordauthentication|permitrootlogin|pubkeyauthentication|kbdinteractiveauthentication)"
+permitrootlogin no
+pubkeyauthentication yes
+passwordauthentication no
+kbdinteractiveauthentication no
+
+$ echo | openssl s_client -connect 127.0.0.1:443 -servername craftcito.duckdns.org 2>/dev/null | openssl x509 -noout -subject -issuer -enddate
+subject=CN = craftcito.duckdns.org
+issuer=C = US, O = Let's Encrypt, CN = YE2
+notAfter=Mar  1 04:31:51 2027 GMT
+
+$ sudo fail2ban-client status sshd | grep -E "Currently|Total"
+|  |- Currently failed:	0
+|  |- Total failed:	0
+   |- Currently banned:	0
+   |- Total banned:	0
+
+$ sudo ls -l /var/lib/aide/ | tail -2
+-rw------- 1 root  root  24194016 Dec  1 04:05 aide.db
+-rw------- 1 _aide _aide 53853699 Dec  6 02:11 aide.db.new
+
+$ sudo auditctl -l | head -5
+-w /etc/ssh/sshd_config -p wa -k ssh_config
+-w /etc/ssh/sshd_config.d -p wa -k ssh_config
+-w /etc/passwd -p wa -k identidades
+-w /etc/shadow -p wa -k identidades
+-w /etc/sudoers -p wa -k privilegios
+
+$ psql en cada nodo: SELECT current_setting('ssl'),(SELECT count(*) FROM usuarios),(SELECT count(*) FROM pedidos),(SELECT count(*) FROM productos),(SELECT count(*) FROM inventario_sucursal),(SELECT count(*) FROM eventos_outbox WHERE enviado_en IS NULL)
+# zona | ssl | usuarios | pedidos | productos | inventario | outbox_pendiente
+norte | off | 0 | 602 | 48 | 48 | 0
+centro | off | 7 | 753 | 48 | 48 | 0
+sur | off | 0 | 349 | 48 | 48 | 0
+$ psql pg_centro: roles craftcito* y si son superusuario
+craftcito superusuario=true
+craftcito_analitica superusuario=false
+craftcito_api superusuario=false
+
+$ usuario de PostgreSQL de cada contenedor (proceso 1, solo DB_USER)
+api: DB_USER=craftcito_api
+mongo_worker: DB_USER=craftcito
+
+$ cut -d= -f1 .env | grep -v "^#" | paste -sd" "   # solo nombres
+DB_USER DB_PASSWORD MONGO_USER MONGO_PASSWORD JWT_SECRET ADMIN_EMAIL ADMIN_PASSWORD REPL_USER REPL_PASSWORD EVIDENCE_KEY DB_APP_USER DB_APP_PASSWORD DB_ANA_USER DB_ANA_PASSWORD SEUDONIMO_SAL DOMINIO CORS_ORIGINS
+
+$ sudo ss -tlnp "sport = :25" | tail -1
+LISTEN 0      100             [::]:25           [::]:*    users:(("master",pid=774881,fd=14))
+
+$ df -h / | tail -1; ls -1 ~/respaldos | tail -5
+/dev/root        61G  6.5G   55G  11% /
+2026-12-01_203100
+configuracion
+mongodb_2026-12-01_234205
+pre_despliegue_2026-12-02_080056
+pre_despliegue_2026-12-02_080240
+

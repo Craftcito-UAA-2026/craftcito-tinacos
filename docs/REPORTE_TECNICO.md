@@ -18,7 +18,8 @@ Equipo 05 · UAA · Ingeniería en Sistemas Computacionales. Integrantes y compo
   - Usuarios, roles, privilegios, seudonimización: `database/002_seguridad.sql`, `docs/evidencias/seguridad/privilegios_bd.md`
   - MongoDB analítico: outbox + `craftcito_analitica.reportes_ventas`
   - Postura CAP (propuesta CP con quórum síncrono) **[EQUIPO: validar y justificar]**
-- Pendiente: TLS PostgreSQL entre nodos remotos y cifrado en reposo del volumen
+- Cifrado en reposo: disco administrado de Azure. TLS interno de PostgreSQL con `verify-full` probado en laboratorio
+  (`docs/infra/TLS_POSTGRES.md`); en producción sigue `ssl=off` hasta aplicarlo
 - Conclusiones **[EQUIPO]** · Bibliografía **[EQUIPO]**
 
 ## 2. Programación Python

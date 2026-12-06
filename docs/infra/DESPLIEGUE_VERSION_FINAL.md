@@ -1,0 +1,140 @@
+# Despliegue de la versión final (`3791bd4`) en Azure y Vercel
+
+Estado comprobado el 2026-12-06 en modo lectura (`docs/evidencias/cierre/2026-12-06/`): Azure sigue en
+`4aee330` con dos archivos editados a mano y Vercel publica la web anterior. Este procedimiento lleva ambos a
+la versión final de `main`. Lo ejecuta el equipo **con autorización**; nada de esto se aplicó.
+
+Reemplaza, para este despliegue, a `PROCEDIMIENTO_DESPLIEGUE.md` §1.1 (que exige el catálogo sin cambios) y
+reúne lo de `CATALOGO_PROMOCIONES_CHECKOUT.md` §7. Las comprobaciones de `PROCEDIMIENTO_DESPLIEGUE.md` §1.2,
+§1.3 y §3 siguen valiendo y se citan aquí.
+
+## 0. Qué cambia
+
+| Pieza | Antes (`4aee330`) | Después (`3791bd4`) |
+|---|---|---|
+| Worker del outbox | Cuenta administrativa y `root` de MongoDB | `craftcito_worker` en ambos motores |
+| Secretos | Cada contenedor recibe el `.env` completo (`env_file`) | Cada contenedor recibe solo lo suyo |
+| Migraciones | Al arrancar la API | Contenedor `migraciones` que termina y se elimina |
+| Catálogo | 48 productos por zona | 1,000 (carga aparte, §4) |
+| Pedidos | Sin vista previa | Vista previa obligatoria; las apps anteriores reciben 426 |
+| Promociones | No existen | `bombas-10`, alineación entre zonas |
+| Gateway | Dos cabeceras HSTS | Una |
+
+**Ventana sin compras:** entre el paso 2 (API) y el 3 (web) las apps no pueden confirmar pedidos. Los pasos
+van seguidos; quien tenga la web abierta debe recargarla.
+
+## 1. Preparación (Azure, por WireGuard)
+
+```bash
+ssh craftcito@10.8.0.1
+set -o pipefail; cd ~/craftcito
+COMMIT=3791bd4031e0a6fe92c26cf611d6a8a76f37dcb3
+ANTERIOR=4aee330e1a83bce57fe76e1cf116ddefcb71cb33
+DC="sudo docker compose -f compose.yaml -f compose.produccion.yaml --env-file .env"
+D=~/despliegue_$(date +%Y%m%d_%H%M%S); mkdir -p "$D" && chmod 700 "$D"
+git fetch origin && git cat-file -e "$COMMIT^{commit}" && echo "OK commit disponible"
+[ "$(git rev-parse HEAD)" = "$ANTERIOR" ] && echo "OK Azure en 4aee330" || echo "DETENTE"
+```
+
+1. Validar y respaldar las dos ediciones manuales: `PROCEDIMIENTO_DESPLIEGUE.md` §1.2.
+2. Fotografía del estado (conteos, volúmenes, servicios, UFW, SHA de SSH y Fail2ban): §1.3.
+3. Scripts del commit fijo y respaldo validado (debe terminar en `Respaldo listo y validado`):
+
+```bash
+mkdir -p "$D/scripts"
+for s in lib_docker.sh respaldo_produccion.sh probar_restauracion.sh actualizar_produccion.sh aplicar_seguridad_bd.sh; do
+  git show "$COMMIT:scripts/$s" > "$D/scripts/$s" || echo "DETENTE: falta $s"
+done
+CRAFTCITO_DIR=~/craftcito RETENCION_DIAS="" bash "$D/scripts/respaldo_produccion.sh" | tee "$D/respaldo.log"
+```
+
+## 2. API, migraciones y cuentas
+
+1. Agregar al final del `.env` las cuentas del worker, sin tocar las líneas existentes:
+   `PROCEDIMIENTO_DESPLIEGUE.md` §2.1. Después, comprobar las reglas de cuentas (solo muestra nombres):
+
+```bash
+( source "$D/scripts/lib_docker.sh" && validar_cuentas_env .env ) && echo "OK cuentas separadas"
+```
+
+   Comprobado el 2026-12-06: el `.env` actual cumple todas las reglas salvo esas cuatro variables.
+
+2. Quitar las dos ediciones manuales ya respaldadas: `git restore compose.produccion.yaml infra/gateway/nginx.conf`.
+3. Aplicar:
+
+```bash
+CRAFTCITO_DIR=~/craftcito RETENCION_DIAS="" bash "$D/scripts/actualizar_produccion.sh" --aplicar "$COMMIT" 2>&1 | tee "$D/aplicar.log"
+```
+
+   Hace un segundo respaldo, cambia al commit, valida Compose y `nginx -t`, crea las cuentas de servicio,
+   ejecuta `migraciones` (tabla `promociones`, columnas de precio histórico y `bombas-10`), recrea `api`,
+   `mongo_worker` y `gateway`, y verifica salud, una sola HSTS y el worker. Ante cualquier fallo se detiene
+   y no imprime `DESPLIEGUE CORRECTO`.
+
+## 3. Web en Vercel (laptop, PowerShell), enseguida
+
+```powershell
+git fetch origin; git switch --detach 3791bd4031e0a6fe92c26cf611d6a8a76f37dcb3
+```
+
+```powershell
+& "C:\Program Files\Git\bin\bash.exe" -c "export MSYS_NO_PATHCONV=1; bash scripts/preparar_vercel.sh https://craftcito.duckdns.org/api"
+```
+
+```powershell
+npx.cmd vercel ls craftcito
+```
+
+```powershell
+npx.cmd vercel deploy mobile\craftcito_app\build\web --prod
+```
+
+Anota la URL del despliegue anterior que muestra `vercel ls`, para el rollback. Después, el APK firmado y
+el ejecutable de Windows de la misma versión.
+
+## 4. Catálogo de 1,000 productos (Azure)
+
+La credencial administrativa solo existe dentro de este contenedor, que se elimina al terminar:
+
+```bash
+$DC run --rm --no-deps -T migraciones python -m scripts.catalogo_demo | tee "$D/catalogo_simulacro.txt"
+$DC run --rm --no-deps -T migraciones python -m scripts.catalogo_demo --apply | tee "$D/catalogo_apply.txt"
+$DC run --rm --no-deps -T migraciones python -m scripts.catalogo_demo --verify | tee "$D/catalogo_verify.txt"
+$DC run --rm --no-deps -T migraciones python -m scripts.catalogo_demo | tee "$D/catalogo_repeticion.txt"   # +0
+```
+
+Esperado: +952 productos y +952 existencias por zona, `1000/1000 fichas completas`, pedidos y usuarios
+conservados; la repetición, +0.
+
+## 5. Verificación
+
+```bash
+curl -s https://craftcito.duckdns.org/api/health; echo                                   # ready: true
+curl -sI https://craftcito.duckdns.org/api/health | grep -ci '^strict-transport-security' # 1
+curl -s "https://craftcito.duckdns.org/api/v1/promotions?zona=centro" | grep -c bombas-10 # 1
+$DC exec -T api python -m scripts.promociones_alineacion | tail -1                        # PROMOCIONES ALINEADAS
+$DC ps -a --format '{{.Service}}' | grep migraciones || echo "OK sin contenedor administrativo"
+$DC logs --no-log-prefix api mongo_worker | grep 'Cuentas de servicio verificadas'
+```
+
+Separación de secretos y roles: `PROCEDIMIENTO_DESPLIEGUE.md` §3 (`docker inspect`, `/proc/1/environ`,
+roles sin superusuario, conexiones TCP solo de cuentas de servicio, privilegios de MongoDB). En la web:
+tienda con -10 %, vista previa, pedido confirmado y panel de promociones sin aviso de zonas desalineadas.
+
+## 6. Rollback
+
+- **Antes del paso 4:** `PROCEDIMIENTO_DESPLIEGUE.md` §5.1 (volver a `4aee330` con sus ediciones manuales) y
+  §5.2 (Vercel). Las columnas y la tabla nuevas no estorban al código anterior. **Hay que revertir las dos
+  partes**: la web nueva no puede comprar con la API anterior.
+- **Después del paso 4:** igual. Los 952 productos nuevos se quedan (el código anterior los muestra sin
+  imagen propia); para ocultarlos, `UPDATE productos SET activo=false` en sus SKU, decisión del equipo.
+- **Datos:** el respaldo del paso 1 se verifica con `probar_restauracion.sh`. Restaurar sobre producción
+  requiere aprobación explícita.
+
+## 7. Aparte (cada uno con su propia autorización)
+
+| Tema | Estado | Qué hacer |
+|---|---|---|
+| Postfix escucha en `0.0.0.0:25` | UFW y el NSG lo bloquean desde internet (nmap previo: solo 80 y 443) | `sudo postconf -e inet_interfaces=loopback-only && sudo systemctl restart postfix` |
+| TLS interno de PostgreSQL | `ssl=off` en los tres nodos | `TLS_POSTGRES.md`, después de este despliegue |
+| APK firmado definitivo | Firma en CI (`docs/mobile/APK_FIRMADO.md`) | Instalar la versión `3791bd4` en el Android físico y repetir solo las pruebas de §8 de `ESTADO_ENTREGA_FINAL.md` |

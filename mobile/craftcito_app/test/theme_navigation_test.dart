@@ -68,6 +68,15 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('el visitante puede cambiar el tema desde la portada', (tester) async {
+      final app = await _pumpApp(tester);
+      expect(find.byType(PublicLanding), findsOneWidget);
+      await tester.tap(find.byKey(const Key('cambiar-tema')));
+      await _frames(tester);
+      expect(app.themeMode, ThemeMode.light);
+      expect(find.byType(PublicLanding), findsOneWidget, reason: 'cambiar el tema no saca de la portada');
+    });
+
     test('los temas registran colores semánticos para claro y oscuro', () {
       expect(craftcitoTheme().extension<CraftColorsTheme>(), CraftColorsTheme.light);
       expect(craftcitoDarkTheme().extension<CraftColorsTheme>(), CraftColorsTheme.dark);

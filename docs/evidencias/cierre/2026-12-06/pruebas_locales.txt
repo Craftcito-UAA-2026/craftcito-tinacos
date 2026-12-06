@@ -1,0 +1,20 @@
+# Pruebas locales — 2026-12-06, rama audit/cierre-final (3791bd4 + botón de tema en la portada)
+
+$ docker compose -f compose.test.yaml -p craftcito-test up -d --wait
+$ CRAFTCITO_TEST_DB=1 python -m pytest --cov=app
+218 de 218 aprobadas (218 recolectadas)
+TOTAL                            2747    175    94%
+
+$ ruff check app tests scripts  ->  All checks passed!
+$ bandit -r app -q  ->  sin hallazgos
+$ pip-audit -r requirements.txt  ->  No known vulnerabilities found
+
+$ flutter analyze  ->  No issues found!
+$ flutter test
+02:05 +111: All tests passed!
+
+$ flutter build windows --release  ->  Built build\windows\x64\runner\Release\craftcito_app.exe
+$ flutter build web --release --dart-define=API_BASE_URL=http://127.0.0.1:8000  ->  Built build\web
+
+Nota: una primera corrida de pytest tuvo 12 errores de conexión (ConnectionTimeout) a la base efímera mientras la
+compilación web cargaba el equipo; la corrida sin otras cargas pasó completa.

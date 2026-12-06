@@ -1,0 +1,6 @@
+# GitHub Actions de la versión final — consulta pública 2026-12-06T06:59:07Z
+$ GET /repos/Craftcito-UAA-2026/craftcito-tinacos/commits/3791bd4031e0a6fe92c26cf611d6a8a76f37dcb3/check-runs
+android-apk    success  2026-12-06T06:43:52Z  https://github.com/Craftcito-UAA-2026/craftcito-tinacos/actions/runs/47618528496/job/145984902067
+analyze-test   success  2026-12-06T06:36:53Z  https://github.com/Craftcito-UAA-2026/craftcito-tinacos/actions/runs/47618528496/job/145984089337
+configuracion  success  2026-12-06T06:38:59Z  https://github.com/Craftcito-UAA-2026/craftcito-tinacos/actions/runs/47618528563/job/145984089217
+test           success  2026-12-06T06:35:11Z  https://github.com/Craftcito-UAA-2026/craftcito-tinacos/actions/runs/47618528495/job/145984089010

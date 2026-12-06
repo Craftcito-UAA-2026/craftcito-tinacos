@@ -1,10 +1,15 @@
-# Craftcito — Base inicial del proyecto integrador (4 materias)
+# Craftcito — Proyecto integrador (4 materias)
 
 **Equipo 05 · UAA · Noviembre 2026**
 
 **Integrantes:** Luis Noé Carreto Gómez, Salvador Amézquita Aguiñaga, Omar Ali Hernández Montes y Uriel Octavio Rodea Esquivel. **Luis y Salvador supervisan todas las áreas y son los responsables de Seguridad**. Las contribuciones técnicas individuales se documentan con commits y Pull Requests; no asumir que los demás integrantes ya aceptaron tareas.
 
-> **ESTADO (29-nov-2026):** contenedores, API, gateway HTTPS y Flutter validados en un equipo Windows con Docker Desktop y Flutter 3.47. Python: pruebas de integración contra 3 nodos PostgreSQL con **93 % de cobertura**. Flutter: `flutter analyze` limpio y pruebas de widget en verde; APK, `.exe` de Windows y web compilados. Replicación primario-secundario con conmutación probada en `infra/replicacion` (laboratorio de un fragmento). **Pendiente:** nodos remotos reales con VPN/hardening, evidencias en dispositivo Android físico, revisión humana de PR y defensa individual.
+> **ESTADO (6-dic-2026), versión final `3791bd4`:** todos los PR están en `main` y su CI (Python, Flutter
+> con APK e Infra) está en verde. Catálogo de 1,000 productos en 10 categorías, promociones con `Decimal`,
+> vista previa y confirmación idempotente, modo oscuro AA en todas las áreas, secretos separados por servicio y
+> worker con mínimo privilegio. **Producción (Azure y Vercel) sigue en la versión anterior `4aee330`** hasta que
+> el equipo autorice `docs/infra/DESPLIEGUE_VERSION_FINAL.md`. Estado por materia y evidencias:
+> [`docs/ESTADO_ENTREGA_FINAL.md`](docs/ESTADO_ENTREGA_FINAL.md).
 
 ## 1. Qué contiene
 
@@ -132,16 +137,17 @@ Desde un shell Bash con Docker activo:
 bash scripts/backup.sh
 ```
 
-Genera tres volcados `pg_dump` en `backups/` (ignorado por Git). Restaurar después de validar un procedimiento y en un entorno de prueba. Faltan respaldos automatizados y cifrado en reposo.
+Genera tres volcados `pg_dump` en `backups/` (ignorado por Git). En producción se usan
+`scripts/respaldo_produccion.sh` (PostgreSQL y MongoDB, validado con SHA-256) y `scripts/probar_restauracion.sh`
+(restauración aislada): ver [`docs/infra/OPERACION_PRODUCCION.md`](docs/infra/OPERACION_PRODUCCION.md).
 
 ## 4. Iniciar Flutter en una computadora con Flutter SDK
 
-El ZIP contiene el **código Dart y pubspec**, pero las carpetas `android/`, `web/`, `windows/` o `linux/` deben generarse con el propio Flutter SDK, no son archivos compilados.
+Las carpetas `android/`, `web/` y `windows/` ya están en el repositorio.
 
 ```powershell
 cd mobile/craftcito_app
 flutter doctor
-flutter create --platforms=android,web,windows .
 flutter pub get
 flutter run -d chrome --web-port=8085 --dart-define=API_BASE_URL=http://localhost:8000
 ```
@@ -152,7 +158,8 @@ flutter run -d chrome --web-port=8085 --dart-define=API_BASE_URL=http://localhos
 flutter run -d <ID_DEL_EMULADOR> --dart-define=API_BASE_URL=http://10.0.2.2:8000
 ```
 
-El backend está ligado a loopback por seguridad; un teléfono Android físico no puede entrar a `localhost` de la PC. Requiere un origen HTTPS o una red local controlada y configuración adicional del puerto. Sin un dispositivo/emulador Android **no podrás demostrar APK funcionando en Android**, aunque puedas generar un APK con el SDK.
+**Android físico:** contra la API publicada (`https://craftcito.duckdns.org/api`) o, en local, por USB con
+`adb reverse tcp:8000 tcp:8000`. Firma del APK: [`docs/mobile/APK_FIRMADO.md`](docs/mobile/APK_FIRMADO.md).
 
 **Windows:** `flutter run -d windows`; **Linux:** `flutter create --platforms=linux .` y `flutter run -d linux`.
 
@@ -166,7 +173,7 @@ flutter build windows --dart-define=API_BASE_URL=https://TU_SERVIDOR_SEGURO
 flutter build web --dart-define=API_BASE_URL=https://TU_SERVIDOR_SEGURO
 ```
 
-Los builds no pueden validarse en este entorno (no hay Flutter SDK). Cuando se habilite HTTPS/servicio remoto, revisar CORS, permisos y adaptaciones.
+Los tres builds de la versión final compilan (APK en Flutter CI; web y Windows en local el 2026-12-06).
 
 La app demuestra como base: catálogo, login/registro, carrito, POST real, historial, posiciones simuladas y cámara/galería con evidencia. El catálogo guardado usa **SQLite en Android/Windows/Linux**, y preferencias compatibles en web. Las órdenes siempre requieren conexión real: no se crean offline para evitar duplicados.
 
@@ -209,9 +216,14 @@ docker compose -f compose.test.yaml up -d --wait
 cd backend; $env:CRAFTCITO_TEST_DB="1"; .venv\Scripts\python -m pytest --cov=app --cov-fail-under=60
 ```
 
-Cobertura medida el 29-nov-2026: **93 %** (CI exige ≥60 % con `--cov-fail-under=60`).
+Cobertura medida el 6-dic-2026 sobre `3791bd4`: ver `docs/evidencias/cierre/2026-12-06/ci_version_final.txt` (CI exige ≥60 %).
 
 ## 7. Materias, evidencias y pendientes
+
+- [Estado de la entrega por materia](docs/ESTADO_ENTREGA_FINAL.md) — estado real, evidencias y pendientes del equipo.
+- [Despliegue de la versión final](docs/infra/DESPLIEGUE_VERSION_FINAL.md) — respaldo, aplicación, catálogo, verificación y rollback.
+- [Catálogo, promociones y vista previa](docs/CATALOGO_PROMOCIONES_CHECKOUT.md) — reglas de precio, alineación entre zonas y rendimiento.
+- [Separación de credenciales](docs/security/SEPARACION_CREDENCIALES.md) — qué recibe cada contenedor y cómo se prueba.
 
 - [Simulador de entregas](docs/SIMULADOR_ENTREGAS.md) — repartidores ficticios sobre pedidos reales: motor, endpoints, datos y límites.
 - [Entrega 1: documentos técnicos (Issues #1–#7)](docs/entrega1/README.md) — propuesta, modelo ER, fragmentación, CAP, MongoDB, bosquejos Flutter y riesgos CIA.
